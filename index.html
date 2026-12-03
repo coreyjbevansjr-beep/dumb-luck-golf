@@ -12,7 +12,7 @@
 <title>Dumb Luck Golf – Free Retro Pixel Golf | Concrete Jungle NYC + Daily Hole</title>
 <meta name="description" content="Free retro pixel golf in your browser. Play Concrete Jungle on the NYC streets, Dumb Luck Country Club, Coral Cliffs, High Roller and a new Daily hole every day.">
 <meta name="author" content="Dumb Luck Golf">
-<meta name="dlg-version" content="v8.99.115">
+<meta name="dlg-version" content="v8.99.116">
 <link rel="canonical" href="https://dumbluckgolf.com/">
 <link rel="icon" href="/favicon.ico?v=88" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=88">
@@ -574,7 +574,7 @@ if (/^#(test|preview)/.test(location.hash)) { LEADERBOARD_CONFIG.supabaseUrl = '
    GALLERY_ITEMS  reserved for a future gallery viewer, e.g. [{ src: 'gallery/ace.png', caption: 'HOLE 4 ACE' }].
                   When non-empty, GALLERY appears on the title menu automatically.
                   Until the real viewer is built, GALLERY shows a "coming soon" popup. */
-const GAME_VERSION = 'v8.99.115';
+const GAME_VERSION = 'v8.99.116';
 const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const srLiveEl = document.getElementById('srLive');
 let srLast = '';
@@ -773,7 +773,7 @@ function drawLogoVec(g) {   // logo units (160 x 111)
   q(LOGO_VEC.up, '#7c7c7c', 1.8); q(LOGO_VEC.up, '#bcbcbc', 0.9); q(LOGO_VEC.lo, '#7c7c7c', 1);   // shaft stripes
   g.restore();
 }
-function drawLogo(x, y, w, h) {   // logical rect on the game canvas (same rect the bitmap used)
+function drawLogo(x, y, w, h, fx) {   // logical rect on the game canvas (same rect the bitmap used)
   if (!LOGO_VEC_OK || !document.body) { if (LOGO_BIG.complete) ctx.drawImage(LOGO_BIG, x, y, w, h); return; }
   const br = cv.getBoundingClientRect(), kx = br.width / W, ky = br.height / H;
   const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
@@ -800,6 +800,7 @@ function drawLogo(x, y, w, h) {   // logical rect on the game canvas (same rect 
   g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
   g.drawImage(cv, x - 1, y - 1, w + 2, h + 2, 0, 0, bw, bh);   // the sky/clouds behind the logo, as pixel art
   g.drawImage(logoHD, 0, 0);
+  if (fx) { try { fx(g, bw / (w + 2), bh / (h + 2), w, h); } catch (e) {} }   // v8.99.116 optional overlay (glint)
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(x, y, w, h); ctx.restore();
   logoReq = true;
 }
@@ -8308,8 +8309,9 @@ function openRoundTip(forceTouch) {
   tipOkR = { x: Math.round((W - bw) / 2), y: 0, w: bw, h: bh };   // y set while drawing
 }
 function closeRoundTip() { if (!roundTip) return; roundTip = false; markTipSeen(); lockInput(280); SFX.click(); }
-function dismissSplash() {
-  audioOn(); SFX.click(); hap(12);
+function dismissSplash(auto) {   // v8.99.116: auto = boot straight to the title (no TAP TO START). Audio unlocks on the first real tap (pointerdown + the pointerup/touchend/click retry above).
+  if (state !== 'splash') return;
+  if (!auto) { audioOn(); SFX.click(); hap(12); }
   lbiPopBootUntil = Date.now() + 1600;
   setState('title');
   setTimeout(giftCardMaybe, 420); setTimeout(invWelcomeMaybe, 900); setTimeout(hlpMaybe, 1800);   // v8.99.108 NOW LIVE hat popup (waits for the other cards)   // v8.99.84 champion card retired; v8.99.89 welcome card no longer auto-opens; v8.99.23 one-time thank-you gift card
@@ -8335,7 +8337,6 @@ function renderSplash() {
   const t = isTouchUi() ? 'TAP TO START' : 'CLICK OR PRESS ENTER';   // v8.22: phones say TAP before the first touch too
   const blink = Math.floor(st * 2.2) % 2 === 0;
   outlined(t, Math.round((W - textW(t, 2)) / 2), Math.round(H * 0.58), blink ? '#f8d878' : '#c8a858', 2);
-  drawTextC('DUMB LUCK GOLF', Math.round(H * 0.72), COL.white);
 }
 function drawFade() {
   if (!fade.a) return;
@@ -11490,14 +11491,52 @@ function drawSkyScene(fairTop, noCart, avoid) {
 }
 let titleSkC = { at: -1e9, v: 0 };
 function titleStreak() { const now = performance.now(); if (now - titleSkC.at > 1000) { titleSkC.at = now; try { titleSkC.v = careerStreakNow(careerLoad()) | 0; } catch (e) { titleSkC.v = 0; } } return titleSkC.v; }
+let titleScene = false;
+/* v8.99.116: the hole behind the logo - a hillside crest, a real putting green, the in-game flag (waving) and the waiting golfer (same sprite as in play).
+   Drawn on the game canvas before the logo, so drawLogo copies it into its layer and the logo sits in front. Portrait phone layout only. */
+function drawTitleHole() {
+  if (halloweenOn() || !(H > W * 1.15)) return;
+  const lw = LOGO_DRAW.w, lh = LOGO_DRAW.h, lx = LOGO_DRAW.x, lb = LOGO_Y + lh, fair = TITLE_FAIR;
+  if (fair - lb < 52 || lw < 120) return;
+  titleScene = true;
+  const gy = lb - 9, g0 = 3, g1 = Math.min(W - 4, Math.round(lx + lw + 12)), fx = Math.min(W - 24, Math.round(lx + lw - 2));
+  const crest = x => {   // rolling hill crest, flattened into the green between g0 and g1 (soft shoulders)
+    const roll = lb - 12 + Math.round(4 * Math.sin(x / 29) + 2 * Math.sin(x / 11 + 1));
+    const k = clamp(Math.min(x - (g0 - 10), (g1 + 10) - x) / 10, 0, 1);
+    return Math.round(lerp(roll, gy, k));
+  };
+  for (let x = 0; x < W; x++) {   // hill body (same teal as the distant ridge) down to the fairway
+    const c = Math.min(crest(x), fair - 2);
+    rect(x, c, 1, fair - 1 - c, (x / 12 | 0) % 2 ? '#2c9c30' : '#32a834'); rect(x, c, 1, 1, '#000');
+    if ((x * 7) % 11 === 0) rect(x, c + 4, 1, 2, '#48b840');
+  }
+  rect(g0 + 2, gy, g1 - g0 - 4, 1, '#000'); rect(g0, gy + 1, g1 - g0, 5, '#000');   // putting green: black rim, lit top, soft ends
+  rect(g0 + 2, gy + 1, g1 - g0 - 4, 1, COL.green2); rect(g0 + 1, gy + 2, g1 - g0 - 2, 3, COL.green); rect(g0 + 2, gy + 5, g1 - g0 - 4, 1, '#2c8c28');
+  // flag: the in-game pin (white pole, black edge, red cloth with the D15 crest), gently waving
+  const fgy = gy + 1, wave = REDUCED_MOTION ? 0 : Math.floor(st * 4) % 2;
+  rect(fx - 2, fgy, 5, 2, '#000'); rect(fx, fgy - 28, 1, 28, COL.white); rect(fx + 1, fgy - 28, 1, 28, '#000');
+  rect(fx + 2, fgy - 29, 18, 11, '#000'); rect(fx + 2, fgy - 28, 17, 9, COL.red);
+  if (wave) { rect(fx + 18, fgy - 28, 1, 2, '#000'); rect(fx + 19, fgy - 23, 1, 4, COL.sky); }
+  drawFlagCrest(fx + 2, fgy - 28);
+  // the golfer waiting at address (the in-game sprite), facing the pin
+  const gx = Math.max(14, Math.round(lx - 10));
+  V93.main = true; try { drawGolfer(gx, gy + 1, 1, SWING_ADDR, lookPlay(lookOf(player)), {}); } finally { V93.main = false; }
+}
+function logoGlint(g, sx, sy, w, h) {   // v8.99.116: a small 4-point sparkle on the iron's face for ~0.5s every ~5s (drawn on the logo layer; skipped for reduced motion)
+  if (REDUCED_MOTION) return;
+  const t = (st + 1.2) % 5, d = 0.55; if (t > d) return;
+  const k = Math.sin(Math.PI * t / d), u = sx * w / 160, v = sy * h / 111, cx = sx + 21 * u, cy = sy + 84 * v, L = Math.max(2, 5.5 * u * k), th = Math.max(1.5, 0.9 * u);
+  g.fillStyle = '#fff'; g.fillRect(cx - L, cy - th / 2, 2 * L, th); g.fillRect(cx - th / 2, cy - L, th, 2 * L); g.fillRect(cx - th, cy - th, 2 * th, 2 * th);
+}
 function renderTitle() {
   drawSkyScene(TITLE_FAIR);
   drawTitleFairwayScenery();
+  titleScene = false; try { drawTitleHole(); } catch (e) {}   // v8.99.116
   // logo: floating bob (~2–3px over ~3s, ease in/out); never rise into the gear/FS icons
   const iconClear = GEAR_BTN.y + GEAR_BTN.h + 2;
   let bob = Math.round(Math.sin(st * (Math.PI * 2 / 3)) * 2.5);
   if (LOGO_Y + bob < iconClear) bob = iconClear - LOGO_Y;
-  drawLogo(LOGO_DRAW.x, LOGO_Y + bob, LOGO_DRAW.w, LOGO_DRAW.h);   // v8.10: clean hi-DPI logo
+  drawLogo(LOGO_DRAW.x, LOGO_Y + bob, LOGO_DRAW.w, LOGO_DRAW.h, titleScene ? logoGlint : null);   // v8.10: clean hi-DPI logo (v8.99.116: + a rare glint on the iron)
   if (halloweenOn()) ctx.drawImage(HW.bigPumpkin, Math.round(LOGO_DRAW.x + LOGO_DRAW.w - 18), Math.round(LOGO_Y + bob + LOGO_DRAW.h - 24));   // v8.41 jack-o'-lantern
   // v8.18: PLAY / CAREER / DAILY / SHOP — label + small subheading; one row on desktop, 2x2 grid on narrow phones
   menuRects = [];
@@ -11532,18 +11571,18 @@ function renderTitle() {
     ctx.restore();
     menuRects.push({ x: x - (it.kind === 'p' || it.kind === 'c' ? 1 : 2), y: y - (it.kind === 't' ? 4 : it.kind === 's' ? 8 : 2), w: it.w + (it.kind === 'p' || it.kind === 'c' ? 2 : 4), h: it.h + (it.kind === 't' ? 8 : it.kind === 's' ? 10 : 4), i });
   });
-  try {   // v8.99.111: one small line under PLAY so visitors see there is a new course (retires once they have finished a round on it)
-    const pI = ML.items.find(x => x.kind === 'p');
-    if (pI && !csNewPlayed() && !menuPopup) {
-      const s = 'NEW COURSE: CONCRETE JUNGLE', ty = MENU_Y0 + pI.by + pI.h + 4, ccx = ML.grid ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
-      drawText(s, tx + 1, ty + 1, '#1a0c04'); drawText(s, tx, ty, '#f0c850');
-    }
-    const sk = titleStreak();   // v8.99.115: Daily streak, just the number
+  try {   // v8.99.116: STREAK n (v8.99.115) stays right under PLAY, just the number; the NEW COURSE line now lives under the logo
+    const pI = ML.items.find(x => x.kind === 'p'), sk = titleStreak();
     if (pI && sk > 0 && !menuPopup) {
-      const s = 'STREAK ' + sk, ty = MENU_Y0 + pI.by + pI.h + 4 + (csNewPlayed() ? 0 : 10), ccx = ML.grid ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
+      const s = 'STREAK ' + sk, ty = MENU_Y0 + pI.by + pI.h + 4, ccx = ML.grid ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
       drawText(s, tx + 1, ty + 1, '#1a0c04'); drawText(s, tx, ty, '#b8f818');
     }
   } catch (e) {}
+  if (!menuPopup && titleScene) {   // v8.99.116: one line under the logo (portrait title only, where the scene is drawn)
+    let s = 'NEW COURSE \u00b7 CONCRETE JUNGLE'; if (textW(s) > W - 8) s = 'CONCRETE JUNGLE';
+    const ty = LOGO_Y + LOGO_DRAW.h + 8, tx = Math.round((W - textW(s)) / 2);
+    drawText(s, tx + 1, ty + 1, '#04302c'); drawText(s, tx, ty, '#f8d878');
+  }
   drawTitleBoard();
   const d = titleDog, f = Math.floor(st * 7) % 2;
   const k = (d.sniff > 0 ? (f ? 'sniffA' : 'sniffB') : (f ? 'walkB' : 'walkA')) + (d.dir < 0 ? 'L' : '');
@@ -15121,6 +15160,7 @@ function frame(now) {
 }
 refreshTitleLB(true);
 requestAnimationFrame(frame);
+try { if (state === 'splash') dismissSplash(true); } catch (e) {}   // v8.99.116: open on the title menu; the splash screen stays in the code only as a fallback
 
 /* ---------------- PWA service worker ---------------- */
 try { trackVisitOnce(); } catch (e) {}
