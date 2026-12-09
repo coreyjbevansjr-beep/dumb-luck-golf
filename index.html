@@ -12,7 +12,7 @@
 <title>Dumb Luck Golf – Free Retro Pixel Golf | Concrete Jungle NYC + Daily Hole</title>
 <meta name="description" content="Free retro pixel golf in your browser. Play Concrete Jungle on the NYC streets, Dumb Luck Country Club, Coral Cliffs, High Roller and a new Daily hole every day.">
 <meta name="author" content="Dumb Luck Golf">
-<meta name="dlg-version" content="v8.99.118">
+<meta name="dlg-version" content="v8.99.119">
 <link rel="canonical" href="https://dumbluckgolf.com/">
 <link rel="icon" href="/favicon.ico?v=88" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=88">
@@ -574,7 +574,7 @@ if (/^#(test|preview)/.test(location.hash)) { LEADERBOARD_CONFIG.supabaseUrl = '
    GALLERY_ITEMS  reserved for a future gallery viewer, e.g. [{ src: 'gallery/ace.png', caption: 'HOLE 4 ACE' }].
                   When non-empty, GALLERY appears on the title menu automatically.
                   Until the real viewer is built, GALLERY shows a "coming soon" popup. */
-const GAME_VERSION = 'v8.99.118';
+const GAME_VERSION = 'v8.99.119';
 const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const srLiveEl = document.getElementById('srLive');
 let srLast = '';
@@ -3994,7 +3994,7 @@ const INVITATIONAL_ART = (() => {
 THEMES.invitational={sky:'#8fc6ed',hill:'#47784a',hillL:'#679460',clouds:true,tree:INVITATIONAL_ART.pine,bush:INVITATIONAL_ART.blossom,
   C:Object.assign({},COL,{grass:'#5d963d',fair2:'#79ad50',grassD:'#365d30',green:'#76bd48',green2:'#8bcb5b',sand:'#f2ead2',sandD:'#d1c49f',water:'#6ba9b6',waterD:'#347c91',dirt:'#987548',dirtD:'#6c5334',dirtL:'#b69667'})};
 
-const themeOf = hl => THEMES[(hl && hl.theme) || 'day'] || THEMES.day;
+const themeOf = hl => { const k = (hl && hl.theme) || 'day', b = THEMES[k] || THEMES.day; return nightOn() ? nightTheme(THEMES[k] ? k : 'day', b) : b; };   // v8.99.118: SETTINGS > TIME OF DAY
 const QUICK3_THEMES = ['links', 'snow', 'desert', 'night'];   // v8.80: QUICK 3 plays one look per day (only plain day holes are re-skinned; physics unchanged)
 function quick3Theme() { const [y, m, d] = nyDateStr().split('-').map(Number); return QUICK3_THEMES[Math.floor(Date.UTC(y, m - 1, d) / 864e5) % QUICK3_THEMES.length]; }
 
@@ -4510,6 +4510,123 @@ const OS_KINDS = ['ctp', 'trick'];
 function osOn() { return OS_KINDS.includes(courseKind); }
 let ctpPost = null, osRes = null, osStartIdx = 0, ghostRace = false, ctpMeta = null;
 const CTP_SERVER = false, ACE_SERVER = false;   // flip on once the SQL in the PR notes is applied (until then everything stays on this device)
+
+/* ---- DAY / NIGHT (SETTINGS > TIME OF DAY). Visual only: same holes, wind, physics, scores and boards either way.
+   Every theme gets a cached night twin (themeOf); CONCRETE JUNGLE keeps its lit windows + streetlamps; every other course
+   gets real-life floodlight poles (tee, fairway, green) and one cached darkness layer per hole with the lit pools cut out. ---- */
+function nightOn() { try { return settings.night === true && courseKind !== 'lab' && !(typeof LAB !== 'undefined' && LAB.on); } catch (e) { return false; } }
+const NIGHT_MAP = new Map();
+function nightCol(c) {
+  if (c === '#d6b97b') return '#f4c470';   // lit window
+  if (c === '#ead09a') return '#fff0b0';   // lamp head
+  let v = NIGHT_MAP.get(c); if (v) return v;
+  v = c; let m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);
+  if (!m && /^#[0-9a-f]{3}$/i.test(c)) m = [0, c[1] + c[1] + c[2] + c[2] + c[3] + c[3]];
+  if (m) { const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const h2 = x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0');
+    v = '#' + h2(r * 0.3 + 8) + h2(g * 0.34 + 12) + h2(b * 0.42 + 30) + (m[2] || ''); }
+  NIGHT_MAP.set(c, v); return v;
+}
+const nightMapBg = base => (R, w, h, hz, H1) => base((x, y, ww, hh, c) => R(x, y, ww, hh, nightCol(c)), w, h, hz, H1);
+function nightBg(base) {   // CONCRETE JUNGLE: colour map + glowing windows + the street's own lamp posts lit
+  return (R, w, h, hz, H1) => {
+    const lit = [], R2 = (x, y, ww, hh, c) => { R(x, y, ww, hh, nightCol(c)); if (c === '#d6b97b') lit.push([x, y, ww, hh]); };
+    base(R2, w, h, hz, H1);
+    const floor = Math.min(h - 4, BASE - 9);
+    for (const [x, y, ww, hh] of lit) { R(x - 2, y - 2, ww + 4, hh + 4, 'rgba(244,196,112,0.10)'); R(x + Math.floor(ww / 2), y, 1, hh, '#a07838'); R(x, y + Math.floor(hh / 2), ww, 1, '#a07838'); }
+    for (let x = 32; x < w; x += 129) {
+      for (let k = 0; k < 46; k++) { const hw = 3 + Math.round(k * 0.42); R(x + 11 - hw, floor - 47 + k, hw * 2, 1, 'rgba(252,228,160,0.06)'); }
+      R(x - 9, floor, 40, 5, 'rgba(252,228,160,0.30)'); R(x - 3, floor + 5, 28, 3, 'rgba(252,228,160,0.18)');
+      R(x + 9, floor - 49, 5, 2, '#fff4c0');
+    }
+  };
+}
+const NIGHT_C = { grass: '#4c565e', fair2: '#545e66', grassD: '#363e46', green: '#3c9c58', green2: '#48a862', sand: '#a89c80', sandD: '#7c7058', dirt: '#343c44', dirtD: '#242a30', dirtL: '#4c545c', water: '#2c4c6c', waterD: '#1c3048' };
+const NIGHT_TH = new Map();
+function nightTheme(k, base) {
+  let t = NIGHT_TH.get(k); if (t) return t;
+  const strip = o => { delete o._bd; delete o._bdH; delete o._bdB; delete o._bdW; return o; };
+  if (base.streetOpts) {   // CONCRETE JUNGLE (all 18 + trick shots): the street after dark
+    if (base.streetOpts.light === 'night') t = base;
+    else { const o = Object.assign({}, base.streetOpts, { light: 'night' }); o.sky = '#101a2c'; o.far = '#2b3e50'; o.glass = '#94aeba';
+      t = { sky: '#101a2c', stars: true, noMoon: true, clouds: false, bg: nightBg(streetBg(o)), streetOpts: o, C: Object.assign({}, COL, STREET_COLORS, NIGHT_C), dim: 'rgba(4,8,28,0.14)' }; }
+  } else if (base.stars) t = base;   // already a night look (NIGHT holes, HIGH ROLLER dusk/night, moon, spooky...)
+  else if (base.bg) t = strip(Object.assign({}, base, { sky: nightCol(base.sky || '#63adff'), bg: nightMapBg(base.bg), stars: true, noMoon: true, clouds: false, sun: undefined, dim: 'rgba(0,10,44,0.30)' }));
+  else t = strip(Object.assign({}, base, { sky: '#0c1648', hill: nightCol(base.hill || '#008888'), hillL: nightCol(base.hillL || '#00a8a8'), stars: true, clouds: false, sun: undefined, dim: 'rgba(0,12,56,0.36)' }));
+  NIGHT_TH.set(k, t); return t;
+}
+/* floodlights: tall thin poles with a lamp bank, at the tee, along the fairway and behind the green (scenery: no collision) */
+const FL_SKIP = { moon: 1, deep: 1, mars: 1, lava: 1, spooky: 1, mansion: 1, swamp: 1, patch: 1 };
+const FL_CACHE = [];   // the current hole + the picker preview, nothing more
+const FL_H = 78, FL_DARK = 'rgba(2,8,34,0.68)';
+function flOn(hl) { return nightOn() && !!hl && hl.len > 0 && !(hl.def && hl.def.street) && !FL_SKIP[hl.theme || 'day']; }
+function flPoles(hl) {
+  if (hl._flp && hl._flp.len === hl.len) return hl._flp.p;
+  let promo = null; try { promo = coursePromoPlacement(hl); } catch (e) {}
+  const bad = x => {
+    for (let d = -10; d <= 10; d += 2) { const s = surfAt(hl, x + d); if (s === 'water' || s === 'sand' || s === 'green') return true; }
+    if (Math.abs(x - hl.cup) < 18) return true;
+    for (const w of hl.walls || []) if (Math.abs(w.x - x) < 14 + (w.ww || 0) / 2) return true;
+    for (const mv of hl.movers || []) if (Math.abs(mv.x - x) < 34) return true;
+    for (const p of hl.pads || []) if (x > p.x0 - 10 && x < p.x1 + 10) return true;
+    for (const r of hl.ramps || []) if (Math.abs(r.x - 7 - x) < 16) return true;
+    for (const [kd, dx] of hl.deco || []) if (kd === 'board' && x > dx - 14 && x < dx + 110) return true;
+    if (promo && x > promo.x - 14 && x < promo.x + 110) return true;   // keep clear of the course billboard
+    return false;
+  };
+  const fit = (x, lo, hi) => { for (let k = 0; k < 30; k++) for (const s of k ? [1, -1] : [1]) { const xx = Math.round(x + s * k * 4); if (xx >= lo && xx <= hi && !bad(xx)) return xx; } return null; };
+  let g0 = hl.cup, g1 = hl.cup; while (g0 > 0 && surfAt(hl, g0 - 1) === 'green') g0--; while (g1 < hl.len && surfAt(hl, g1 + 1) === 'green') g1++;
+  const out = [], add = (x, aim) => { if (x != null && !out.some(p => Math.abs(p.x - x) < 90)) out.push({ x, aim }); };
+  add(fit(34, 28, 52) ?? fit(-34, -48, -26), -1);   // tee: just past the tee markers (or behind the sign), aimed back over the tee box
+  add(fit(g1 + 16, g1 + 8, hl.len + 26) ?? fit(g0 - 30, g0 - 60, g0 - 22), -1);   // green: just past it (or short of it), aimed at it
+  const lo = 124, hi = g0 - 40, n = hi - lo > 280 ? 2 : hi - lo > 20 ? 1 : 0;
+  for (let i = 1; i <= n; i++) add(fit(lo + (hi - lo) * i / (n + 1), lo - 20, hi + 20), i % 2 ? 1 : -1);
+  out.sort((p, q) => p.x - q.x);
+  hl._flp = { len: hl.len, p: out }; return out;
+}
+function flMask(hl) {   // the whole hole's darkness, painted once per hole + layout: dark everywhere, soft stepped pools + beams cut out
+  const key = W + 'x' + PLAY_H + 'b' + BASE;
+  const hit = FL_CACHE.find(e => e.hl === hl && e.key === key); if (hit) return hit;
+  const TOP = 260, ox = -W - 60, w = Math.ceil(hl.len + 2 * W + 120), h = PLAY_H + TOP, c = mk(Math.ceil(w / 2), Math.ceil(h / 2)), g = c.getContext('2d');
+  g.scale(0.5, 0.5);   // half-res layer (~1 MB), drawn back at 2x: chunky pixel light, light on iPhone memory
+  g.fillStyle = FL_DARK; g.fillRect(0, 0, w, h);
+  const ell = (cx, cy, rx, ru, rd, col) => { g.fillStyle = col; for (let dy = -ru; dy <= rd; dy++) { const q = dy < 0 ? dy / ru : dy / rd, hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - q * q))); if (hw > 0) g.fillRect(Math.round(cx - hw), Math.round(cy + dy), hw * 2, 1); } };
+  for (const p of flPoles(hl)) {
+    const px = p.x - ox, gy = BASE - groundH(hl, p.x) + TOP, top = gy - FL_H, cx = px + p.aim * 26, cgy = BASE - groundH(hl, clamp(p.x + p.aim * 26, 0, hl.len)) + TOP;
+    g.globalCompositeOperation = 'destination-out';
+    for (let y = top + 6; y < cgy; y++) {   // beam: a cone from the lamp bank down to the pool
+      const k = (y - top) / (cgy - top), hw = 5 + Math.round(k * 50), mx = px + p.aim * 26 * k;
+      g.fillStyle = 'rgba(0,0,0,' + (0.12 + 0.18 * k).toFixed(3) + ')'; g.fillRect(Math.round(mx - hw), y, hw * 2, 1);
+    }
+    for (let b = 0; b < 8; b++) ell(cx, cgy - 2, 96 - b * 10, Math.round(32 - b * 3.4), Math.max(2, 10 - b), 'rgba(0,0,0,0.25)');   // the pool: 8 stepped pixel bands (no gradients), mostly above the turf
+    ell(px, top + 2, 12, 6, 6, 'rgba(0,0,0,0.6)');
+    g.globalCompositeOperation = 'source-over';
+    for (let y = top + 6; y < cgy; y += 1) { const k = (y - top) / (cgy - top), hw = 4 + Math.round(k * 46), mx = px + p.aim * 26 * k; g.fillStyle = 'rgba(255,240,190,0.035)'; g.fillRect(Math.round(mx - hw), y, hw * 2, 1); }
+    ell(cx, cgy - 2, 50, 14, 4, 'rgba(255,236,170,0.06)');
+  }
+  const M = { hl, key, c, ox, TOP }; FL_CACHE.unshift(M); FL_CACHE.length = Math.min(FL_CACHE.length, 2); return M;
+}
+function flDrawPoles(hl, cam, lamps) {
+  for (const p of flPoles(hl)) {
+    const sx = Math.round(p.x - cam); if (sx < -24 || sx > W + 24) continue;
+    const gy = Math.round(BASE - groundH(hl, p.x)), top = gy - FL_H, d = p.aim;
+    if (!lamps) {
+      rect(sx - 2, top + 5, 4, FL_H - 5, '#000'); rect(sx - 1, top + 6, 2, FL_H - 8, '#6c7484'); rect(sx - 1, top + 6, 1, FL_H - 8, '#9ca4b4');   // mast
+      for (let y = top + 14; y < gy - 8; y += 9) rect(sx + 1, y, 2, 1, '#000');   // climbing pegs
+      rect(sx - 4, gy - 3, 9, 3, '#000'); rect(sx - 3, gy - 2, 7, 2, '#4c5464');   // footing
+      rect(sx - 3, gy - 24, 7, 9, '#000'); rect(sx - 2, gy - 23, 5, 7, '#5c6474');   // service box
+      rect(sx - 9, top - 2, 19, 9, '#000'); rect(sx - 8, top - 1, 17, 7, '#2c3440');   // lamp bank frame
+      rect(sx - 1 + d * 2, top + 6, 2, 2, '#000');   // yoke
+    } else {
+      for (let i = 0; i < 4; i++) { const lx = sx - 7 + i * 4; rect(lx, top, 3, 2, '#fffbe8'); rect(lx, top + 2, 3, 2, '#f8e8a8'); }
+      ctx.globalAlpha = 0.35; rect(sx - 10, top + 6, 21, 1, '#fff0c0'); rect(sx - 7, top + 7, 15, 1, '#fff0c0'); ctx.globalAlpha = 1;
+    }
+  }
+}
+function flLight(hl, cam) { const M = flMask(hl), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(M.c, Math.round(M.ox - cam), -M.TOP, M.c.width * 2, M.c.height * 2); ctx.imageSmoothingEnabled = sm; flDrawPoles(hl, cam, true); }
+function nightBallGlow(sx, sy) {   // keeps the ball readable anywhere in the dark (drawn under the ball sprite)
+  ctx.globalAlpha = 0.32; rect(sx - 3, sy + 1, 9, 3, '#fff6d8'); rect(sx - 1, sy - 1, 5, 7, '#fff6d8'); ctx.globalAlpha = 1;
+}
 
 /* ---- CLOSEST TO THE PIN ---- */
 function ctpPool() {
@@ -5703,7 +5820,7 @@ function lieLabel() {
 
 /* ---------------- sound ---------------- */
 let settings = { sound: true, aim: true, haptics: true, halloween: true, pumpkinBall: false };   // v8.41
-try { const v = JSON.parse(localStorage.getItem('dlg_golf_settings') || 'null'); if (v) settings = { sound: v.sound !== false, aim: v.aim !== false, haptics: v.haptics !== false, halloween: v.halloween !== false, pumpkinBall: v.pumpkinBall === true }; } catch (e) {}
+try { const v = JSON.parse(localStorage.getItem('dlg_golf_settings') || 'null'); if (v) settings = { sound: v.sound !== false, aim: v.aim !== false, haptics: v.haptics !== false, halloween: v.halloween !== false, pumpkinBall: v.pumpkinBall === true, night: v.night === true }; } catch (e) {}   // v8.99.118: + night (default DAY)
 function hap(pat) { if (!settings.haptics || typeof navigator === 'undefined' || !navigator.vibrate) return; try { navigator.vibrate(pat); } catch (e) {} }
 function saveSettings() { try { localStorage.setItem('dlg_golf_settings', JSON.stringify(settings)); } catch (e) {} }
 let AC = null, muted = !settings.sound;
@@ -6876,7 +6993,7 @@ resize();   // boot: after chrome layout vars exist
 function settingsRows() {
   return [['SOUND', settings.sound ? 'ON' : 'OFF'], ['AIM LINE', settings.aim ? 'ON' : 'OFF'],
           ['HAPTICS', settings.haptics ? 'ON' : 'OFF'],
-          ['FULLSCREEN', fsSupported ? (isFs() ? 'ON' : 'OFF') : isStandalone() ? 'ON' : isIOS ? 'HOW?' : 'N/A'], ['HOW TO PLAY', null], ['FEEDBACK', null]].concat(halloweenRowShown() ? [['HALLOWEEN', settings.halloween !== false ? 'ON' : 'OFF'], ['PUMPKIN BALL', settings.pumpkinBall ? 'ON' : 'OFF']] : [], [['BACK', null]]);   // v8.41   // v8.22: HOW TO PLAY page
+          ['FULLSCREEN', fsSupported ? (isFs() ? 'ON' : 'OFF') : isStandalone() ? 'ON' : isIOS ? 'HOW?' : 'N/A'], ['HOW TO PLAY', null], ['FEEDBACK', null], ['TIME OF DAY', settings.night ? 'NIGHT' : 'DAY']].concat(halloweenRowShown() ? [['HALLOWEEN', settings.halloween !== false ? 'ON' : 'OFF'], ['PUMPKIN BALL', settings.pumpkinBall ? 'ON' : 'OFF']] : [], [['BACK', null]]);   // v8.41   // v8.22: HOW TO PLAY page
 }
 const ovCount = () => ov.kind === 'pause' ? PAUSE_ITEMS.length : ov.kind === 'help' ? 1 : settingsRows().length;
 function openSettings(back) { ov = { kind: 'settings', sel: 0, back, t: 0 }; SFX.click(); }
@@ -6915,7 +7032,8 @@ function ovActivate(i, dir = 1) {
   }
   { const lab = (settingsRows()[i] || [])[0];   // v8.41 seasonal rows (by label)
     if (lab === 'HALLOWEEN') { settings.halloween = settings.halloween === false; saveSettings(); SFX.click(); return; }
-    if (lab === 'PUMPKIN BALL') { settings.pumpkinBall = !settings.pumpkinBall; saveSettings(); SFX.click(); return; } }
+    if (lab === 'PUMPKIN BALL') { settings.pumpkinBall = !settings.pumpkinBall; saveSettings(); SFX.click(); return; }
+    if (lab === 'TIME OF DAY') { settings.night = !settings.night; saveSettings(); SFX.click(); try { csPv = null; } catch (e) {} return; } }   // v8.99.118
   if (i === 0) { settings.sound = !settings.sound; muted = !settings.sound; saveSettings(); SFX.click(); }
   else if (i === 1) { settings.aim = !settings.aim; saveSettings(); SFX.click(); }
   else if (i === 2) { settings.haptics = !settings.haptics; saveSettings(); SFX.click(); if (settings.haptics) hap(20); }
@@ -7087,7 +7205,7 @@ function drawOverlay() {
     if (val == null) { outlined(lab, Math.round((W - textW(lab, 2)) / 2), ry, col, 2); if (sel) outlined('>', Math.round((W - textW(lab, 2)) / 2) - 16 + (Math.floor(ov.t * 4) % 2), ry, YEL, 2); }
     else {
       outlined(lab, x + 12, ry, col, 2);
-      const vc = val === 'ON' ? COL.lime : val === 'OFF' ? COL.orange : COL.gray;
+      const vc = val === 'ON' ? COL.lime : val === 'OFF' ? COL.orange : val === 'DAY' ? '#f8d878' : val === 'NIGHT' ? '#8cb4fc' : COL.gray;
       outlined(val, x + w - 12 - textW(val, 2), ry, vc, 2);
     }
     ctx.restore();
@@ -9584,7 +9702,7 @@ function wildSheetData(kind) {
    holes in rounds of 3+ holes; themed holes (night, desert, Daily specials, Spooky) keep their own look. Two cheap fills per frame. */
 const TOD_THEMES = { day: 1, autumn: 1, links: 1 };
 function todP(hl) {
-  if (!hl || !HOLES || HOLES.length < 3 || !TOD_THEMES[hl.theme || 'day'] || hl !== hole) return -1;
+  if (!hl || !HOLES || HOLES.length < 3 || !TOD_THEMES[hl.theme || 'day'] || hl !== hole || nightOn()) return -1;
   if (weather && weather.id === 'sunset') return -1;
   return clamp(holeIdx / (HOLES.length - 1), 0, 1);
 }
@@ -10897,7 +11015,7 @@ function drawCourse(hl, cam) {
   if (halloweenOn() && !th.bg && !th.stars) hwSky(BASE - 20);   // v8.41: dusk sky, moon + bats on regular holes
   if (weather && weather.id === 'rain') { ctx.globalAlpha = 0.12; rect(0, 0, W, PLAY_H, '#003868'); ctx.globalAlpha = 1; }
   todSky(hl, th);   // v8.76
-  if (weather && weather.id === 'sunset' && !th.sun) { ctx.globalAlpha = 0.18; rect(0, 0, W, PLAY_H, '#fc6838'); ctx.globalAlpha = 1; }
+  if (weather && weather.id === 'sunset' && !th.sun && !nightOn()) { ctx.globalAlpha = 0.18; rect(0, 0, W, PLAY_H, '#fc6838'); ctx.globalAlpha = 1; }
   if (th.sun) {   // low sunset sun behind the hills
     for (let y = -20; y <= 20; y++) { const hw = Math.round(Math.sqrt(400 - y * y)); rect(196 - hw, 104 + y, hw * 2, 1, y > 8 && y % 3 === 0 ? '#fc9838' : th.sun); }
     for (let i = 0; i < 3; i++) rect(0, 40 + i * 14, W, 1, '#fcc490');
@@ -10932,6 +11050,7 @@ function drawCourse(hl, cam) {
     } else if (v93Sways(img)) v93DrawSway(img, sx, Math.round(gy - img.height + 4), img.width, img.height, dx * 0.07);
     else ctx.drawImage(img, sx, Math.round(gy - img.height + 4));
   }
+  if (flOn(hl)) flDrawPoles(hl, cam, false);   // v8.99.118 night floodlight poles (scenery)
   const promo = coursePromoPlacement(hl);
   if (hl === hole) drawCrowd(hl, cam, C);   // v8.80 gallery; v8.99.4: drawn BEFORE the pads / walls / ramps / movers so obstacles (e.g. the HAUNTED GRAVEYARD ghost) are never hidden behind fans
   for(const [kind,dx] of hl.deco||[])if(kind==='board')drawCoursePromo(hl,cam,dx,false,coursePromoIndex(hl)%4);
@@ -11078,7 +11197,8 @@ function drawCourse(hl, cam) {
   }
   if (hwHole) hwTint(th);   // v8.41 dusk tint
   todTint(hl);   // v8.76
-  if (th.dim) { ctx.fillStyle = th.dim; ctx.fillRect(0, 0, W, PLAY_H); }   // night: everything dims; golfer + ball are drawn after, so they pop
+  if (flOn(hl)) flLight(hl, cam);   // v8.99.118: cached darkness with the floodlit pools cut out + lamp banks
+  else if (th.dim) { ctx.fillStyle = th.dim; ctx.fillRect(0, 0, W, PLAY_H); }   // night: everything dims; golfer + ball are drawn after, so they pop
 }
 // v8.99.19 STAGED: RUSH HOUR "D" (#test&rh): two-lane street between two tunnel portals. Far lane drives left->right,
 // near lane right->left; cars come out of one tunnel and drive into the other (no ping-pong). Hit boxes = A's blocking
@@ -11313,6 +11433,7 @@ function drawBall() {
   if (ball.mode === 'air') { const gy = Math.round(BASE - groundH(hole, ball.x)); rect(sx - 1, gy - 1, 3, 1, '#000'); }
   if (sy < 0) { rect(sx - 2, 1, 5, 1, COL.white); rect(sx - 1, 2, 3, 1, COL.white); rect(sx, 3, 1, 1, COL.white); drawText(Math.round(ball.h) + '', sx + 4, 1, COL.white); return; }
   if (fx.glow && ball.mode === 'air') { const c = Math.floor(performance.now() / 70) % 2 ? '#f8d878' : COL.white; rect(sx - 3, sy + 1, 7, 3, c); rect(sx - 1, sy - 1, 3, 7, c); }
+  if (nightOn()) nightBallGlow(sx, sy);   // v8.99.118
   ctx.drawImage(gearBallSprite() || (settings.pumpkinBall && halloweenOn() ? HW.ball : SPR.golfball), sx - 2, sy);   // v8.41 pumpkin ball skin; v8.64 LUCKY MARKER gear
 }
 /* v8.70: aim dots are queued in world space and drawn after the world zoom on the screen pixel grid,
