@@ -12,7 +12,7 @@
 <title>Dumb Luck Golf – Free Retro Pixel Golf | Concrete Jungle NYC + Daily Hole</title>
 <meta name="description" content="Free retro pixel golf in your browser. Play Concrete Jungle on the NYC streets, Dumb Luck Country Club, Coral Cliffs, High Roller and a new Daily hole every day.">
 <meta name="author" content="Dumb Luck Golf">
-<meta name="dlg-version" content="v8.99.120">
+<meta name="dlg-version" content="v8.99.121">
 <link rel="canonical" href="https://dumbluckgolf.com/">
 <link rel="icon" href="/favicon.ico?v=88" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=88">
@@ -574,7 +574,7 @@ if (/^#(test|preview)/.test(location.hash)) { LEADERBOARD_CONFIG.supabaseUrl = '
    GALLERY_ITEMS  reserved for a future gallery viewer, e.g. [{ src: 'gallery/ace.png', caption: 'HOLE 4 ACE' }].
                   When non-empty, GALLERY appears on the title menu automatically.
                   Until the real viewer is built, GALLERY shows a "coming soon" popup. */
-const GAME_VERSION = 'v8.99.120';
+const GAME_VERSION = 'v8.99.121';
 const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const srLiveEl = document.getElementById('srLive');
 let srLast = '';
@@ -4576,13 +4576,28 @@ function flPoles(hl) {
   };
   const fit = (x, lo, hi) => { for (let k = 0; k < 30; k++) for (const s of k ? [1, -1] : [1]) { const xx = Math.round(x + s * k * 4); if (xx >= lo && xx <= hi && !bad(xx)) return xx; } return null; };
   let g0 = hl.cup, g1 = hl.cup; while (g0 > 0 && surfAt(hl, g0 - 1) === 'green') g0--; while (g1 < hl.len && surfAt(hl, g1 + 1) === 'green') g1++;
-  const out = [], add = (x, aim) => { if (x != null && !out.some(p => Math.abs(p.x - x) < 90)) out.push({ x, aim }); };
+  const out = [], add = (x, aim, gr) => { if (x != null && !out.some(p => Math.abs(p.x - x) < (gr || p.gr ? 56 : 80))) out.push({ x, aim, gr: !!gr }); };
   add(fit(34, 28, 52) ?? fit(-34, -48, -26), -1);   // tee: just past the tee markers (or behind the sign), aimed back over the tee box
-  add(fit(g1 + 16, g1 + 8, hl.len + 26) ?? fit(g0 - 30, g0 - 60, g0 - 22), -1);   // green: just past it (or short of it), aimed at it
-  const lo = 124, hi = g0 - 40, n = hi - lo > 280 ? 2 : hi - lo > 20 ? 1 : 0;
+  // v8.99.121: two banks flanking the green (past it + short of it), both aimed at the green, with bigger brighter pools
+  add(fit(g1 + 16, g1 + 8, hl.len + 26), -1, true);
+  add(fit(g0 - 34, g0 - 64, g0 - 20), 1, true);
+  if (!out.some(p => p.gr)) add(fit(g1 + 16, g1 + 8, hl.len + 26) ?? fit(g0 - 30, g0 - 60, g0 - 22), -1, true);
+  const lo = 124, hi = g0 - 64, n = hi - lo > 20 ? Math.max(1, Math.min(4, Math.round((hi - lo) / 115))) : 0;   // v8.99.121: a fairway pole about every 115
   for (let i = 1; i <= n; i++) add(fit(lo + (hi - lo) * i / (n + 1), lo - 20, hi + 20), i % 2 ? 1 : -1);
   out.sort((p, q) => p.x - q.x);
   hl._flp = { len: hl.len, p: out }; return out;
+}
+const CJG_CACHE = [];
+function cjGreenLight(hl, cam) {   // v8.99.121: warm floodlit pool over the CONCRETE JUNGLE green at night (cached, additive light only - the street look is unchanged)
+  const key = W + 'x' + PLAY_H + 'b' + BASE; let M = CJG_CACHE.find(e => e.hl === hl && e.key === key);
+  if (!M) {
+    let g0 = hl.cup, g1 = hl.cup; while (g0 > 0 && surfAt(hl, g0 - 1) === 'green') g0--; while (g1 < hl.len && surfAt(hl, g1 + 1) === 'green') g1++;
+    const gw = g1 - g0, rx = Math.max(70, Math.round(gw / 2) + 50), w = rx * 2 + 8, h = 90, c = mk(Math.ceil(w / 2), Math.ceil(h / 2)), g = c.getContext('2d'); g.scale(0.5, 0.5);
+    for (let b = 0; b < 6; b++) { const r = rx - b * 12; g.fillStyle = 'rgba(255,238,180,0.07)'; for (let dy = -30; dy <= 22; dy++) { const q = dy < 0 ? dy / 30 : dy / 22, hw = Math.round(r * Math.sqrt(Math.max(0, 1 - q * q))); if (hw > 0) g.fillRect(Math.round(w / 2 - hw), 40 + dy, hw * 2, 1); } }
+    M = { hl, key, c, x0: Math.round((g0 + g1) / 2) - w / 2 }; CJG_CACHE.unshift(M); CJG_CACHE.length = Math.min(CJG_CACHE.length, 2);
+  }
+  const gy = BASE - groundH(hl, hl.cup), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(M.c, Math.round(M.x0 - cam), Math.round(gy - 40), M.c.width * 2, M.c.height * 2); ctx.imageSmoothingEnabled = sm;
 }
 function flMask(hl) {   // the whole hole's darkness, painted once per hole + layout: dark everywhere, soft stepped pools + beams cut out
   const key = W + 'x' + PLAY_H + 'b' + BASE;
@@ -4598,11 +4613,12 @@ function flMask(hl) {   // the whole hole's darkness, painted once per hole + la
       const k = (y - top) / (cgy - top), hw = 5 + Math.round(k * 50), mx = px + p.aim * 26 * k;
       g.fillStyle = 'rgba(0,0,0,' + (0.12 + 0.18 * k).toFixed(3) + ')'; g.fillRect(Math.round(mx - hw), y, hw * 2, 1);
     }
-    for (let b = 0; b < 8; b++) ell(cx, cgy - 2, 96 - b * 10, Math.round(32 - b * 3.4), Math.max(2, 10 - b), 'rgba(0,0,0,0.25)');   // the pool: 8 stepped pixel bands (no gradients), mostly above the turf
+    const nb = p.gr ? 10 : 8, r0 = p.gr ? 124 : 96, st = p.gr ? 10 : 10;   // v8.99.121: green banks light a bigger, brighter pool
+    for (let b = 0; b < nb; b++) ell(cx, cgy - 2, r0 - b * st, Math.round((p.gr ? 40 : 32) - b * 3.4), Math.max(2, (p.gr ? 12 : 10) - b), 'rgba(0,0,0,0.25)');   // the pool: stepped pixel bands (no gradients), mostly above the turf
     ell(px, top + 2, 12, 6, 6, 'rgba(0,0,0,0.6)');
     g.globalCompositeOperation = 'source-over';
     for (let y = top + 6; y < cgy; y += 1) { const k = (y - top) / (cgy - top), hw = 4 + Math.round(k * 46), mx = px + p.aim * 26 * k; g.fillStyle = 'rgba(255,240,190,0.035)'; g.fillRect(Math.round(mx - hw), y, hw * 2, 1); }
-    ell(cx, cgy - 2, 50, 14, 4, 'rgba(255,236,170,0.06)');
+    ell(cx, cgy - 2, p.gr ? 70 : 50, p.gr ? 18 : 14, 5, p.gr ? 'rgba(255,236,170,0.09)' : 'rgba(255,236,170,0.06)');
   }
   const M = { hl, key, c, ox, TOP }; FL_CACHE.unshift(M); FL_CACHE.length = Math.min(FL_CACHE.length, 2); return M;
 }
@@ -5425,36 +5441,14 @@ function showShotFeedback(carryYds, totalYds, puttLeft) {
 /* v8.75 Choose Course = course groups. The header names the course (< > or Left/Right switch courses); the cards under it
    are that course's play options. DUMB LUCK COUNTRY CLUB is the original Front 9 + Back 9 (same kinds, modes, best keys and
    leaderboards as before - display names only). */
-const CS_GROUPS = [
-  { name: 'DUMB LUCK COUNTRY CLUB', opts: ['daily', 'front', 'back', 'full', 'quick3'] },
-  { name: 'CONCRETE JUNGLE', opts: ['daily', 'nycf', 'nycb', 'nyc18'] },
-  { name: 'CHALLENGES', opts: ['ctp', 'ghost', 'trick'], sub: 'NEW  DAILY + TRICK SHOTS' },   // v8.99.118
-  { name: 'CORAL CLIFFS', opts: ['daily', 'coral'], gate: 'career' },
-  { name: 'HIGH ROLLER', opts: ['daily', 'roller'], gate: 'members' }
-];
-const CS_KIND_LABEL = { daily: 'DAILY', front: 'FRONT 9', back: 'BACK 9', full: 'FULL 18', quick3: 'QUICK 3', nycf: 'FRONT 9', nycb: 'BACK 9', nyc18: 'FULL 18', coral: 'PLAY 9 HOLES', roller: 'PLAY 9 HOLES', ctp: 'CLOSEST PIN', ghost: 'GHOST RACE', trick: 'TRICK SHOTS' };
-const CS_NMAX = Math.max(...CS_GROUPS.map(g => g.opts.length));
-let csGroup = 0, COURSE_ITEMS = [], CS_N = 0, CS_BACK_I = 0;
-const csKind = i => (CS_GROUPS[csGroup].opts[i] || null);
-function csApplyGroup(g) {
-  csGroup = ((g % CS_GROUPS.length) + CS_GROUPS.length) % CS_GROUPS.length;
-  const o = CS_GROUPS[csGroup].opts; CS_N = o.length; CS_BACK_I = CS_N; COURSE_ITEMS = o.map(k => CS_KIND_LABEL[k]).concat(['BACK']);
-}
-csApplyGroup(0);
+/* v8.99.121 PLAY menu courses live in PLM_COURSES (below, next to the screen). DUMB LUCK COUNTRY CLUB = the original Front 9 + Back 9 (same kinds, modes, best keys and leaderboards as before - display names only). */
 const CS_NEW_NAME = 'CONCRETE JUNGLE', CS_NEW_KINDS = ['nycf', 'nycb', 'nyc18'];   // v8.99.111: the newest course
 function csNewPlayed() { try { return CS_NEW_KINDS.some(k => courseBest(k) !== null); } catch (e) { return false; } }   // finished a CONCRETE JUNGLE round on this device -> the NEW tag retires
-function csDefaultNew() {   // PLAY always preselects CONCRETE JUNGLE FULL 18 (new + returning players, whatever was picked last)
-  const g = CS_GROUPS.findIndex(x => x.name === CS_NEW_NAME); if (g < 0) return;
-  csApplyGroup(g); courseSel = Math.max(0, CS_GROUPS[g].opts.indexOf('nyc18')); csPrevSel = courseSel; csPrevMark = 0;
-  try { layoutChrome(); } catch (e) {}
-}
 function coralUnlocked() { try { return !!isSignedIn(); } catch (e) { return false; } }
-let courseSel = 0;
 /* v8.16 Choose Course helpers: per-course hole lists + personal best (front keeps the original dlg_golf_best9 key) */
 const COURSE_BEST_KEY = { spooky: 'dlg_golf_best_spooky', front: 'dlg_golf_best9', back: 'dlg_golf_best_back9', full: 'dlg_golf_best_full18', coral: 'dlg_golf_best_coral9', roller: 'dlg_golf_best_roller9', nycf: 'dlg_golf_best_nyc_front9', nycb: 'dlg_golf_best_nyc_back9', nyc18: 'dlg_golf_best_nyc18' };
 function dailyTodaySrc() { try { let i = dailyForceIndex(); if (i == null) i = dailyCycleIndex(nyDateStr()); return [DAILY_HOLES[i] || DAILY_HOLES[0]]; } catch (e) { return [DAILY_HOLES[0]]; } }   // v8.99.23: no side effects (preview only)
 function kindHoles(k) { return k === 'ctp' ? [ctpDef().def] : k === 'ghost' ? dailyTodaySrc() : k === 'trick' ? TRICK_HOLES : k === 'daily' ? dailyTodaySrc() : k === 'front' ? FRONT_HOLES : k === 'back' ? BACK_HOLES : k === 'coral' ? CORAL_HOLES : k === 'roller' ? ROLLER_HOLES : k === 'nycf' ? NYC_FRONT : k === 'nycb' ? NYC_BACK : k === 'nyc18' ? NYC_HOLES : FRONT_HOLES.concat(BACK_HOLES); }
-function courseHoleList(i) { return kindHoles(csKind(i)); }
 let QUICK3_NUMS = [];   // v8.57: real hole numbers (1-18) of the current QUICK 3 set
 let QUICK3_SRC = [];   // v8.99.23: [course key, real hole no] per QUICK 3 hole (ratings go to the native course)
 function quick3Pick() {   // v8.99.23: 3 random holes from ANY course + the Daily pool, each in its own native look (no seasonal Spooky)
@@ -6485,7 +6479,7 @@ const hit = (p, r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y +
    Tap the board itself to open the full LEADERBOARD screen for the selected one.
    SETTINGS is the gear icon. CUSTOMIZE opens as a pre-round step from PLAY.
    GALLERY stays in the menu only when GALLERY_ITEMS is non-empty (hook kept for later). */
-const MENU = GALLERY_ITEMS.length ? ['SHOP', 'PLAY', 'GALLERY', 'CAREER'] : ['SHOP', 'PLAY', 'CAREER'];   // v8.99.32: SHOP above PLAY   // v8.99.32: DAILY lives inside PLAY (first in the course list)
+const MENU = GALLERY_ITEMS.length ? ['SHOP', 'PLAY', 'CAREER', 'CHALLENGES', 'GALLERY'] : ['SHOP', 'PLAY', 'CAREER', 'CHALLENGES'];   // v8.99.121: CHALLENGES on the front   // v8.99.32: SHOP above PLAY   // v8.99.32: DAILY lives inside PLAY (first in the course list)
 /* v8.18: small pixel subheading under each menu item (two short lines, split where the copy has its dash).
    CAREER is a locked placeholder (muted + padlock); tapping it only shows a COMING SOON toast. PLAY stays instant. */
 const MENU_SUB = {};          // v8.19: subheadings removed (too cluttered) — labels only
@@ -6495,32 +6489,38 @@ let MENU_ROWS = [MENU.map((_, i) => i)];                // one row (desktop) or 
 let MENU_L = { grid: false, itemH: 14, blockH: 14, rowGap: 0, items: [] };
 function menuLayoutCalc() {   // v8.99.32: PLAY = big primary button, SHOP = secondary button, CAREER (+GALLERY) = small text
   const landscape = H <= W * 1.15, PW = 132, PH = 28, SW = 132, SH = 34, TH = 9, G = 6;
-  const items = MENU.map(l => l === 'PLAY' ? { l, kind: 'p', w: PW, h: PH } : l === 'SHOP' ? { l, kind: 's', w: SW, h: SH } : l === 'CAREER' ? { l, kind: 'c', w: SW, h: SH } : { l, kind: 't', w: textW(l) + 8, h: TH });   // v8.99.32: CAREER = navy secondary button
+  const items = MENU.map(l => l === 'PLAY' ? { l, kind: 'p', w: PW, h: PH } : l === 'SHOP' ? { l, kind: 's', w: SW, h: SH } : l === 'CAREER' || l === 'CHALLENGES' ? { l, kind: 'c', w: SW, h: SH } : { l, kind: 't', w: textW(l) + 8, h: TH });   // v8.99.32: CAREER = navy secondary button
   const tert = items.filter(it => it.kind === 't'), tW = tert.reduce((a, it) => a + it.w, 0) + 14 * Math.max(0, tert.length - 1);
   if (landscape) {   // one row: [PLAY] [SHOP] CAREER, vertically centered on the PLAY button
     const ft = 0, fw = 0;   // v8.99.32: IG + YT moved to the top icon row
     const shortL = H < 300, LG = shortL ? 8 : 14;   // v8.99.34: short iPhone landscape = slimmer planks, centred in the left column
     if (shortL) items.forEach(it => { if (it.kind !== 't') it.w = 96; });
-    const rowW = items.reduce((a, it) => a + it.w, 0) + LG * (items.length - 1) + fw;
+    const chIt = items.find(it => it.l === 'CHALLENGES'), rowItems = items.filter(it => it !== chIt);   // v8.99.121: CHALLENGES = own plank under the SHOP / PLAY / CAREER row
+    const rowW = rowItems.reduce((a, it) => a + it.w, 0) + LG * (rowItems.length - 1) + fw;
     if (shortL && MENU_COLW && rowW > MENU_COLW - 4) {   // v8.99.37: left column too narrow for one row - SHOP sign hanging over PLAY | CAREER (like the phone), centred in the column
       const HW = Math.min(84, Math.floor((MENU_COLW - 8) / 2)), HG = 4; let yy = 7; MENU_ROWS = [];
       const sIt = items.find(it => it.kind === 's'), pc = items.filter(it => it.kind === 'p' || it.kind === 'c');
       if (sIt) { sIt.w = Math.min(132, MENU_COLW - 4); sIt.h = SH; sIt.bx = Math.round(MENU_CX - sIt.w / 2); sIt.by = yy; MENU_ROWS.push([items.indexOf(sIt)]); yy += SH + 17; }
-      pc.forEach((it, j) => { it.w = HW; it.h = PH; it.bx = Math.round(MENU_CX - (HW * 2 + HG) / 2) + j * (HW + HG); it.by = yy; });
-      MENU_ROWS.push(pc.map(it => items.indexOf(it))); yy += PH;
+      const pc2 = pc.filter(it => it.l !== 'CHALLENGES');   // v8.99.121
+      pc2.forEach((it, j) => { it.w = HW; it.h = PH; it.bx = Math.round(MENU_CX - (HW * 2 + HG) / 2) + j * (HW + HG); it.by = yy; });
+      MENU_ROWS.push(pc2.map(it => items.indexOf(it))); yy += PH;
+      if (chIt) { yy += 4; chIt.w = HW * 2 + HG; chIt.h = 24; chIt.bx = Math.round(MENU_CX - chIt.w / 2); chIt.by = yy; MENU_ROWS.push([items.indexOf(chIt)]); yy += chIt.h; }
       MENU_L = { grid: true, items, blockH: yy, itemH: PH, fx: 0, fy: 0, fw: 0, fh: 0 };
       return MENU_L;
     }
     let mx = Math.round((shortL ? MENU_CX : W / 2) - rowW / 2);
-    items.forEach(it => { it.bx = mx; it.by = Math.round((PH - it.h) / 2); mx += it.w + LG; });
-    MENU_ROWS = [items.map((_, i) => i)];
-    MENU_L = { grid: false, items, blockH: PH + 12, itemH: PH, fx: mx, fy: Math.round((PH - ft) / 2), fw, fh: ft };   // room under the SHOP plank for the hat-drop line
+    rowItems.forEach(it => { it.bx = mx; it.by = Math.round((PH - it.h) / 2); mx += it.w + LG; });
+    MENU_ROWS = [rowItems.map(it => items.indexOf(it))];
+    let lBlock = PH + 12;
+    if (chIt) { const x0 = Math.min(...rowItems.map(it => it.bx)), x1 = Math.max(...rowItems.map(it => it.bx + it.w)); chIt.w = x1 - x0; chIt.h = 24; chIt.bx = x0; chIt.by = PH + 16; MENU_ROWS.push([items.indexOf(chIt)]); lBlock = chIt.by + chIt.h; }
+    MENU_L = { grid: false, items, blockH: lBlock, itemH: PH, fx: mx, fy: Math.round((PH - ft) / 2), fw, fh: ft };   // room under the SHOP plank for the hat-drop line
   } else {           // stacked: PLAY, SHOP, then the small text row
     const ft = 0, fw = 0, rowH = 0, withF = false;   // v8.99.32: IG + YT moved to the top icon row
     const tW2 = tW + (withF ? (tW ? 10 : 0) + fw : 0);
     let yy = 0, tx = Math.round((W - tW2) / 2); MENU_ROWS = [];
     const HW = 84, HG = 4; let pRow = null, pIt = null;   // v8.99.33: PLAY | CAREER = two equal planks on one row under the SHOP sign
     items.forEach((it, i) => { if (it.kind === 't') return;
+      if (it.l === 'CHALLENGES') { const rw = HW * 2 + HG; it.w = rw; it.h = 28; it.bx = Math.round((W - rw) / 2); it.by = yy; MENU_ROWS.push([i]); yy += it.h + G; return; }   // v8.99.121: full-width plank under PLAY | CAREER
       if ((it.kind === 'p' || it.kind === 'c') && pIt) { it.w = HW; it.h = 28; it.bx = pIt.bx + HW + HG; it.by = pIt.by; pRow.push(i); return; }
       if (it.kind === 'p' || it.kind === 'c') { it.w = HW; it.h = 28; it.bx = Math.round((W - (HW * 2 + HG)) / 2); it.by = yy; pIt = it; pRow = [i]; MENU_ROWS.push(pRow); yy += it.h + G; return; }
       if (it.kind === 's') yy += 7;   /* room for the sign's hanging bar + chains */ it.bx = Math.round((W - it.w) / 2); it.by = yy; yy += it.h + (it.kind === 's' ? 17 : G); MENU_ROWS.push([i]); });
@@ -6604,9 +6604,10 @@ function menuMove(dr, dc) {
 }
 function menuActivate(i) {
   const label = MENU[i]; SFX.click();
-  if (label === 'PLAY') { courseKind = 'front'; csDefaultNew(); setState('course'); }   // v8.99.111: picker opens on CONCRETE JUNGLE / FULL 18 (any course is one < > tap away)
+  if (label === 'PLAY') { courseKind = 'front'; plmOpen(); setState('course'); }   // v8.99.111: picker opens on CONCRETE JUNGLE / FULL 18 (any course is one < > tap away)
   else if (label === 'DAILY') startDailyFlow();
   else if (label === 'CAREER') { setState('career'); careerRefresh(); }   // career v2: accounts + friends + matches live here
+  else if (label === 'CHALLENGES') { plmOpen(); plmSub = 'ch'; setState('course'); }
   else if (label === 'SHOP') {
     try { trackEvent('shop_tap', { mode: 'menu' }); } catch (e) {}   // v8.97
     if (SHOP_URL) { try { window.open(SHOP_URL, '_blank', 'noopener'); } catch (e) {} }
@@ -6640,8 +6641,7 @@ let CZ_HEAD_Y = 6, CZ_COLX = 128, CZ_PANEL = { x: 8, y: 200, w: 240, h: 160 }, C
 let CZ_NAME = { x: 48, y: 28, w: 160, h: 44 };   // v8.99.64 name label + field, in logical px
 let CZ_STAGE = { x: 8, y: 80, w: 240, h: 120 };
 let CZ_SIGN = { x: 72, y: 16, w: 140, h: 34 };   // v8.99.67 hanging PRO FITTING sign
-let CS_ARW_L = { x: 0, y: 0, w: 0, h: 0 }, CS_ARW_R = { x: 0, y: 0, w: 0, h: 0 };   // v8.75 course switch arrows
-let CS_BACK_R = { x: 2, y: 2, w: 66, h: 22 }, CS_HEAD = { x: 128, y: 30 }, CS_BOARD = { x: 8, y: 120, w: 240, h: 150 }, CS_CARDS = [], CS_PREV = null, CS_FAIR = 200, CS_HINT_Y = 220;   // v8.16 choose-course layout
+let CS_BACK_R = { x: 2, y: 2, w: 66, h: 22 }, CS_FAIR = 200, CS_HINT_Y = 220;   // PLAY menu layout (v8.16 choose-course, v8.99.121 Spotlight)
 let KB_X0 = 28, KB_Y0 = 124, KB_PANEL = { x: 22, y: 117, w: 212, h: 87 };
 const KB_CW = 20, KB_CH = 15;
 var TLB_MAX_LIST = 8;   // v8.99.32 (var: layoutChrome runs before the board code is reached)
@@ -6896,46 +6896,17 @@ function layoutChrome() {
     CZ_GOLF = { x: Math.round(gcx - 3 * gs), y: feetY, s: gs };
     try { placeNameOverlay(); } catch (e) {}
   }
-  // v8.16 Choose Course: '< BACK' top-left (same as customize), gold CHOOSE COURSE header, one gold-framed board holding a
-  // card per course (>=44 CSS px tall), plus a small framed hole preview of the highlighted course.
-  // Portrait: header -> preview -> board (low, thumb reach) -> grass. Landscape: preview left column, header + board right column.
+  // PLAY menu (Spotlight): '< BACK' top-left (same as customize) + the grass strip the screen stands on; the cards lay themselves out in renderCourseSelect.
   {
-    const sy = Math.max(0.5, (cv.getBoundingClientRect().height || H) / Math.max(1, H));
     const top = SAFE.t || 0, bot = H - (SAFE.b || 0);
-    const cardMin = Math.max(Math.ceil(44 / sy), 22), GAP = 4, PAD = 6;
-    const boardHn = (ch, n) => PAD * 2 + n * ch + (n - 1) * GAP, boardH = ch => boardHn(ch, CS_NMAX);   // v8.75: sized for the biggest course so switching courses never moves the preview
     CS_BACK_R = { x: 2 + (SAFE.l || 0), y: top + 2, w: 66, h: 22 };
-    let bx, by, bw, ch, pv = null;
     if (portrait) {
-      bw = Math.min(240, W - 16); bx = Math.round((W - bw) / 2);
-      CS_HEAD = { x: Math.round(W / 2), y: top + 28 };
       CS_FAIR = H - Math.max(36, 28 + (SAFE.b || 0) + 4);          // same grass strip as the title screen
-      const boardBot = CS_FAIR - 8, stageTop = CS_HEAD.y + 60;   // v8.75: course name header (2 lines) + sub line
-      ch = Math.max(cardMin, 44);
-      while (ch > Math.max(cardMin, 32) && boardBot - boardH(ch) - 10 - stageTop < 70) ch--;
-      by = boardBot - boardH(ch);
-      const room = by - 10 - stageTop;
-      by = boardBot - boardHn(ch, CS_N);   // fewer options: board hugs the grass, preview stays put
-      if (room >= 60) { const ph = Math.min(room, Math.round(bw * 0.52)); pv = { x: bx, y: stageTop + Math.round((room - ph) / 2), w: bw, h: ph }; }
       CS_HINT_Y = CS_FAIR + Math.max(4, Math.round((H - (SAFE.b || 0) - CS_FAIR - 7) / 2));
     } else {
-      const cw = Math.min(W - 16, 440), x0 = Math.round((W - cw) / 2), leftW = Math.round(cw * 0.42);
-      bw = Math.min(240, cw - leftW - 6); bx = x0 + leftW + 6 + Math.round((cw - leftW - 6 - bw) / 2);
-      CS_HEAD = { x: bx + Math.round(bw / 2), y: top + 6 };
-      by = top + 66;
-      const fairMax = Math.min(H - 22, bot - 18);
-      ch = Math.max(cardMin, 40);
-      while (ch > Math.max(cardMin, 26) && by + boardH(ch) + 10 > fairMax) ch--;
-      CS_FAIR = Math.min(fairMax, Math.max(by + boardH(ch) + 10, Math.round(H * 0.8)));
-      const pw = leftW - 8, ph = boardH(ch);
-      if (pw >= 100) pv = { x: x0 + 2, y: by, w: pw, h: ph };
+      CS_FAIR = Math.min(H - 22, bot - 18);
       CS_HINT_Y = CS_FAIR + Math.max(3, Math.round((H - CS_FAIR - 7) / 2));
     }
-    CS_BOARD = { x: bx, y: by, w: bw, h: boardHn(ch, CS_N) };
-    CS_ARW_L = { x: (SAFE.l || 0) + 2, y: CS_HEAD.y - 6, w: 30, h: 34 }; CS_ARW_R = { x: W - (SAFE.r || 0) - 32, y: CS_HEAD.y - 6, w: 30, h: 34 };
-    if (!portrait) { CS_ARW_L.x = bx - 2; CS_ARW_R.x = bx + bw - 28; }
-    CS_CARDS = Array.from({ length: CS_N }, (_, i) => i).map(i => ({ x: bx + PAD, y: by + PAD + i * (ch + GAP), w: bw - PAD * 2, h: ch, i }));
-    CS_PREV = pv;
   }
   KB_Y0 = Math.min(H - 90, Math.max(CZ_Y[0] + 90, Math.round(H * 0.55)));
   KB_X0 = Math.round((W - 200) / 2);
@@ -8471,7 +8442,7 @@ function action() {
   audioOn();
   if (state === 'splash') { dismissSplash(); return; }
   if (state === 'title') { menuActivate(titleSel); return; }
-  if (state === 'course') { courseActivate(courseSel); return; }
+  if (state === 'course') return;   // PLAY menu: buttons only (Enter = PLAY 18 in plmKey)
   if (state === 'board') { if (st > 0.3) closeBoard(); return; }
   if (state === 'intro') { if (st > 0.3) introEnd(true); return; }   // v8.77: tap skips the flyover (still flashes the hidden stuff)
   if (roundTip) return;   // swing blocked until OK
@@ -8802,7 +8773,7 @@ function dismissSplash(auto) {   // v8.99.116: auto = boot straight to the title
   if (!auto) { audioOn(); SFX.click(); hap(12); }
   lbiPopBootUntil = Date.now() + 1600;
   setState('title');
-  setTimeout(giftCardMaybe, 420); setTimeout(invWelcomeMaybe, 900); setTimeout(hlpMaybe, 1800);   // v8.99.108 NOW LIVE hat popup (waits for the other cards)   // v8.99.84 champion card retired; v8.99.89 welcome card no longer auto-opens; v8.99.23 one-time thank-you gift card
+  setTimeout(giftCardMaybe, 420); setTimeout(invWelcomeMaybe, 900); setTimeout(hlpMaybe, 1800); setTimeout(nmiMaybe, 2600);   // v8.99.121 night intro (after the other title popups)   // v8.99.108 NOW LIVE hat popup (waits for the other cards)   // v8.99.84 champion card retired; v8.99.89 welcome card no longer auto-opens; v8.99.23 one-time thank-you gift card
   if (DEEP_CUP && !deepCupUsed) { deepCupUsed = true; setTimeout(() => { if (state === 'title') { try { trackEvent('spooky_deeplink', {}); } catch (e) {} cupEnter(); } }, 0); }   // v8.52 ?cup=spooky
   // one-time Add to Home Screen hint (iOS Safari, not already standalone)
   try {
@@ -9053,18 +9024,7 @@ cv.addEventListener('pointerdown', e => {
   if (state === 'title' && !menuPopup && hitBtn(p, FS_BTN)) {
     armUiTap('fs', () => toggleFullscreen(), (up) => hitBtn(toLogical(up), FS_BTN), e); touchDown = null; return;
   }
-  if (state === 'course') {   // v8.16: course cards + '< BACK'
-    for (const [r, d] of [[CS_ARW_L, -1], [CS_ARW_R, 1]]) if (hitBtn(p, r)) { armUiTap('csarw' + d, () => csSwitch(d), (up) => hitBtn(toLogical(up), r), e); touchDown = null; return; }   // v8.75 course switch
-    // v8.67 fix: since v8.57 (QUICK 3 made 5 cards) '< BACK' is index 5, but this list stopped at 4, so BACK taps were never checked
-    const hitCs = i => i === CS_BACK_I ? hitBack(p, CS_BACK_R) : hit(p, CS_CARDS[i]);
-    for (const i of [CS_BACK_I, ...Array.from({ length: CS_N }, (_, k) => k)]) {
-      if (!hitCs(i)) continue;
-      courseSel = i;
-      armUiTap('course' + i, () => courseActivate(i), (up) => { const q = toLogical(up); return i === CS_BACK_I ? hitBack(q, CS_BACK_R) : hit(q, CS_CARDS[i]); }, e);
-      break;
-    }
-    touchDown = null; return;
-  }
+  if (state === 'course') { plmPointer(p, e); touchDown = null; return; }
   if (state === 'title' && !menuPopup) {
     const a = tlbHeaderLayout();
     if (hitTlbArrow(p, a.prev)) {
@@ -9167,17 +9127,9 @@ addEventListener('keydown', e => {
   if (k === 'm' || k === 'M') { muted = !muted; settings.sound = !muted; saveSettings(); return; }
   if ((k === 'Escape' || k === 'p' || k === 'P') && GAME_STATES.includes(state)) { pauseGame(); return; }
   if (k === 'f' || k === 'F') { toggleFullscreen(); return; }
-  if (k === 'Escape') { if (menuPopup) { closePopup(); return; } board = null; setState('title'); dogPop = null; msg = null; fxClear(); return; }
+  if (k === 'Escape' && !(state === 'course' && plmSub)) { if (menuPopup) { closePopup(); return; } board = null; setState('title'); dogPop = null; msg = null; fxClear(); return; }
   if ([' ', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
-  if (state === 'course') {
-    if (k === 'Escape') { setState('title'); return; }
-    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { csSwitch(-1); return; }
-    if (k === 'ArrowRight' || k === 'd' || k === 'D') { csSwitch(1); return; }   // v8.75
-    if (k === 'ArrowUp' || k === 'w' || k === 'W') { courseSel = (courseSel + COURSE_ITEMS.length - 1) % COURSE_ITEMS.length; SFX.tick(); return; }
-    if (k === 'ArrowDown' || k === 's' || k === 'S') { courseSel = (courseSel + 1) % COURSE_ITEMS.length; SFX.tick(); return; }
-    if ((k === ' ' || k === 'Enter') && !e.repeat) courseActivate(courseSel);
-    return;
-  }
+  if (state === 'course') { plmKey(k, e); return; }
   if (state === 'title') {
     if (menuPopup) { if (!e.repeat) closePopup(); return; }   // any key closes the popup
     if (k === 'ArrowUp' || k === 'w' || k === 'W') menuMove(-1, 0);
@@ -11212,6 +11164,7 @@ function drawCourse(hl, cam) {
   if (hwHole) hwTint(th);   // v8.41 dusk tint
   todTint(hl);   // v8.76
   if (flOn(hl)) flLight(hl, cam);   // v8.99.118: cached darkness with the floodlit pools cut out + lamp banks
+  else if (nightOn() && hl && hl.def && hl.def.street) cjGreenLight(hl, cam);   // v8.99.121
   else if (th.dim) { ctx.fillStyle = th.dim; ctx.fillRect(0, 0, W, PLAY_H); }   // night: everything dims; golfer + ball are drawn after, so they pop
 }
 // v8.99.19 STAGED: RUSH HOUR "D" (#test&rh): two-lane street between two tunnel portals. Far lane drives left->right,
@@ -12040,14 +11993,15 @@ function renderTitle() {
     menuRects.push({ x: x - (it.kind === 'p' || it.kind === 'c' ? 1 : 2), y: y - (it.kind === 't' ? 4 : it.kind === 's' ? 8 : 2), w: it.w + (it.kind === 'p' || it.kind === 'c' ? 2 : 4), h: it.h + (it.kind === 't' ? 8 : it.kind === 's' ? 10 : 4), i });
   });
   try {   // v8.99.111: one small line under PLAY so visitors see there is a new course (retires once they have finished a round on it)
-    const pI = ML.items.find(x => x.kind === 'p');
-    if (pI && !csNewPlayed() && !menuPopup) {
-      const s = 'NEW COURSE: CONCRETE JUNGLE', ty = MENU_Y0 + pI.by + pI.h + 4, ccx = ML.grid ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
+    const pI = ML.items.find(x => x.l === 'CHALLENGES') || ML.items.find(x => x.kind === 'p');   // v8.99.121: lines sit under the last plank (CHALLENGES)
+    const ncFit = pI && !(TLB_R.h > 0 && MENU_Y0 + pI.by + pI.h + 4 + 8 > TLB_R.y && pI.bx < TLB_R.x + TLB_R.w && pI.bx + pI.w > TLB_R.x);   // v8.99.121: short Safari tab - no room under CHALLENGES, skip the line instead of overlapping the board
+    if (pI && !csNewPlayed() && !menuPopup && ncFit) {
+      const s = 'NEW COURSE: CONCRETE JUNGLE', ty = MENU_Y0 + pI.by + pI.h + 4, ccx = (ML.grid && pI.l !== 'CHALLENGES') ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
       drawText(s, tx + 1, ty + 1, '#1a0c04'); drawText(s, tx, ty, '#f0c850');
     }
     const sk = titleStreak();   // v8.99.115: Daily streak, just the number
-    if (pI && sk > 0 && !menuPopup) {
-      const s = 'STREAK ' + sk, ty = MENU_Y0 + pI.by + pI.h + 4 + (csNewPlayed() ? 0 : 10), ccx = ML.grid ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
+    if (pI && sk > 0 && !menuPopup && ncFit) {
+      const s = 'STREAK ' + sk, ty = MENU_Y0 + pI.by + pI.h + 4 + (csNewPlayed() ? 0 : 10), ccx = (ML.grid && pI.l !== 'CHALLENGES') ? pI.bx + pI.w + 2 : pI.bx + Math.round(pI.w / 2), tx = Math.round(ccx - textW(s) / 2);
       drawText(s, tx + 1, ty + 1, '#1a0c04'); drawText(s, tx, ty, '#b8f818');
     }
   } catch (e) {}
@@ -12471,6 +12425,49 @@ function hlpClose(shop) {
     try { dlgTrack('shop_tap', { mode: 'hat_live_pop' }); } catch (e) {}
     ps.openTo = 'camo_snapback'; menuPopup = { kind: 'shop', t: 0 }; shopChipFlip = false; loadShopItems();
   }
+}
+/* ---- v8.99.121: one-time NIGHT MODE intro on the title (once per device; waits for / never stacks with the other title popups) ---- */
+const NMI_KEY = 'dlg_night_intro_v121';
+let nmiDone = false, nmiTries = 0;
+const NMI_CSS = `#nightIntro{position:fixed;inset:0;z-index:61;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:16px;
+  background:rgba(0,0,0,.62);font-family:ui-monospace,Menlo,Consolas,monospace;color:#fcfcfc;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#nightIntro .nmi-card{position:relative;width:100%;max-width:290px;box-sizing:border-box;padding:18px 14px 14px;text-align:center;
+  background:#0b1530;border:3px solid #000;box-shadow:inset 0 0 0 2px #f8d878,inset 0 0 0 4px #000,0 6px 0 #000}
+#nightIntro .nmi-k{font-size:17px;font-weight:800;letter-spacing:2px;color:#f8d878;text-shadow:2px 2px 0 #000}
+#nightIntro .nmi-s{margin-top:8px;font-size:12px;letter-spacing:1px;color:#fcfcfc}
+#nightIntro .nmi-lamp{display:block;margin:8px auto 2px}
+#nightIntro button{font:inherit;cursor:pointer;border-radius:0;-webkit-appearance:none;appearance:none}
+#nightIntro .nmi-go{display:block;width:100%;min-height:44px;margin:12px 0 0;font-weight:800;letter-spacing:2px;color:#000;font-size:15px;background:#f8d878;border:3px solid #000;box-shadow:0 3px 0 #000}
+#nightIntro .nmi-no{display:block;width:100%;min-height:38px;margin:8px 0 0;font-weight:800;letter-spacing:2px;color:#c8d0e0;font-size:12px;background:transparent;border:2px solid #5c6c8c}`;
+function nmiSeen() { try { return localStorage.getItem(NMI_KEY) === '1'; } catch (e) { return false; } }
+function nmiMark() { try { localStorage.setItem(NMI_KEY, '1'); } catch (e) {} }
+function nmiHatPending() {   // the NOW LIVE hat popup is still due this session
+  if (hlpDone || !hatDropLive()) return false;
+  try { if (localStorage.getItem(HLP_KEY) === hlpDay() || sessionStorage.getItem(HLP_KEY) === '1') return false; } catch (e) {}
+  return hlpTries <= 80;
+}
+function nmiMaybe() {
+  if (nmiDone) return;
+  if (nmiSeen()) { nmiDone = true; return; }
+  if (++nmiTries > 60) { nmiDone = true; return; }   // blocked too long: skip this session (flag not set, so it can show next time)
+  if (lbiPopBlocked() || lbiPopSoon() || lbiPopBusy || nmiHatPending() || document.getElementById('nightIntro')) { setTimeout(nmiMaybe, 1500); return; }
+  nmiShow();
+}
+function nmiShow() {
+  nmiDone = true; nmiMark();
+  if (!document.getElementById('nmiCss')) { const st = document.createElement('style'); st.id = 'nmiCss'; st.textContent = NMI_CSS; document.head.appendChild(st); }
+  const d = document.createElement('div'); d.id = 'nightIntro';
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'New: Night Mode');
+  d.innerHTML = '<div class="nmi-card"><div class="nmi-k">NEW: NIGHT MODE</div>' +
+    '<svg class="nmi-lamp" width="36" height="40" viewBox="0 0 18 20" shape-rendering="crispEdges" aria-hidden="true"><rect x="8" y="3" width="2" height="17" fill="#9ca4b4"/><rect x="3" y="1" width="12" height="3" fill="#2c3440"/><rect x="4" y="1" width="2" height="2" fill="#fffbe8"/><rect x="8" y="1" width="2" height="2" fill="#fffbe8"/><rect x="12" y="1" width="2" height="2" fill="#fffbe8"/><rect x="2" y="5" width="14" height="1" fill="#fff0c0" opacity=".4"/></svg>' +
+    '<div class="nmi-s">PLAY ANY COURSE UNDER THE LIGHTS</div>' +
+    '<button type="button" class="nmi-go" data-n="try">TRY IT</button><button type="button" class="nmi-no" data-n="no">NOT NOW</button></div>';
+  document.body.appendChild(d);
+  const at = performance.now();
+  const close = tryIt => { d.remove(); try { SFX.click(); } catch (e) {} try { lockInput(250); } catch (e) {}
+    if (tryIt) { settings.night = true; try { saveSettings(); } catch (e) {} try { csPv = null; } catch (e) {} } };
+  d.addEventListener('click', ev => { if (performance.now() - at < 250) return; const b = ev.target.closest('[data-n]'); if (!b) return; close(b.getAttribute('data-n') === 'try'); });
+  d.addEventListener('pointerdown', e => e.stopPropagation());
 }
 addEventListener('keydown', e => { if (document.getElementById('hatLivePop')) { if (e.key === 'Escape') { e.preventDefault(); hlpClose(false); } e.stopPropagation(); } }, true);   // the game never sees keys while the popup is up
 const psRect = n => { if (!n) return null; const r = n.getBoundingClientRect(); return r.width ? { left: r.left, top: r.top, w: r.width, h: r.height } : null; };
@@ -12945,8 +12942,8 @@ function pmPlay(P) {
   pmCtx = P;
   try { trackEvent('playme_play', { course: P.c }); } catch (e) {}
   if (P.c === 'daily') { startDailyFlow(); return; }
-  if ((P.c === 'coral' || P.c === 'roller') && !coralUnlocked()) { courseKind = 'front'; csDefaultNew(); setState('course'); showToast([(P.c === 'coral' ? 'CORAL CLIFFS' : 'HIGH ROLLER') + ' NEEDS SIGN IN', 'PICK ANY COURSE FOR NOW'], 3200); return; }
-  if (P.c === 'any') { courseKind = 'front'; csDefaultNew(); setState('course'); return; }
+  if ((P.c === 'coral' || P.c === 'roller') && !coralUnlocked()) { courseKind = 'front'; plmOpen(); setState('course'); showToast([(P.c === 'coral' ? 'CORAL CLIFFS' : 'HIGH ROLLER') + ' NEEDS SIGN IN', 'PICK ANY COURSE FOR NOW'], 3200); return; }
+  if (P.c === 'any') { courseKind = 'front'; plmOpen(); setState('course'); return; }
   startCourse(P.c);
 }
 async function pmAdd(P) {
@@ -13204,13 +13201,13 @@ function drawShotFx() {
   ctx.globalAlpha = 1;
 }
 /* v8.16 Choose Course: gold-framed board with one card per course + small framed preview of the highlighted course's holes */
-let csPrevSel = 0, csPrevMark = 0;
+let csPrevMark = 0;
 const csHoleCache = new Map();
 function csCompiled(def) { let h = csHoleCache.get(def); if (!h) { h = compileHole(def); csHoleCache.set(def, h); } return h; }
-function drawCoursePreview(r, ci) {
-  const list = courseHoleList(ci), n = list.length;
+function drawCoursePreview(r, ck) {
+  const list = kindHoles(ck), n = list.length;
   const k = Math.floor(Math.max(0, st - csPrevMark) / 2.6) % n, hl = csCompiled(list[k]);
-  const ck = csKind(ci), holeNo = ck === 'back' || ck === 'nycb' ? k + 10 : k + 1, YEL = '#f8d878';
+  const holeNo = ck === 'back' || ck === 'nycb' ? k + 10 : k + 1, YEL = '#f8d878';
   czBoard(r.x, r.y, r.w, r.h, 0.9, false);
   const ix = r.x + 4, iy = r.y + 4, iw = r.w - 8, ih = r.h - 8;
   // caption: HOLE n (gold) / PAR p  LEN Y ; hole name along the bottom band
@@ -13269,77 +13266,152 @@ function csPrevImg(hl) {
   csPv = { hl, c, w, at: now, bot: Math.min(h, BASE + 22), top0: Math.round(BASE - hi - 70) };
   return csPv;
 }
+/* ================= v8.99.121 PLAY menu "Spotlight": one course at a time (< > / swipe / arrow keys), big PLAY 18 + FRONT 9 / BACK 9,
+   DAILY / QUICK 3 / CHALLENGES alongside. Portrait: tiles on top, actions at the bottom (thumb reach). Landscape / desktop: course card left, actions right. ================= */
+const PLM_Y = '#f8d878';
+const PLM_COURSES = [
+  { name: 'COUNTRY CLUB', title: ['DUMB LUCK', 'COUNTRY CLUB'], full: 'full', f: 'front', b: 'back' },
+  { name: CS_NEW_NAME, title: ['CONCRETE', 'JUNGLE'], isNew: true, full: 'nyc18', f: 'nycf', b: 'nycb' },
+  { name: 'CORAL CLIFFS', title: ['CORAL CLIFFS'], one: 'coral', gate: 'career' },
+  { name: 'HIGH ROLLER', title: ['HIGH ROLLER'], one: 'roller', gate: 'members' }
+];
+const PLM_CH = [['ctp', 'CLOSEST PIN'], ['ghost', 'GHOST RACE'], ['trick', 'TRICK SHOTS']];
+let plmIdx = 1, plmSub = null, plmFocus = -1, plmItems = [], plmT = -9, plmDir = 0, plmSwipeR = null, plmDown = null;
+function plmOpen() {   // PLAY always opens on CONCRETE JUNGLE (new + returning players, whatever was picked last)
+  plmIdx = PLM_COURSES.findIndex(c => c.isNew); plmSub = null; plmFocus = -1; plmT = -9; csPrevMark = st;
+}
+function plmAdd(key, r, act, o) { const it = Object.assign({ key, r, act }, o || {}); plmItems.push(it); return it; }
+function plmInfo(c) { const k = c.full || c.one, hs = kindHoles(k), par = hs.reduce((a, h) => a + h.par, 0); return { kind: k, holes: hs.length, par, best: courseBest(k), locked: !!c.gate && !coralUnlocked() }; }
+function plmDaily() { let sk = 0, done = false; try { sk = careerStreakNow(careerLoad()); done = dailyAlreadyScored(nyDateStr()); } catch (e) {} return { sk, done }; }
+function plmBestCol(pb) { return pb === null ? COL.grayD : pb <= 0 ? COL.lime : COL.orange; }
+function plmBox(it, sel) {   // navy glass box in the existing card style; returns lit
+  const r = it.r, lit = sel || (mouse.seen && !isTouchUi() && hit(mouse, r)) || pressDim(it.key);
+  ctx.globalAlpha = 0.92; rect(r.x, r.y, r.w, r.h, lit ? '#2c52a0' : '#102860'); ctx.globalAlpha = 1;
+  czRing(r.x, r.y, r.w, r.h, lit ? PLM_Y : '#2c4c8c');
+  return lit;
+}
+function plmArrow(cx, cy, d, col) { for (let k = 0; k <= 8; k++) rect(cx + d * (4 - k) - 1, cy - k - 1, 3, 2 * k + 3, '#000'); for (let k = 0; k < 8; k++) rect(cx + d * (4 - k), cy - k, 1, 2 * k + 1, col); }
+function plmSwitch(d) { plmDir = d; plmIdx = (plmIdx + d + PLM_COURSES.length) % PLM_COURSES.length; csPrevMark = st; plmT = st; SFX.tick(); }
+function plmPlay(k) { SFX.click(); courseActivate(k); }
+function plmStat(k) {   // [text, colour] under a challenge; null when there is nothing real to say
+  if (k === 'ctp') { const d = ctpDay(); return d && d.ranked ? ['TODAY ' + (d.ranked.inch <= 0 ? 'ACE' : d.ranked.inch >= 9999 ? 'WET' : ctpFmt(d.ranked.inch)), COL.lime] : null; }
+  if (k === 'ghost') { const g = dgLoad(); return g ? ['BEST ' + g.s + ' STK', COL.lime] : null; }
+  return [trickStars() + '/' + TRICK_HOLES.length + ' STARS', COL.gray];
+}
+function plmTile(key, r, label, sub, subCol, act, stacked) {
+  return plmAdd(key, r, act, { nav: true, draw: rr => {
+    if (stacked) { drawText(label, rr.x + 8, rr.y + Math.round((rr.h - 7) / 2), PLM_Y); drawText(sub, rr.x + rr.w - 8 - textW(sub), rr.y + Math.round((rr.h - 7) / 2), subCol); return; }
+    const sm = rr.h < 38; drawText(label, Math.round(rr.x + (rr.w - textW(label)) / 2), rr.y + (sm ? 6 : 10), PLM_Y); drawText(sub, Math.round(rr.x + (rr.w - textW(sub)) / 2), rr.y + (sm ? 18 : 24), subCol); } });
+}
+function plmQuick(x, y, w, h, wide) {   // DAILY | QUICK 3 | CHALLENGES: one row (portrait) or a stacked column (landscape)
+  const dl = plmDaily(), cell = (j, key, label, sub, col, act) => plmTile(key, wide ? { x, y: y + j * (h + 5), w, h } : { x: x + j * (Math.floor((w - 12) / 3) + 6), y, w: j === 2 ? w - 2 * (Math.floor((w - 12) / 3) + 6) : Math.floor((w - 12) / 3), h }, label, sub, col, act, wide);
+  cell(0, 'plmDaily', 'DAILY', dl.done ? 'DONE' : dl.sk > 0 ? 'STREAK ' + dl.sk : 'NEW TODAY', dl.done ? COL.lime : dl.sk > 0 ? PLM_Y : COL.gray, () => plmPlay('daily'));
+  cell(1, 'plmQ3', 'QUICK 3', '3 HOLES', COL.gray, () => plmPlay('quick3'));
+  cell(2, 'plmChs', 'CHALLENGES', '3 MODES', COL.gray, () => { SFX.click(); plmSub = 'ch'; plmFocus = -1; });
+}
+function plmCard(cr, c, inf, wide) {   // course name, holes / par, BEST, live hole preview, dots + < > arrows
+  ctx.globalAlpha = 0.35; rect(cr.x, cr.y, cr.w, cr.h, '#000'); ctx.globalAlpha = 1; czRing(cr.x, cr.y, cr.w, cr.h, '#2c4c8c');
+  plmSwipeR = cr;
+  const headH = 31 + 6 + 7 + 6 + 14, ph = clamp(cr.h - headH - 10 - 12 - 14, 40, 190), padT = Math.max(6, Math.round((cr.h - (headH + 10 + ph + 12)) / 2)), mx = cr.x + cr.w / 2;
+  const k = REDUCED_MOTION ? 1 : easeOutCubic((st - plmT) / 0.22);
+  ctx.save(); if (k < 1) { ctx.globalAlpha = 0.25 + 0.75 * k; ctx.translate(Math.round(plmDir * 26 * (1 - k)), 0); }
+  let cy = cr.y + padT;
+  c.title.forEach((ln, i) => outlined(ln, Math.round(mx - textW(ln, 2) / 2), cy + i * 16, PLM_Y, 2));
+  cy += (c.title.length > 1 ? 31 : 15) + 6;
+  const sub = inf.holes + ' HOLES  PAR ' + inf.par + (c.gate === 'members' ? '  MEMBERS' : c.gate === 'career' ? '  CAREER' : ''), sx = Math.round(mx - textW(sub) / 2);
+  drawText(sub, sx, cy, inf.locked ? COL.orange : COL.white);
+  if (c.isNew && !csNewPlayed()) newTag(sx - 26, cy - 1);
+  cy += 13;
+  if (inf.locked) { const lw = 14 + textW('SIGN IN', 2), lx = Math.round(mx - lw / 2); czPadlock(lx + 4, cy + 7, COL.orange); outlined('SIGN IN', lx + 14, cy, COL.orange, 2); }
+  else { const v = inf.best === null ? '--' : fmtRel(inf.best), tw = textW('BEST ' + v, 2), bx = Math.round(mx - tw / 2); outlined('BEST', bx, cy, COL.gray, 2); outlined(v, bx + textW('BEST ', 2), cy, plmBestCol(inf.best), 2); }
+  cy += 14 + 10;
+  const pr = { x: cr.x + 8, y: cy, w: cr.w - 16, h: ph };
+  if (pr.h >= 56) drawCoursePreview(pr, inf.kind);
+  ctx.restore();
+  const dy = cr.y + cr.h - 9, dw = PLM_COURSES.length * 8 - 4; for (let j = 0; j < PLM_COURSES.length; j++) rect(Math.round(mx - dw / 2) + j * 8, dy, 4, 3, j === plmIdx ? PLM_Y : '#5c6c8c');
+  for (const d of [-1, 1]) plmAdd('plmArw' + d, { x: d < 0 ? cr.x + 4 : cr.x + cr.w - 28, y: cr.y + padT - 2, w: 24, h: 30 }, () => plmSwitch(d), { arrow: d });
+}
+function plmActions(c, inf, x, y, w, bh, sh) {   // PLAY 18 (gold) + FRONT 9 | BACK 9
+  if (inf.locked) plmAdd('plmGo', { x, y, w, h: bh }, () => plmPlay(inf.kind), { nav: true, draw: rr => { const lab = 'SIGN IN TO PLAY', lx = Math.round(rr.x + (rr.w - textW(lab) - 12) / 2) + 12; czPadlock(lx - 8, rr.y + Math.round(rr.h / 2), COL.orange); drawText(lab, lx, rr.y + Math.round((rr.h - 7) / 2), COL.orange); } });
+  else plmAdd('plmGo', { x, y, w, h: bh }, () => plmPlay(inf.kind), { nav: true, gold: true, label: c.full ? 'PLAY 18' : 'PLAY 9', fsc: 2 });
+  if (c.full) { const hw = Math.floor((w - 6) / 2);
+    [['FRONT 9', c.f], ['BACK 9', c.b]].forEach(([lab, kk], j) => plmAdd('plmB' + kk, { x: x + j * (hw + 6), y: y + bh + 6, w: hw, h: sh }, () => plmPlay(kk), { nav: true, draw: (rr, lit) => { const sc = textW(lab, 2) <= rr.w - 8 ? 2 : 1; outlined(lab, Math.round(rr.x + (rr.w - textW(lab, sc)) / 2), rr.y + Math.round((rr.h - 7 * sc) / 2), lit ? PLM_Y : COL.white, sc); } })); }
+}
+function plmLayoutPlay(x0, cw, top, bot, wide) {
+  const c = PLM_COURSES[plmIdx], inf = plmInfo(c), bh = H < 480 ? 28 : 34, sh = 26;
+  if (wide) {   // course card left, actions + quick tiles right
+    const y = top + 30, h = bot - y, lw = Math.round(cw * 0.58), rx = x0 + lw + 8, rw = cw - lw - 8, tH = 26, room = h - (3 * tH + 10) - 14, bhW = clamp(Math.round(room * 0.5), bh, 46), shW = clamp(room - bhW - 6, sh, 40);
+    plmCard({ x: x0, y, w: lw, h }, c, inf, true);
+    plmActions(c, inf, rx, y, rw, bhW, shW);
+    plmQuick(rx, y + h - (3 * tH + 10), rw, tH, true);
+  } else {
+    let y = top + 34; const tH = 40;
+    plmQuick(x0, y, cw, tH, false);
+    y += tH + 10;
+    const stackTop = bot - (bh + 6 + sh);
+    plmCard({ x: x0, y, w: cw, h: stackTop - 10 - y }, c, inf, false);
+    plmActions(c, inf, x0, stackTop, cw, bh, sh);
+  }
+}
+function plmLayoutChallenges(x0, cw, top, bot) {
+  if (cw > 320) { x0 += Math.round((cw - 320) / 2); cw = 320; }   // landscape: keep the three cards a readable width
+  let y = top + 34; const h = clamp(Math.floor((bot - y - 16) / 3), 44, 92);
+  PLM_CH.forEach(([k, lab]) => {
+    const stat = plmStat(k);
+    plmAdd('plmCh' + k, { x: x0, y, w: cw, h }, () => plmPlay(k), { nav: true, draw: (rr, lit) => {
+      outlined(lab, rr.x + 10, rr.y + 10, lit ? PLM_Y : COL.white, 2);
+      if (NEW_MODE_KINDS.includes(k) && !newModeSeen(k)) newTag(rr.x + rr.w - 31, rr.y + 10);
+      drawText(modeSub(k) || '', rr.x + 10, rr.y + 30, lit ? COL.white : COL.gray);
+      if (stat) drawText(stat[0], rr.x + 10, rr.y + h - 14, stat[1]); } });
+    y += h + 8;
+  });
+}
 function renderCourseSelect() {
   drawSkyScene(CS_FAIR, true);
-  const YEL = '#f8d878', blink = Math.floor(st * 4) % 2 === 0;
-  const hoverOk = mouse.seen && !isTouchUi();
-  // '< BACK' top-left (same as customize); lit when focused by keyboard (Up from FRONT 9) or hovered
-  {
-    const br = CS_BACK_R, on = courseSel === CS_BACK_I || (hoverOk && hitBtn(mouse, br));
-    outlined('< BACK', br.x + 4, br.y + Math.round((br.h - 7) / 2), on ? YEL : COL.white);
-    if (on) { rect(br.x, br.y, br.w, 1, YEL); rect(br.x, br.y + br.h - 1, br.w, 1, YEL); }
-  }
-  ctx.save();
-  {   // v8.75: course name header; < > switch courses
-    const g = CS_GROUPS[csGroup], all = kindHoles(g.hdr || (g.opts.includes('quick3') ? 'full' : g.opts[g.opts.length - 1])), par = all.reduce((a, h) => a + h.par, 0);
-    const words = g.name.split(' '); let lines = [g.name];
-    if (textW(g.name, 2) > (CS_ARW_R.x - CS_ARW_L.x - CS_ARW_L.w - 8)) { let best = null; for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), m = Math.max(textW(a, 2), textW(b, 2)); if (!best || m < best.m) best = { m, l: [a, b] }; } if (best) lines = best.l; }
-    const y0 = lines.length > 1 ? CS_HEAD.y - 4 : CS_HEAD.y + 4;
-    lines.forEach((ln, k) => outlined(ln, Math.round(CS_HEAD.x - textW(ln, 2) / 2), y0 + k * 16, YEL, 2));
-    const lock = g.gate && !coralUnlocked();
-    const newTag = g.name === CS_NEW_NAME && !csNewPlayed();
-    const sub = g.sub || ((newTag ? 'NEW  ' : '') + all.length + ' HOLES  PAR ' + par + (g.gate === 'members' ? '  MEMBERS' : g.gate === 'career' ? '  CAREER' : ''));
-    drawText(sub, Math.round(CS_HEAD.x - textW(sub) / 2), y0 + lines.length * 16 + 2, lock ? COL.orange : newTag || g.sub ? YEL : COL.white);
-    const dw = CS_GROUPS.length * 6 - 2; for (let k = 0; k < CS_GROUPS.length; k++) rect(Math.round(CS_HEAD.x - dw / 2) + k * 6, y0 + lines.length * 16 + 12, 4, 2, k === csGroup ? YEL : '#5c6c8c');
-    { const cn = 'COURSE ' + (csGroup + 1) + ' OF ' + CS_GROUPS.length; drawText(cn, Math.round(CS_HEAD.x - textW(cn) / 2), y0 + lines.length * 16 + 18, '#a8b8d8'); }   // v8.99.23: make the course switcher obvious
-    for (const [r, d] of [[CS_ARW_L, -1], [CS_ARW_R, 1]]) { const on = hoverOk && hitBtn(mouse, r) || pressDim('csarw' + d), cx = r.x + Math.round(r.w / 2), cy = r.y + Math.round(r.h / 2), col = on ? YEL : COL.white;
-      ctx.restore(); ctx.save(); pressWrap('csarw' + d, cx, cy);   // v8.99.106: press-spring
-      ctx.globalAlpha = 0.45; rect(r.x + 1, r.y + 3, r.w - 2, r.h - 6, '#000'); ctx.globalAlpha = 1; czRing(r.x + 1, r.y + 3, r.w - 2, r.h - 6, YEL);
-      for (let k = 0; k <= 8; k++) rect(cx + d * (4 - k) - 1, cy - k - 1, 3, 2 * k + 3, '#000'); for (let k = 0; k < 8; k++) rect(cx + d * (4 - k), cy - k, 1, 2 * k + 1, col); }
-  }
-  ctx.restore();
-  // preview follows the highlighted course (keeps the last one while BACK is focused)
-  const ci = courseSel < CS_BACK_I ? courseSel : csPrevSel;
-  if (ci !== csPrevSel || st < csPrevMark) { csPrevSel = ci; csPrevMark = st; }
-  if (CS_PREV) drawCoursePreview(CS_PREV, ci);
-  // board + course cards
-  const b = CS_BOARD;
-  czBoard(b.x, b.y, b.w, b.h, 0.9, false);
-  CS_CARDS.forEach((r, i) => {
-    const sel = i === courseSel, hov = hoverOk && hit(mouse, r) || pressDim('course' + i), list = courseHoleList(i);
-    const kd = csKind(i), par = list.reduce((a, h) => a + h.par, 0), pb = courseBest(kd);
-    ctx.save(); pressWrap('course' + i, r.x + r.w / 2, r.y + r.h / 2);   // v8.99.106: press-spring + staggered rise-in (visual only)
-    { const ci2 = REDUCED_MOTION ? 1 : easeOutCubic((st - 0.04 - i * 0.05) / 0.32); if (ci2 < 1) { ctx.globalAlpha = 0.15 + 0.85 * ci2; ctx.translate(0, Math.round(8 * (1 - ci2))); } }
-    const csA = ctx.globalAlpha, csAlpha = a => { ctx.globalAlpha = csA * a; };
-    if (sel) { csAlpha(0.55); rect(r.x, r.y, r.w, r.h, '#3c64b4'); csAlpha(1); czRing(r.x, r.y, r.w, r.h, YEL); }
-    else { csAlpha(0.35); rect(r.x, r.y, r.w, r.h, '#000'); csAlpha(1); czRing(r.x, r.y, r.w, r.h, '#2c4c8c'); }
-    const twoLine = r.h >= 30, nameY = twoLine ? r.y + Math.round((r.h - 25) / 2) : r.y + Math.round((r.h - 14) / 2);
-    const lx = r.x + 10 + (sel ? 12 : 0);
-    if (sel) outlined('>', r.x + 6 + (blink ? 1 : 0), nameY, YEL, 2);
-    const lockC = (kd === 'coral' || kd === 'roller') && !coralUnlocked();
-    outlined(COURSE_ITEMS[i], lx, nameY, lockC ? COL.gray : sel || hov ? YEL : COL.white, 2);
-    if (NEW_MODE_KINDS.includes(kd) && !newModeSeen(kd)) newTag(lx + textW(COURSE_ITEMS[i], 2) + 5, nameY + 3);   // v8.99.118
-    const sub = modeSub(kd) || (kd === 'daily' ? dailySubLine(dailyAlreadyScored(nyDateStr())) : kd === 'quick3' ? '3 RANDOM HOLES - ANY COURSE' : kd === 'coral' ? (lockC ? 'CAREER - SIGN IN TO PLAY' : 'CAREER COURSE  PAR ' + par) : kd === 'roller' ? (lockC ? 'MEMBERS - SIGN IN TO PLAY' : 'MEMBERS COURSE  PAR ' + par) : list.length + ' HOLES  PAR ' + par);
-    if (lockC) { czPadlock(r.x + r.w - 14, r.y + Math.round(r.h / 2), COL.orange); if (!twoLine) drawText('SIGN IN', r.x + r.w - 26 - textW('SIGN IN'), nameY + 4, COL.orange); }
-    if (twoLine) drawText(sub, lx, nameY + 18, sel ? COL.white : COL.gray);
-    // personal best (right side): small BEST label over the score
-    const val = pb === null ? '--' : fmtRel(pb), vcol = pb === null ? COL.grayD : pb <= 0 ? COL.lime : COL.orange;
-    const vw = textW(val, 2), rx = r.x + r.w - 8;
-    if (kd === 'daily') { let sk = 0, done = false; try { sk = careerStreakNow(careerLoad()); done = dailyAlreadyScored(nyDateStr()); } catch (e) {}
-      const dv = done ? 'DONE' : sk > 0 ? String(sk) : 'NEW', dl = done ? 'TODAY' : sk > 0 ? 'STREAK' : 'TODAY', dc = done ? COL.lime : YEL;
-      if (twoLine) { drawText(dl, rx - textW(dl), nameY, sel ? COL.white : COL.gray); outlined(dv, rx - textW(dv, 2), nameY + 11, dc, 2); } else outlined(dv, rx - textW(dv, 2), nameY, dc, 2); }
-    else if (modeRight(kd, rx, nameY, twoLine, sel)) {}   // v8.99.118
-    else if (lockC || kd === 'quick3') {}
-    else if (twoLine) { drawText('BEST', rx - textW('BEST'), nameY, sel ? COL.white : COL.gray); outlined(val, rx - vw, nameY + 11, vcol, 2); }
-    else outlined(val, rx - vw, nameY, vcol, 2);
+  const wide = !(H > W * 1.15), top = SAFE.t || 0, cw = Math.min(wide ? 440 : 240, W - 16), x0 = Math.round((W - cw) / 2), bot = CS_FAIR - (wide ? 14 : H < 480 ? 28 : 36);
+  plmItems = []; plmSwipeR = null;
+  plmAdd('plmBack', CS_BACK_R, () => { SFX.click(); if (plmSub) { plmSub = null; plmFocus = -1; } else setState('title'); }, { back: true });
+  const ttl = plmSub === 'ch' ? 'CHALLENGES' : 'PLAY';
+  outlined(ttl, Math.round(W / 2 - textW(ttl, 2) / 2), top + 10, PLM_Y, 2);
+  if (plmSub === 'ch') plmLayoutChallenges(x0, cw, top, bot); else plmLayoutPlay(x0, cw, top, bot, wide);
+  plmItems.forEach((it, i) => {
+    const r = it.r, sel = i === plmFocus;
+    if (it.back) { const on = sel || (mouse.seen && !isTouchUi() && hitBtn(mouse, r)) || pressDim(it.key); ctx.save(); pressWrap(it.key, r.x + r.w / 2, r.y + r.h / 2); outlined('< BACK', r.x + 4, r.y + Math.round((r.h - 7) / 2), on ? PLM_Y : COL.white); ctx.restore(); return; }
+    if (it.gold) { careerButton(r, it.label, sel, it.key, it.fsc); return; }
+    ctx.save(); pressWrap(it.key, r.x + r.w / 2, r.y + r.h / 2);
+    if (it.arrow) { const on = sel || (mouse.seen && !isTouchUi() && hit(mouse, r)) || pressDim(it.key); plmArrow(r.x + Math.round(r.w / 2), r.y + Math.round(r.h / 2), it.arrow, on ? PLM_Y : COL.white); }
+    else { const lit = plmBox(it, sel); it.draw(r, lit); }
     ctx.restore();
   });
-  if (!isTouchUi()) drawTextC('ENTER = SELECT   ESC = BACK', CS_HINT_Y, COL.white);
+  if (!isTouchUi()) drawTextC('ENTER = PLAY   ARROWS = COURSE   ESC = BACK', CS_HINT_Y, COL.white);
 }
-function courseActivate(i) {
-  SFX.click();
-  if (i === CS_BACK_I) { setState('title'); return; }
-  const k = csKind(i);
+function plmPointer(p, e) {
+  for (let i = plmItems.length - 1; i >= 0; i--) {
+    const it = plmItems[i], r = it.r, ok = q => it.back ? hitBack(q, r) : it.arrow ? hit(q, { x: r.x - 6, y: r.y - 4, w: r.w + 12, h: r.h + 8 }) : r.h >= 26 ? hit(q, r) : hitBtn(q, r);
+    if (!ok(p)) continue;
+    armUiTap(it.key, it.act, up => ok(toLogical(up)), e); return;
+  }
+}
+function plmMove(dx, dy) {   // keyboard focus hops to the nearest button in that direction
+  const nav = plmItems.map((it, i) => ({ it, i })).filter(o => o.it.nav);
+  if (!nav.length) return;
+  const cur = plmFocus >= 0 && plmItems[plmFocus] && plmItems[plmFocus].nav ? plmItems[plmFocus].r : null;
+  if (!cur) { plmFocus = (nav.find(o => o.it.key === 'plmGo') || nav[0]).i; SFX.tick(); return; }
+  const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2; let best = null, bs = 1e9;
+  for (const o of nav) { if (plmItems[plmFocus] === o.it) continue; const r = o.it.r, ox = r.x + r.w / 2 - cx, oy = r.y + r.h / 2 - cy, pr = dx ? ox * dx : oy * dy, or = dx ? Math.abs(oy) : Math.abs(ox); if (pr < 2) continue; const s = pr + or * 2.5; if (s < bs) { bs = s; best = o; } }
+  if (best) { plmFocus = best.i; SFX.tick(); }
+}
+function plmKey(k, e) {
+  if (k === 'Escape') { if (plmSub) { plmSub = null; plmFocus = -1; } else setState('title'); return; }
+  const L = k === 'ArrowLeft' || k === 'a' || k === 'A', R = k === 'ArrowRight' || k === 'd' || k === 'D', U = k === 'ArrowUp' || k === 'w' || k === 'W', D = k === 'ArrowDown' || k === 's' || k === 'S';
+  const fi = plmFocus >= 0 ? plmItems[plmFocus] : null;
+  if (!plmSub && (L || R) && (!fi || fi.key === 'plmGo')) { plmSwitch(L ? -1 : 1); return; }   // < > always flip courses unless focus is on a side button
+  if (L) plmMove(-1, 0); else if (R) plmMove(1, 0); else if (U) plmMove(0, -1); else if (D) plmMove(0, 1);
+  else if ((k === ' ' || k === 'Enter') && !e.repeat) { const it = fi || plmItems.find(o => o.key === 'plmGo') || plmItems.find(o => o.nav); if (it) it.act(); }
+}
+cv.addEventListener('pointerdown', e => { plmDown = state === 'course' && !plmSub ? { x: e.clientX, y: e.clientY, p: toLogical(e) } : null; });
+cv.addEventListener('pointerup', e => { const d = plmDown; plmDown = null; if (!d || !plmSwipeR) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) > 40 && Math.abs(dy) < 36 && hit(d.p, plmSwipeR)) plmSwitch(dx < 0 ? 1 : -1); });
+function courseActivate(k) {
   if (k === 'daily') { try { trackEvent('daily_from_course', {}); } catch (e) {} startDailyFlow(); return; }
   if (k === 'ctp') { newModeMark('ctp'); startCtp(); return; }   // v8.99.118
   if (k === 'ghost') { if (!dgLoad()) { showToast(['PLAY TODAY\'S DAILY FIRST', 'THEN RACE YOUR BEST ROUND'], 2800); return; } newModeMark('ghost'); startDailyFlow(undefined, true); return; }
@@ -13348,7 +13420,6 @@ function courseActivate(i) {
   if (k === 'coral') { if (!coralUnlocked()) { showToast(['CORAL CLIFFS IS A CAREER COURSE', 'SIGN IN ON THE CAREER SCREEN', 'TO PLAY IT'], 3200); return; } startCourse('coral'); return; }
   startCourse(k);
 }
-function csSwitch(d) { csApplyGroup(csGroup + d); courseSel = 0; csPrevSel = 0; csPrevMark = st; try { layoutChrome(); } catch (e) {} SFX.tick(); }   // v8.75
 
 /* ================= CAREER screens (state 'career' + 'auth') ================= */
 const CAREER_YEL = '#f8d878';
@@ -15823,7 +15894,7 @@ if (/test/.test(location.hash)) {
     get inputLock() { return Math.max(0, inputLockUntil - performance.now()); },
     nameOverlayOpen() { return !!(nameOverlayEl && nameOverlayEl.classList.contains('on')); },
     get roundTip() { return !!roundTip; }, openTip(touch) { openRoundTip(!!touch); }, closeTip() { closeRoundTip(); }, seenTip() { markTipSeen(); }, tipSeen() { return tipAlreadySeen(); }, setCam(x, hold) { const v = clamp(x, CAM_MIN, camMax()); camX = v; if (hold) camHold = v; else if (hold === false) camHold = null; }, clearCamHold() { camHold = null; }, holeInfo() { return hole ? { name: hole.name, par: hole.par, cup: hole.cup, pin: Math.round(Math.abs(hole.cup - TEE_X)), pinHud: ball ? Math.round(Math.abs(hole.cup - ball.x)) : null, ballX: ball ? ball.x : null, theme: hole.theme, len: hole.len, walls: (hole.walls||[]).length, pads: (hole.pads||[]).length, movers: (hole.movers||[]).length } : null; },
-    get worldZoom() { return worldZoom(); }, get camX() { return camX; }, get camY() { return camY; }, snapCam() { camX = camTarget(); camY = camYTarget(); }, get courseKind() { return courseKind; }, get lbi() { return { ctx: lbiCtx ? Object.assign({}, lbiCtx) : null, q: lbiQ.length, info: LBI.info, board: LBI.board, banner: lbiBannerOn(), rect: Object.assign({}, SPOOKY_BANNER), phase: lbiPhase(), status: lbiStatusLine(), holes: HOLES.map(h => h.name), nums: HOLES.map((h, i) => displayHoleNum(i)), wind, weather: weather.id }; }, lbiOpenT(t) { lbiOpen(t); }, lbiLoadT() { return lbiLoad(true); }, lbiCsvT() { return lbiCsv(); }, lbiHoleT(n) { closeRoundTip(); strokes = n; if (lbiCtx) lbiCtx.shots = Array.from({ length: Math.max(1, Math.ceil(n / 2)) }, (_, i) => i * 1500); finishHole(); nextHole(); }, get weather() { return weather; }, setWeather(id) { const w = WEATHERS.find(x => x.id === id); if (w) weather = Object.assign({}, w); }, openCourse() { courseSel=0; setState('course'); }, courseRects() { return { cards: CS_CARDS.map(r => Object.assign({}, r)), back: Object.assign({}, CS_BACK_R), board: Object.assign({}, CS_BOARD), prev: CS_PREV ? Object.assign({}, CS_PREV) : null, head: Object.assign({}, CS_HEAD), fair: CS_FAIR, hintY: CS_HINT_Y }; }, get courseSel() { return courseSel; }, courseBest(k) { return courseBest(k); }, startFront() { startCourse('front'); }, startCourseT(k) { startCourse(k); return courseKind; }, courseSelT(i) { courseSel = i; }, courseGroupT(g) { csApplyGroup(g); courseSel = 0; layoutChrome(); return CS_GROUPS[csGroup].name; }, get csArrows() { return { l: Object.assign({}, CS_ARW_L), r: Object.assign({}, CS_ARW_R) }; }, startBack() { startCourse('back'); }, startFull() { startCourse('full'); }, startCoral() { startCourse('coral'); }, get hl() { return { last: hl.last ? { label: hl.last.label, notable: hl.last.notable, res: hl.last.res, frames: hl.last.f.length } : null, busy: hl.busy, ready: hl.ready ? { name: hl.ready.name, type: hl.ready.type, size: hl.ready.blob.size, share: hl.ready.share } : null, visible: hlVisible(), btn: hl.btn, msg: hl.msg }; }, hlForce(label) { if (hl.last) { hl.last.notable = true; hl.last.label = label || hl.last.label || 'TEST'; hl.t = 0; } }, hlRecord() { return hlRecord(); }, hlDeliver() { return hlDeliver(); }, hlFrame(i, hold) { const r = hl.last, L = hlLayout(r), fc = mk(L.w, L.h); hlDrawFrame(fc, r, i, L, hold); return fc.toDataURL('image/png'); }, halloweenOn() { return halloweenOn(); }, settingsRowsT() { return settingsRows(); }, ovAct(i) { ovActivate(i); }, openSettingsT(b) { openSettings(b); }, ovBackT() { ovBack(); }, get pumpkinBall() { return !!settings.pumpkinBall; }, get coralHoles() { return CORAL_HOLES.map(h => ({ name: h.name, par: h.par, theme: h.theme })); }, coralUnlocked() { return coralUnlocked(); }, startDaily(i) { startDailyFlow(i); }, forceDaily(id) { const i = (typeof id === 'number') ? id : DAILY_HOLES.findIndex(h => h.id === id || h.name === id || h.name.replace(/\s+/g, '_') === String(id).toUpperCase()); startDailyFlow(i >= 0 ? i : 0); if (cz) { cz.name = player.name || 'TEST'; czDone(); } return dailyMeta; }, listDaily() { return DAILY_HOLES.map((h, i) => ({ i, id: h.id, name: h.name, par: h.par })); }, get dailyDesigns() { return DAILY_HOLES.map(h => h.name); }, teeOff() { if (state === 'custom' && cz) { if (!cleanName(cz.name) && player.name) cz.name = player.name; czDone(); } else if (state === 'course') startCourse('front'); else if (!hole) { startCourse('front'); if (cz) { cz.name = player.name || 'COREY'; czDone(); } } }, forceAce() { if (state === 'custom' || state === 'course' || state === 'title' || !hole) { if (state === 'custom' && cz) { if (!cleanName(cz.name) && player.name) cz.name = player.name; czDone(); } else { setCourseHoles(courseKind || 'front', courseKind === 'back' ? BACK_HOLES : courseKind === 'full' ? FRONT_HOLES.concat(BACK_HOLES) : courseKind === 'daily' && HOLES.length ? HOLES : FRONT_HOLES); startRound(); } } closeRoundTip(); strokes = 1; placeBall(hole.cup); ball.h = groundH(hole, hole.cup); resolveBall('cup'); }, get unlocks() { return JSON.parse(JSON.stringify(unlocks)); }, grantAch(id) { return grantAch(id, id.toUpperCase()); }, get shotFx() { return shotFx; }, get aimAngle() { return angle; }, get fly() { return fly ? { dur: fly.dur, tee: fly.tee, pin: fly.pin, keys: fly.keys ? fly.keys.map(k => Object.assign({}, k)) : null } : null; }, get flyZm() { return flyZm; }, get st() { return st; }, get hidList() { return hidList.map(o => Object.assign({}, o)); }, get hidFlash() { return hidFlash; }, get cupX() { return hole ? hole.cup : null; }, hidAlphaT() { return hidAlpha(); }, hidInvT() { const out = []; const sets = { FRONT: FRONT_HOLES, BACK: BACK_HOLES, DAILY: DAILY_HOLES, CORAL: CORAL_HOLES, SPOOKY: typeof SPOOKY_DAILY !== 'undefined' ? SPOOKY_DAILY : [] }; for (const k in sets) sets[k].forEach((d, i) => { const l = hiddenColliders(compileHole(d)); out.push({ set: k, n: i + 1, name: d.name, count: l.length, kinds: l.map(o => o.kind) }); }); return out; }, introRealT(i) { holeIdx = i; startHole(); }, set aimAngle(v) { angle = v; }, get yardFx() { return yardFx ? Object.assign({}, yardFx) : null; }, get yardRects() { return JSON.parse(JSON.stringify(yardRects)); }, get dailyMeta() { return dailyMeta ? Object.assign({}, dailyMeta) : null; }, get holeName() { return hole && hole.name; }, dismissSplash() { dismissSplash(); },
+    get worldZoom() { return worldZoom(); }, get camX() { return camX; }, get camY() { return camY; }, snapCam() { camX = camTarget(); camY = camYTarget(); }, get courseKind() { return courseKind; }, get lbi() { return { ctx: lbiCtx ? Object.assign({}, lbiCtx) : null, q: lbiQ.length, info: LBI.info, board: LBI.board, banner: lbiBannerOn(), rect: Object.assign({}, SPOOKY_BANNER), phase: lbiPhase(), status: lbiStatusLine(), holes: HOLES.map(h => h.name), nums: HOLES.map((h, i) => displayHoleNum(i)), wind, weather: weather.id }; }, lbiOpenT(t) { lbiOpen(t); }, lbiLoadT() { return lbiLoad(true); }, lbiCsvT() { return lbiCsv(); }, lbiHoleT(n) { closeRoundTip(); strokes = n; if (lbiCtx) lbiCtx.shots = Array.from({ length: Math.max(1, Math.ceil(n / 2)) }, (_, i) => i * 1500); finishHole(); nextHole(); }, get weather() { return weather; }, setWeather(id) { const w = WEATHERS.find(x => x.id === id); if (w) weather = Object.assign({}, w); }, openCourse() { plmOpen(); setState('course'); }, courseBest(k) { return courseBest(k); }, startFront() { startCourse('front'); }, startCourseT(k) { startCourse(k); return courseKind; }, startBack() { startCourse('back'); }, startFull() { startCourse('full'); }, startCoral() { startCourse('coral'); }, get hl() { return { last: hl.last ? { label: hl.last.label, notable: hl.last.notable, res: hl.last.res, frames: hl.last.f.length } : null, busy: hl.busy, ready: hl.ready ? { name: hl.ready.name, type: hl.ready.type, size: hl.ready.blob.size, share: hl.ready.share } : null, visible: hlVisible(), btn: hl.btn, msg: hl.msg }; }, hlForce(label) { if (hl.last) { hl.last.notable = true; hl.last.label = label || hl.last.label || 'TEST'; hl.t = 0; } }, hlRecord() { return hlRecord(); }, hlDeliver() { return hlDeliver(); }, hlFrame(i, hold) { const r = hl.last, L = hlLayout(r), fc = mk(L.w, L.h); hlDrawFrame(fc, r, i, L, hold); return fc.toDataURL('image/png'); }, halloweenOn() { return halloweenOn(); }, settingsRowsT() { return settingsRows(); }, ovAct(i) { ovActivate(i); }, openSettingsT(b) { openSettings(b); }, ovBackT() { ovBack(); }, get pumpkinBall() { return !!settings.pumpkinBall; }, get coralHoles() { return CORAL_HOLES.map(h => ({ name: h.name, par: h.par, theme: h.theme })); }, coralUnlocked() { return coralUnlocked(); }, startDaily(i) { startDailyFlow(i); }, forceDaily(id) { const i = (typeof id === 'number') ? id : DAILY_HOLES.findIndex(h => h.id === id || h.name === id || h.name.replace(/\s+/g, '_') === String(id).toUpperCase()); startDailyFlow(i >= 0 ? i : 0); if (cz) { cz.name = player.name || 'TEST'; czDone(); } return dailyMeta; }, listDaily() { return DAILY_HOLES.map((h, i) => ({ i, id: h.id, name: h.name, par: h.par })); }, get dailyDesigns() { return DAILY_HOLES.map(h => h.name); }, teeOff() { if (state === 'custom' && cz) { if (!cleanName(cz.name) && player.name) cz.name = player.name; czDone(); } else if (state === 'course') startCourse('front'); else if (!hole) { startCourse('front'); if (cz) { cz.name = player.name || 'COREY'; czDone(); } } }, forceAce() { if (state === 'custom' || state === 'course' || state === 'title' || !hole) { if (state === 'custom' && cz) { if (!cleanName(cz.name) && player.name) cz.name = player.name; czDone(); } else { setCourseHoles(courseKind || 'front', courseKind === 'back' ? BACK_HOLES : courseKind === 'full' ? FRONT_HOLES.concat(BACK_HOLES) : courseKind === 'daily' && HOLES.length ? HOLES : FRONT_HOLES); startRound(); } } closeRoundTip(); strokes = 1; placeBall(hole.cup); ball.h = groundH(hole, hole.cup); resolveBall('cup'); }, get unlocks() { return JSON.parse(JSON.stringify(unlocks)); }, grantAch(id) { return grantAch(id, id.toUpperCase()); }, get shotFx() { return shotFx; }, get aimAngle() { return angle; }, get fly() { return fly ? { dur: fly.dur, tee: fly.tee, pin: fly.pin, keys: fly.keys ? fly.keys.map(k => Object.assign({}, k)) : null } : null; }, get flyZm() { return flyZm; }, get st() { return st; }, get hidList() { return hidList.map(o => Object.assign({}, o)); }, get hidFlash() { return hidFlash; }, get cupX() { return hole ? hole.cup : null; }, hidAlphaT() { return hidAlpha(); }, hidInvT() { const out = []; const sets = { FRONT: FRONT_HOLES, BACK: BACK_HOLES, DAILY: DAILY_HOLES, CORAL: CORAL_HOLES, SPOOKY: typeof SPOOKY_DAILY !== 'undefined' ? SPOOKY_DAILY : [] }; for (const k in sets) sets[k].forEach((d, i) => { const l = hiddenColliders(compileHole(d)); out.push({ set: k, n: i + 1, name: d.name, count: l.length, kinds: l.map(o => o.kind) }); }); return out; }, introRealT(i) { holeIdx = i; startHole(); }, set aimAngle(v) { angle = v; }, get yardFx() { return yardFx ? Object.assign({}, yardFx) : null; }, get yardRects() { return JSON.parse(JSON.stringify(yardRects)); }, get dailyMeta() { return dailyMeta ? Object.assign({}, dailyMeta) : null; }, get holeName() { return hole && hole.name; }, dismissSplash() { dismissSplash(); },
     showA2HS() { a2hs = { show: true, dismissAt: 0 }; }, dismissA2HS() { dismissA2HS(); }, get a2hs() { return !!a2hs.show; },
     get layout() { return { W, H, PLAY_H, BASE, HUD_Y0, TITLE_FAIR, TITLE_RIDGE, CZ_FAIR, LOGO_Y, LOGO_DRAW: Object.assign({}, LOGO_DRAW), MENU_Y0, TLB: Object.assign({}, TLB_R), CLUB_BTN: Object.assign({}, CLUB_BTN), CLUB_PAD: Object.assign({}, CLUB_PAD), MM: mmRect(), MM_PAD: mmPad(), PAUSE_BTN: Object.assign({}, PAUSE_BTN), PAUSE_PAD: Object.assign({}, PAUSE_PAD), MC: Object.assign({}, MC), tipOk: Object.assign({}, tipOkR), SAFE: Object.assign({}, SAFE), CZ_Y: CZ_Y.slice(), CZ_ROW_H, CZ_OX, CZ_LOCK: Object.assign({}, CZ_LOCK), CZ_GOLF: Object.assign({}, CZ_GOLF), CZ_NAME: Object.assign({}, CZ_NAME), DONE_R: Object.assign({}, DONE_R) }; },
     startRoundTip() { startRound(); },
