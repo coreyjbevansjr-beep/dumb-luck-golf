@@ -12,7 +12,7 @@
 <title>Dumb Luck Golf – Free Retro Pixel Golf | Concrete Jungle NYC + Daily Hole</title>
 <meta name="description" content="Free retro pixel golf in your browser. Play Concrete Jungle on the NYC streets, Dumb Luck Country Club, Coral Cliffs, High Roller and a new Daily hole every day.">
 <meta name="author" content="Dumb Luck Golf">
-<meta name="dlg-version" content="v8.99.119">
+<meta name="dlg-version" content="v8.99.120">
 <link rel="canonical" href="https://dumbluckgolf.com/">
 <link rel="icon" href="/favicon.ico?v=88" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=88">
@@ -574,7 +574,7 @@ if (/^#(test|preview)/.test(location.hash)) { LEADERBOARD_CONFIG.supabaseUrl = '
    GALLERY_ITEMS  reserved for a future gallery viewer, e.g. [{ src: 'gallery/ace.png', caption: 'HOLE 4 ACE' }].
                   When non-empty, GALLERY appears on the title menu automatically.
                   Until the real viewer is built, GALLERY shows a "coming soon" popup. */
-const GAME_VERSION = 'v8.99.119';
+const GAME_VERSION = 'v8.99.120';
 const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const srLiveEl = document.getElementById('srLive');
 let srLast = '';
@@ -7262,12 +7262,20 @@ function drawPauseButton() {   // top-left so it never clashes with the scorecar
 function drawClubButton() {
   if(!GAME_STATES.includes(state)||paused||!hole)return;
   const P=CLUB_BTN,live=state==='aim',C=CLUBS[clubIdx],name=CLUB_SET==='pro'?C.sn:C.name;
-  hudTile(P,live,'#f8d878');const yd=clubYards(),meta=(clubIdx===PUTT_I?'RANGE ': 'STILL AIR ')+yd;
-  drawText(P.w>100?'STILL AIR':'CLUB',P.x+5,P.y+3,COL.gray);
+  const hov=live&&mouse.seen&&!usingTouch&&!clubList&&hitBtn(mouse,P);   // v8.99.120: desktop hover - the tile lights up so it reads as clickable
+  hudTile(P,live,hov?'#fff0b0':'#f8d878');const yd=clubYards(),meta=(clubIdx===PUTT_I?'RANGE ': 'STILL AIR ')+yd;
+  const aw=clubArrowW(),nx=P.x+(aw?19:5),as=P.h>=28?2:1;   // v8.99.120: < > step the club (list stays on the middle)
+  drawText(P.w>100?'STILL AIR':'CLUB',nx,P.y+3,COL.gray);
   if(P.w>100)drawTextR(yd,P.x+P.w-6,P.y+3,'#f8d878');
-  hudFit(name,P.x+5,P.y+14,P.w-18,live?COL.white:COL.gray,P.h>=28?2:1.5);
-  drawText('>',P.x+P.w-10,P.y+15,live?'#f8d878':COL.gray);
+  hudFit(name,nx,P.y+14,P.w-(aw?40:18),live?COL.white:COL.gray,P.h>=28?2:1.5);
+  const on='#f8d878',off='#5a5a5a';
+  if(aw){drawText('<',P.x+4,P.y+(as>1?14:15),live?(clubIdx>0?on:off):COL.gray,as);
+    drawText('>',P.x+P.w-4-5*as,P.y+(as>1?14:15),live?(clubIdx<CLUBS.length-1?on:off):COL.gray,as);}
+  else drawText('>',P.x+P.w-10,P.y+15,live?on:COL.gray);
 }
+function clubArrowW(){return CLUB_BTN.w>=70?26:0;}   // v8.99.120: width of each arrow tap zone on the club tile (0 = list only)
+function clubZone(p){const aw=clubArrowW();return !aw?0:p.x<CLUB_BTN.x+aw?-1:p.x>CLUB_BTN.x+CLUB_BTN.w-aw?1:0;}
+function stepClub(d){const n=clubIdx+d;if(n<0||n>=CLUBS.length)return;setClub(n);}   // no wrap: driver and putter are the ends
 
 /* v8.99.115: club list - every club with its STILL AIR yardage from this lie (same sim as the club button; display only) */
 let clubList = null, clubListCache = null;
@@ -7301,7 +7309,7 @@ function drawClubList() {
   rows.forEach(r => {
     const C = CLUBS[r.i], on = r.i === clubIdx, ty = r.y + Math.round((r.h - 7) / 2), nm = CLUB_SET === 'pro' ? C.sn + (r.i === PUTT_I ? '' : '  ' + C.loft + '\u00b0') : C.name;
     if (on) rect(x + 1, r.y, w - 2, r.h, G);
-    else if (pressDim('clubrow' + r.i)) rect(x + 1, r.y, w - 2, r.h, '#3c3c3c');
+    else if (pressDim('clubrow' + r.i) || (mouse.seen && !usingTouch && hit(mouse, r))) rect(x + 1, r.y, w - 2, r.h, '#3c3c3c');
     drawText(nm, x + 5, ty, on ? '#000' : COL.white);
     drawTextR(yd[r.i] || '', x + w - 5, ty, on ? '#000' : G);
   });
@@ -8935,11 +8943,12 @@ cv.addEventListener('pointermove', e => {
   cv.style.cursor = state === 'title' && !menuPopup && !ov && (tlbHover || tlbArrow || menuRects.some(r => hitBtn(p, r)) || hitBtn(p, FS_BTN) || hitBtn(p, HSHARE_BTN) || hitBtn(p, HIG_BTN) || hitBtn(p, HYT_BTN) || (HCUP_BTN.w && hitBtn(p, HCUP_BTN)) || (SPOOKY_BANNER.on && hit(p, SPOOKY_BANNER)) || (FOLLOW_BTN.on && hitBtn(p, FOLLOW_BTN)) || hitBtn(p, GEAR_BTN)) ? 'pointer' : '';
   if (state === 'title' && e.pointerType === 'mouse') { if (menuPopup) return; const m = menuRects.find(r => hit(p, r)); if (m) titleSel = m.i; return; }
   const wp = (GAME_STATES.includes(state) && worldZoom() > 1.001) ? toWorld(e) : p;
-  if (e.pointerType === 'mouse') { if (!inLoftCtl(p)) aimAt(wp.x, wp.y); }   // v8.25: hovering the loft buttons must not re-aim
+  if (e.pointerType === 'mouse') { if (!inLoftCtl(p) && !clubList) aimAt(wp.x, wp.y); }   // v8.99.120: hovering the club list must not re-aim the shot (v8.25: same for the loft buttons)
   else if (touchDown) {
     if (!touchDown.drag && Math.hypot(wp.x - touchDown.x, wp.y - touchDown.y) > 6) { touchDown.drag = true; touchDown.y0 = wp.y; touchDown.ang0 = angle; touchDown.acc = null; }
     if (touchDown.drag) dragAim(wp, e.timeStamp);
   }
+  syncClubCursor();   // v8.99.120
 });
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); audioOn(); usingTouch = e.pointerType !== 'mouse';
@@ -8964,7 +8973,9 @@ cv.addEventListener('pointerdown', e => {
   if (clubList) {   // v8.99.115 club list: tap a club; a tap anywhere else just closes it (never swings)
     try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
     const row = state === 'aim' ? clubListRows().find(r => hit(p, r)) : null;
-    if (row) armUiTap('clubrow' + row.i, () => { clubList = null; if (row.i !== clubIdx) setClub(row.i); }, (up) => hit(toLogical(up), row), e);
+    if (row && e.pointerType === 'mouse') { clubList = null; if (row.i !== clubIdx) setClub(row.i); }   // v8.99.120: mouse picks on press (no release / 300ms debounce / drift checks)
+    else if (row) armUiTap('clubrow' + row.i, () => { clubList = null; if (row.i !== clubIdx) setClub(row.i); }, (up) => hit(toLogical(up), row), e);
+    else if (state === 'aim' && hitBtn(p, CLUB_BTN) && e.pointerType === 'mouse') clubList = null;
     else if (state === 'aim' && hitBtn(p, CLUB_BTN)) armUiTap('club', () => { clubList = null; }, (up) => hitBtn(toLogical(up), CLUB_BTN), e);
     else clubList = null;
     touchDown = null; return;
@@ -8998,7 +9009,10 @@ cv.addEventListener('pointerdown', e => {
   if (GAME_STATES.includes(state) && (hitBtn(p, CLUB_BTN) || hit(p, CLUB_PAD))) {
     try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
     if (state === 'aim' && hitBtn(p, CLUB_BTN)) {
-      armUiTap('club', () => { clubList = { t: performance.now() }; SFX.click(); }, (up) => hitBtn(toLogical(up), CLUB_BTN), e);   // v8.99.115: tap = pick from the list (keys still cycle)
+      const cz = clubZone(p);   // v8.99.120: left / right end of the tile = previous / next club; middle = the list
+      const go = () => { if (cz) stepClub(cz); else { clubList = { t: performance.now() }; SFX.click(); } };
+      if (e.pointerType === 'mouse') go();   // v8.99.120: mouse acts on press, so quick clicks on < > never get dropped
+      else armUiTap('club', go, (up) => hitBtn(toLogical(up), CLUB_BTN), e);   // v8.99.115: tap = pick from the list (keys still cycle)
     }
     // pad / non-aim: swallow only — never advance power/accuracy/swing
     touchDown = null; return;
@@ -11911,8 +11925,13 @@ function drawMiniCard() {
   drawTextR(played ? fmtRel(rel) : '-', tx + tw - 1, ry[2], !played ? '#5c5c5c' : rel < 0 ? COL.lime : rel === 0 ? COL.white : COL.orange);
   ctx.globalAlpha = 1;
 }
+function clubCursorOver() {   // v8.99.120: mouse over the CLUB tile or the open club list
+  if (!mouse.seen || usingTouch || !GAME_STATES.includes(state) || paused) return false;
+  return (state === 'aim' && hitBtn(mouse, CLUB_BTN)) || (!!clubList && clubListRows().some(r => hit(mouse, r)));
+}
+function syncClubCursor() { if (clubCursorOver() && cv.style.cursor !== 'pointer') cv.style.cursor = 'pointer'; else if (!clubCursorOver() && state !== 'title' && cv.style.cursor === 'pointer') cv.style.cursor = ''; }
 function drawCursor() {
-  if (!mouse.seen || isTouchUi()) return;   // never leave a stuck '+' crosshair on phones
+  if (!mouse.seen || (isTouchUi() && !(usingTouch === false && clubCursorOver()))) return;   // never leave a stuck '+' crosshair on phones (v8.99.120: a real mouse over the CLUB tile / list still shows it)
   const x = Math.round(mouse.x), y = Math.round(mouse.y);
   ctx.fillStyle = '#000'; ctx.fillRect(x - 3, y, 7, 1); ctx.fillRect(x, y - 3, 1, 7);
   ctx.fillStyle = COL.white; ctx.fillRect(x - 3, y - 1, 3, 1); ctx.fillRect(x + 1, y - 1, 3, 1); ctx.fillRect(x - 1, y - 3, 1, 3); ctx.fillRect(x - 1, y + 1, 1, 3);
@@ -13111,7 +13130,7 @@ function render() {
   drawToast();
   drawA2HS();
   drawFade();
-  if (ov || toast || a2hs.show) drawCursor();
+  if (ov || toast || a2hs.show || clubCursorOver()) drawCursor();   // v8.99.120: desktop mouse stays visible over the CLUB tile + list
   syncShopHat(); syncShopChip();
   syncLogoLayer();
   syncPageBg();
