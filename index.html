@@ -12,7 +12,7 @@
 <title>Dumb Luck Golf – Free Retro Pixel Golf | Concrete Jungle NYC + Daily Hole</title>
 <meta name="description" content="Free retro pixel golf in your browser. Play Concrete Jungle on the NYC streets, Dumb Luck Country Club, Coral Cliffs, High Roller and a new Daily hole every day.">
 <meta name="author" content="Dumb Luck Golf">
-<meta name="dlg-version" content="v8.99.122">
+<meta name="dlg-version" content="v8.99.123">
 <link rel="canonical" href="https://dumbluckgolf.com/">
 <link rel="icon" href="/favicon.ico?v=88" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=88">
@@ -159,6 +159,7 @@
   #acct th,#acct td{border:1px solid #3c4c6c;padding:5px 2px;text-align:center}
   #acct th{color:#bcc8e0;font-weight:400}
   #acct td.w{color:#58d854}#acct td.l{color:#fc9838}
+  #acct .sobadge{display:inline-block;padding:1px 4px;margin-right:4px;border:1px solid #fc9838;color:#fc9838;font-size:9px;letter-spacing:1px;line-height:1.3;vertical-align:1px}#acct table.sotab td{padding:8px 2px;font-size:13px}
   #acct .big{font-size:22px;letter-spacing:3px;text-align:center;margin:12px 0 4px;color:#f8d878}
   #acct .empty{font-size:12px;color:#bcc8e0;text-align:center;padding:16px 0;letter-spacing:1px;line-height:1.5}
   #acct .at{color:#3cbcfc}
@@ -574,7 +575,7 @@ if (/^#(test|preview)/.test(location.hash)) { LEADERBOARD_CONFIG.supabaseUrl = '
    GALLERY_ITEMS  reserved for a future gallery viewer, e.g. [{ src: 'gallery/ace.png', caption: 'HOLE 4 ACE' }].
                   When non-empty, GALLERY appears on the title menu automatically.
                   Until the real viewer is built, GALLERY shows a "coming soon" popup. */
-const GAME_VERSION = 'v8.99.122';
+const GAME_VERSION = 'v8.99.123';
 const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const srLiveEl = document.getElementById('srLive');
 let srLast = '';
@@ -1097,7 +1098,7 @@ const MATCH_SIZES = [3, 9, 18];
 async function loadMatches() {
   const r = await sb('/rest/v1/my_matches?select=*&order=updated_at.desc&limit=30', {}, 'matches');
   social.matches = r.ok && Array.isArray(r.data) ? r.data : [];
-  if (r.ok) loadH2H();
+  if (r.ok) { loadH2H(); try { await soFetchAmbiguous(); } catch (e) {} }
   return r;
 }
 function openMatchWith(fid) {   // v8.99.46: one open match per pair - pending/active, not expired, either direction
@@ -1122,8 +1123,9 @@ function friendLeftShort(m) {   // one short timer for the friends row, never a 
 }
 function friendRowSub(f) {
   const om = openMatchWith(f.friend_id);
-  if (om && matchNeedsYou(om)) { const left = friendLeftShort(om); return '<span class="fsub turn">' + esc(left ? 'YOUR TURN · ' + left : 'YOUR TURN') + '</span>'; }
-  if (om) { const left = friendLeftShort(om); return '<span class="fsub wait">' + esc(left || 'WAITING') + '</span>'; }
+  const sob = om && soIsMatch(om) ? soBadge(om) : '';   // v8.99.123
+  if (om && matchNeedsYou(om)) { const left = friendLeftShort(om); return '<span class="fsub turn">' + sob + esc(left ? 'YOUR TURN · ' + left : 'YOUR TURN') + '</span>'; }
+  if (om) { const left = friendLeftShort(om); return '<span class="fsub wait">' + sob + esc(left || 'WAITING') + '</span>'; }
   const seen = friendSeenTxt((social.seen || {})[f.friend_id] || '');
   return '<span class="fsub">' + (seen ? esc(seen) : '&nbsp;') + '</span>';
 }
@@ -1199,6 +1201,7 @@ function matchMine(m) { return m[matchSide(m) + '_scores']; }
 function matchTheirs(m) { return m[(matchSide(m) === 'challenger' ? 'opponent' : 'challenger') + '_scores']; }
 function matchLabel(m) {   // short status line for lists
   const o = matchOther(m), mine = matchMine(m), theirs = matchTheirs(m);
+  if (m.status === 'complete' && soIsMatch(m)) return soLabel(m);   // v8.99.123
   if (m.status === 'complete') { const a = m[matchSide(m) + '_total'], b = m[(matchSide(m) === 'challenger' ? 'opponent' : 'challenger') + '_total']; return a < b ? 'YOU WON ' + a + '-' + b : a > b ? 'LOST ' + a + '-' + b : 'TIE ' + a + '-' + b; }
   if (m.status === 'declined') return 'DECLINED'; if (m.status === 'cancelled') return 'CANCELLED'; if (m.status === 'expired') return 'EXPIRED';
   if (m.status === 'pending' && matchSide(m) === 'opponent') return 'NEW CHALLENGE';
@@ -1284,6 +1287,7 @@ let ghostPlay = null;         // { name, data, hole: {...} } playback of the opp
 let matchCtx = null;          // { match, plan, watch, other, submitted, result }
 function ghostRecStart() { ghostRec = { v: 1, holes: [] }; try { if (liveGal) ghostRec.fans = fansNow(); } catch (e) {} }   // v8.99.14: your FANS ride along in the ghost (no DB change) for the rival's AWAY GAME
 function ghostRecShot() {
+  if (courseKind === 'so') soMarkShot();   // v8.99.123: one swing per shootout
   if (!ghostRec) return;
   const h = ghostRec.holes[holeIdx] || (ghostRec.holes[holeIdx] = { s: 0, shots: [] });
   h.shots.push({ c: clubIdx, p: Math.round(meter.power * 1000) / 1000, a: Math.round(errPx * 10) / 10, l: Math.round(angle), f: facing, x0: Math.round(ball.x * 2) / 2, t: [], _px: Math.round(ball.x), _ph: Math.round(ball.h), _acc: 0 });
@@ -1348,6 +1352,7 @@ function ghostCompare() {
 }
 /* ---- start a match round (play, or watch the opponent's ghost) ---- */
 async function startMatchRound(m, watch) {
+  if (soIsMatch(m)) { if (watch) return { ok: false, msg: 'NO GHOST FOR 1-SHOT' }; return soStartRound(m); }   // v8.99.123
   const plan = matchPlan(Number(m.seed), m.holes, m.setup);
   if (!plan.defs) return { ok: false, msg: 'UPDATE THE GAME TO PLAY THIS MATCH' };
   const other = matchOther(m);
@@ -4546,7 +4551,7 @@ const NYC_HOLES = NYC_FRONT.concat(NYC_BACK);
 const NEW_MODE_KINDS = ['ctp', 'ghost', 'trick'];
 function newModeSeen(k) { try { return localStorage.getItem('dlg_newmode_' + k) === '1'; } catch (e) { return true; } }
 function newModeMark(k) { try { localStorage.setItem('dlg_newmode_' + k, '1'); } catch (e) {} }
-const OS_KINDS = ['ctp', 'trick'];
+const OS_KINDS = ['ctp', 'trick', 'so'];   // v8.99.123: so = 1-SHOT SHOOTOUT (friend match)
 function osOn() { return OS_KINDS.includes(courseKind); }
 let ctpPost = null, osRes = null, osStartIdx = 0, ghostRace = false, ctpMeta = null;
 const CTP_SERVER = false, ACE_SERVER = false;   // flip on once the SQL in the PR notes is applied (until then everything stays on this device)
@@ -4749,7 +4754,7 @@ function aceFlush(after) {   // finishRound / CTP: post this round's aces once i
   Promise.resolve(after).catch(() => {}).then(() => q.forEach(b => { try { sb('/rest/v1/rpc/ace_add', { method: 'POST', body: b }); } catch (e) {} }));
 }
 function aceList() { try { const a = JSON.parse(localStorage.getItem(ACE_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.name) : []; } catch (e) { return []; } }
-function aceCourse(k) { return ({ front: 'DLCC', back: 'DLCC', full: 'DLCC', quick3: 'QUICK 3', daily: 'DAILY', coral: 'CORAL', roller: 'ROLLER', nycf: 'CJ', nycb: 'CJ', nyc18: 'CJ', ctp: 'CTP', spooky: 'SPOOKY', match: 'MATCH', lbi: 'LBI' })[k] || String(k || '').toUpperCase().slice(0, 8); }
+function aceCourse(k) { return ({ front: 'DLCC', back: 'DLCC', full: 'DLCC', quick3: 'QUICK 3', daily: 'DAILY', coral: 'CORAL', roller: 'ROLLER', nycf: 'CJ', nycb: 'CJ', nyc18: 'CJ', ctp: 'CTP', so: '1-SHOT', spooky: 'SPOOKY', match: 'MATCH', lbi: 'LBI' })[k] || String(k || '').toUpperCase().slice(0, 8); }
 function aceCounts() {   // a real, scored hole: not practice, not a preview, not the LAB / trick shots / ghost race / watching a match
   if (SIM || NO_SAVE || ghostRace) return false;
   if (['lab', 'trick'].includes(courseKind)) return false;
@@ -4844,7 +4849,7 @@ function osResolve(r) {   // resolveBall hook for stop / water / ob (a holed sho
 }
 function osFinish(r) {
   const dist = r === 'water' || r === 'ob' ? null : r === 'cup' ? 0 : Math.abs(hole.cup - ball.x);
-  if (courseKind === 'ctp') ctpFinish(r, dist); else trickFinish(r, dist);
+  if (courseKind === 'ctp') ctpFinish(r, dist); else if (courseKind === 'so') soFinish(r, dist); else trickFinish(r, dist);
   if (r === 'cup' && courseKind === 'ctp') { try { doneInfo = { ace: false }; if (aceCounts()) { aceRecord(); osRes.ace = true; aceFlush(ctpPost); } } catch (e) {} }
   acePending = []; ctpPost = null;
   osRes.btns = null; setState('osres');
@@ -4852,6 +4857,8 @@ function osFinish(r) {
 function osIntro(yards) {
   if (courseKind === 'ctp') return [['CLOSEST TO THE PIN', hole.name, yards + ' YARDS  ONE SHOT', wind === 0 ? 'WIND CALM' : 'WIND ' + (wind > 0 ? '>' : '<') + ' ' + Math.abs(wind) + ' MPH', ctpMeta && !ctpMeta.ranked ? 'PRACTICE - NOT RANKED' : 'RANKED SHOT'],
     [COL.orange, '#f8d878', COL.white, COL.blue, ctpMeta && !ctpMeta.ranked ? COL.gray : COL.lime]];
+  if (courseKind === 'so') { const C = matchCtx, sd = C && C.match && C.match.setup ? (C.match.setup.sd | 0) : 0, nm = C ? '@' + C.other.name : '';
+    return [['1-SHOT SHOOTOUT' + (sd ? '  SUDDEN DEATH ' + sd : ''), hole.name, yards + ' YARDS  ONE SWING', wind === 0 ? 'WIND CALM' : 'WIND ' + (wind > 0 ? '>' : '<') + ' ' + Math.abs(wind) + ' MPH', C && C.theirs !== undefined ? 'BEAT ' + nm + ': ' + soFmt(C.theirs) : 'VS ' + nm + '  YOU GO FIRST'], [COL.orange, '#f8d878', COL.white, COL.blue, COL.lime]]; }
   if (courseKind === 'trick') { const T = (hole.def && hole.def.trick) || {}; return [['TRICK SHOT ' + (holeIdx + 1) + ' OF ' + HOLES.length, hole.name, T.txt || '', yards + ' YARDS'], [COL.orange, '#f8d878', COL.white, COL.white]]; }
   if (ghostRace && courseKind === 'daily' && ghostPlay) return [['GHOST RACE', hole.name, 'BEAT YOUR BEST: ' + (ghostPlay.best || '?') + (ghostPlay.best === 1 ? ' STROKE' : ' STROKES'), wind === 0 ? 'WIND CALM' : 'WIND ' + (wind > 0 ? '>' : '<') + ' ' + Math.abs(wind) + ' MPH'], ['#bcd8ff', '#f8d878', COL.white, COL.blue]];
   return null;
@@ -4862,6 +4869,7 @@ function drawStar(x, y, on) {   // 7x7 pixel star
 }
 function osButtons() {
   if (!osRes) return [];
+  if (osRes.kind === 'so') return [['result', 'RESULT'], ['menu', 'MENU']];
   if (osRes.kind === 'ctp') return [['retry', osRes.ranked || !ctpMeta || !ctpMeta.ranked ? 'PRACTICE' : 'RETRY'], ['board', 'LEADERS'], ['menu', 'MENU']];
   const last = holeIdx >= HOLES.length - 1;
   return [['retry', 'RETRY'], ['next', last ? 'FIRST' : 'NEXT'], ['menu', 'MENU']];
@@ -4872,7 +4880,16 @@ function drawOsRes() {
   const din = REDUCED_MOTION ? 1 : easeOutCubic(st / 0.3);
   ctx.save(); if (din < 1) { ctx.globalAlpha = 0.2 + 0.8 * din; ctx.translate(0, -Math.round(10 * (1 - din))); }
   rect(x, y, w, h, COL.white); rect(x + 1, y + 1, w - 2, h - 2, '#000');
-  if (osRes.kind === 'ctp') {
+  if (osRes.kind === 'so') {
+    drawTextC('1-SHOT SHOOTOUT', y + 7, '#f8d878');
+    const big = osRes.r === 'cup' ? 'HOLED!' : osRes.inch == null ? 'DNF' : soFmt(osRes.inch), sc = textW(big, 2) <= w - 12 ? 2 : 1;
+    drawTextC(big, y + 22, osRes.r === 'cup' ? '#f8d878' : osRes.inch == null ? COL.orange : osRes.inch <= 120 ? COL.lime : COL.white, sc, sc * 1.5);
+    drawTextC(osRes.r === 'water' ? 'IN THE WATER' : osRes.r === 'ob' ? 'OUT OF BOUNDS' : osRes.r === 'cup' ? 'IN THE CUP' : 'FROM THE CUP', y + 45, COL.gray);
+    const C = matchCtx, t = C ? C.theirs : undefined;
+    const l2 = osRes.sending ? 'SENDING...' : osRes.msg ? osRes.msg : !C ? '' : t === undefined ? 'SENT TO @' + C.other.name : '@' + C.other.name + ': ' + soFmt(t);
+    drawTextC(l2, y + 57, osRes.msg ? COL.orange : COL.white);
+    if (!osRes.sending && !osRes.msg && C && t !== undefined) { const c = soCmp(osRes.inch, t); drawTextC(c < 0 ? 'YOU WIN!' : c > 0 ? '@' + C.other.name + ' WINS' : 'TIE  SUDDEN DEATH', y + 69, c < 0 ? COL.lime : c > 0 ? COL.orange : '#f8d878'); }
+  } else if (osRes.kind === 'ctp') {
     drawTextC('CLOSEST TO THE PIN', y + 7, '#f8d878');
     const big = osRes.r === 'cup' ? 'ACE!' : osRes.r === 'water' ? 'WET' : osRes.r === 'ob' ? 'OUT' : ctpFmt(osRes.inch), sc = textW(big, 2) <= w - 12 ? 2 : 1;
     drawTextC(big, y + 22, osRes.r === 'cup' ? '#f8d878' : osRes.inch <= 120 ? COL.lime : osRes.inch >= 9999 ? COL.orange : COL.white, sc, sc * 1.5);
@@ -4893,7 +4910,7 @@ function drawOsRes() {
   }
   const B = osButtons(), bw = Math.floor((w - 16 - (B.length - 1) * 6) / B.length), bh = 22, by = y + h - bh - 6;
   osRes.btns = B.map(([k, l], i) => { const r = { x: x + 8 + i * (bw + 6), y: by, w: bw, h: bh, k };
-    const on = pressDim('os' + k) || (mouse.seen && !isTouchUi() && hitBtn(mouse, r)), prim = (osRes.kind === 'trick' && (osRes.pass ? k === 'next' : k === 'retry')) || (osRes.kind === 'ctp' && k === 'board');
+    const on = pressDim('os' + k) || (mouse.seen && !isTouchUi() && hitBtn(mouse, r)), prim = (osRes.kind === 'trick' && (osRes.pass ? k === 'next' : k === 'retry')) || (osRes.kind === 'ctp' && k === 'board') || (osRes.kind === 'so' && k === 'result');
     ctx.save(); pressWrap('os' + k, r.x + r.w / 2, r.y + r.h / 2);
     rect(r.x, r.y, r.w, r.h, prim ? '#3c64b4' : '#101828'); czRing(r.x, r.y, r.w, r.h, on || prim ? '#f8d878' : '#5c6c8c');
     drawText(l, Math.round(r.x + (r.w - textW(l)) / 2), r.y + 8, on || prim ? '#f8d878' : COL.white); ctx.restore(); return r; });
@@ -4901,7 +4918,8 @@ function drawOsRes() {
 }
 function osAct(k) {
   SFX.click();
-  if (k === 'menu') { osRes = null; quitToMenu(); return; }
+  if (k === 'menu') { osRes = null; if (courseKind === 'so') { matchCtx = null; ghostRec = null; } quitToMenu(); return; }
+  if (k === 'result') { soAfter(); return; }
   if (k === 'board') { osRes = null; openBoard(null, 'ctp'); return; }
   if (k === 'retry') { if (courseKind === 'ctp') { const d = ctpDay(ctpMeta.date); ctpMeta.ranked = !(d && d.ranked); } osBegin(holeIdx); return; }
   if (k === 'next') { osBegin((holeIdx + 1) % HOLES.length); return; }
@@ -4910,7 +4928,147 @@ function osTap(p, e) {
   const r = (osRes && osRes.btns || []).find(b => hitBtn(p, b)); if (!r || st < 0.5) return;
   armUiTap('os' + r.k, () => osAct(r.k), (up) => hitBtn(toLogical(up), r), e);
 }
-function osKey() { if (!osRes || st < 0.6) return; const B = osButtons(); const k = osRes.kind === 'ctp' ? 'board' : osRes.pass ? 'next' : 'retry'; if (B.some(b => b[0] === k)) osAct(k); }
+function osKey() { if (!osRes || st < 0.6) return; const B = osButtons(); const k = osRes.kind === 'so' ? 'result' : osRes.kind === 'ctp' ? 'board' : osRes.pass ? 'next' : 'retry'; if (B.some(b => b[0] === k)) osAct(k); }
+
+/* ---- v8.99.123 1-SHOT SHOOTOUT (friend match): one seeded par 3, one swing each, closest to the cup wins. No DB change: it rides on
+   the existing matches row (holes = 3 for the column check, setup.so marks it). The exact distance rides in the ghost; the 3 scores encode
+   a distance bucket (HOLED 1+1+1 ... DNF 10+10+10) so the server's lower-total winner agrees outside a single bucket. No stakes on it.
+   A tie (same inch, both holed or both DNF) goes to SUDDEN DEATH: a new match on a new par 3 seeded from the first one, either player can start it. ---- */
+const SO_FT = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 25, 30, 35, 40, 50, 60, 75, 90, 110, 135, 165, 200, 250];
+const SO_LISTS = () => ({ front: [FRONT_HOLES, 0, 'DUMB LUCK CC'], back: [BACK_HOLES, 9, 'DUMB LUCK CC'], nycf: [NYC_FRONT, 0, 'CONCRETE JUNGLE'], nycb: [NYC_BACK, 9, 'CONCRETE JUNGLE'], coral: [CORAL_HOLES, 0, 'CORAL CLIFFS'], roller: [ROLLER_HOLES, 0, 'HIGH ROLLER'] });
+function soIsMatch(m) { return !!(m && m.setup && m.setup.so); }
+function soPick(seed) {   // pure: same seed -> same par 3, pin, wind and weather
+  const pool = ctpPool(), rng = mulberry32((seed >>> 0) ^ 0x1505), src = pool[Math.floor(rng() * pool.length)];
+  const pin = src.h.pins && src.h.pins.length ? src.h.pins[Math.floor(rng() * src.h.pins.length)] : src.h.cup;
+  const wd = src.h.windR ? Math.round(src.h.windR[0] + rng() * (src.h.windR[1] - src.h.windR[0])) : (src.h.wind || 0) + Math.round(rng() * 4 - 2);
+  return { key: src.key, n: src.n, pin, wind: wd, weather: pickWeather(rng).id };
+}
+function soSdSeed(rootSeed, k) { return (mulberry32(((rootSeed >>> 0) ^ Math.imul(k | 0, 0x9e3779b1)) >>> 0)() * 2147483647) | 0; }
+function soBuild(setup) {   // setup.hole -> { def, weather } (null if this build doesn't know the hole)
+  const p = setup && setup.hole, L = p && SO_LISTS()[p.key]; if (!L) return null;
+  const src = (L[0] || [])[(p.n | 0) - 1 - L[1]]; if (!src) return null;
+  const def = Object.assign({}, src, { cup: p.pin, wind: p.wind, pins: null, windR: null, courseNo: 1, ctpSrc: L[2] + ' ' + p.n });
+  const w = Object.assign({}, WEATHERS.find(x => x.id === p.weather) || WEATHERS[0]); if (w.id === 'sunset' && def.theme === 'day') def.theme = 'sunset';
+  return { def, weather: w };
+}
+function soInch(r, dist) { return r === 'cup' ? 0 : (r === 'water' || r === 'ob' || dist == null) ? null : Math.max(1, Math.round(dist * 36)); }   // null = DNF
+function soTotal(inch) { if (inch == null) return 30; if (inch <= 0) return 3; const i = SO_FT.findIndex(f => inch < f * 12); return 4 + (i < 0 ? 25 : i); }
+function soScores(inch) { const t = soTotal(inch), b = Math.floor(t / 3), r = t % 3; return [b + (r > 0 ? 1 : 0), b + (r > 1 ? 1 : 0), b]; }
+function soFmt(inch) { if (inch === undefined) return '--'; if (inch == null) return 'DNF'; if (inch <= 0) return 'HOLED'; const ft = inch / 12; return ft >= 100 ? Math.round(inch / 36) + ' YDS' : (Math.round(ft * 10) / 10).toFixed(1) + ' FT'; }
+function soCmp(a, b) { const A = a == null ? Infinity : a, B = b == null ? Infinity : b; return A < B ? -1 : A > B ? 1 : 0; }   // -1 = a closer
+const soG = {};   // match id -> ghosts { uid: { so: { r, inch } } }
+function soSideInch(m, uid, side) {   // exact inch from the ghost, else from the score bucket; undefined = not played yet
+  const g = soG[m.id] && soG[m.id][uid]; if (g && g.so && 'inch' in g.so) return g.so.inch == null ? null : +g.so.inch;
+  const t = m[side + '_total']; if (t == null) return undefined; return t >= 30 ? null : t <= 3 ? 0 : undefined;
+}
+function soState(m) {   // { mine, theirs, res: 'win' | 'loss' | 'tie' | null, exact }
+  const me = matchSide(m), ot = me === 'challenger' ? 'opponent' : 'challenger', myId = m[me], oId = m[ot];
+  const mine = soSideInch(m, myId, me), theirs = soSideInch(m, oId, ot);
+  let res = null;
+  if (m.challenger_total != null && m.opponent_total != null) {
+    const a = m[me + '_total'], b = m[ot + '_total'];
+    if (a !== b) res = a < b ? 'win' : 'loss';
+    else if (mine !== undefined && theirs !== undefined) { const c = soCmp(mine, theirs); res = c < 0 ? 'win' : c > 0 ? 'loss' : 'tie'; }
+  }
+  return { mine, theirs, res };
+}
+function soRoot(m) { return (m.setup && m.setup.root) || m.id; }
+function soNext(m) { const root = soRoot(m), k = ((m.setup && m.setup.sd) | 0) + 1; return (social.matches || []).find(x => soIsMatch(x) && x.setup.root === root && (x.setup.sd | 0) === k) || null; }
+function soLabel(m) { const s = soState(m); return s.res === 'win' ? 'YOU WON' : s.res === 'loss' ? 'LOST' : s.res === 'tie' ? (soNext(m) ? 'TIE · SUDDEN DEATH' : 'TIE · GO AGAIN') : 'DONE'; }
+function soBadge(m) { return '<span class="sobadge">1-SHOT' + ((m.setup && m.setup.sd) ? ' SD' + (m.setup.sd | 0) : '') + '</span>'; }
+async function soFetchAmbiguous() {   // complete shootouts with equal totals need the exact inches (cap a few per refresh)
+  const need = (social.matches || []).filter(m => soIsMatch(m) && m.status === 'complete' && m.challenger_total === m.opponent_total && m.challenger_total > 3 && m.challenger_total < 30 && !soG[m.id]).slice(0, 4);
+  for (const m of need) { try { soG[m.id] = await fetchGhosts(m.id); } catch (e) {} }
+}
+async function createShootout(friend, sdFrom) {
+  if (openMatchWith(friend.friend_id)) return { ok: false, msg: 'YOU ALREADY HAVE A MATCH WITH @' + String(friend.friend_username).toUpperCase() };
+  const sd = sdFrom ? ((sdFrom.setup.sd | 0) + 1) : 0, rs = sdFrom ? ((sdFrom.setup.rs != null ? +sdFrom.setup.rs : Number(sdFrom.seed)) | 0) : 0;
+  const seed = sdFrom ? soSdSeed(rs, sd) : ((Math.random() * 2147483647) | 0);
+  const setup = sdFrom ? { so: 1, hole: soPick(seed), sd, root: soRoot(sdFrom), rs } : { so: 1, hole: soPick(seed) };
+  const body = { challenger: account.user.id, opponent: friend.friend_id, holes: 3, seed, setup };
+  const r = await sb('/rest/v1/matches', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, 'matches');
+  if (!r.ok) {
+    if (/one open match|23505/i.test(JSON.stringify(r.data || r.error || ''))) {
+      await loadMatches();
+      const ex = sdFrom && soNext(sdFrom); if (ex) return { ok: true, match: ex, existing: true };   // they already started sudden death
+      return { ok: false, msg: 'YOU ALREADY HAVE A MATCH WITH THIS FRIEND' };
+    }
+    return { ok: false, msg: r.missing ? 'MATCHES NOT SET UP YET' : 'COULD NOT CREATE MATCH' };
+  }
+  const m = Object.assign({ challenger_username: account.profile.username, opponent_username: friend.friend_username }, (r.data && r.data[0]) || body);
+  social.matches.unshift(m);
+  try { dlgTrack('friend_challenge_sent'); } catch (e) {}
+  return { ok: true, match: m };
+}
+function soShotKey(id) { return 'dlg_so_shot_' + id; }
+function soMarkShot() { try { if (matchCtx && matchCtx.so && !matchCtx.watch) localStorage.setItem(soShotKey(matchCtx.match.id), '1'); } catch (e) {} }
+async function soStartRound(m) {
+  const b = soBuild(m.setup); if (!b) return { ok: false, msg: 'UPDATE THE GAME TO PLAY THIS MATCH' };
+  const other = matchOther(m);
+  try { soG[m.id] = await fetchGhosts(m.id); } catch (e) {}
+  matchCtx = { match: m, so: true, plan: { defs: [b.def], weather: b.weather }, watch: false, other, submitted: false, result: null, theirs: soSideInch(m, other.id, matchSide(m) === 'challenger' ? 'opponent' : 'challenger') };
+  let taken = false; try { taken = localStorage.getItem(soShotKey(m.id)) === '1'; } catch (e) {}
+  if (taken) {   // the swing already happened (app closed mid-flight): one attempt only, it counts as DNF
+    const r = await submitMatchRound(m.id, soScores(null), { v: 1, holes: [], so: { r: 'dnf', inch: null } });
+    matchCtx = null; if (r.ok) try { localStorage.removeItem(soShotKey(m.id)); } catch (e) {}
+    showAcct('result', { id: m.id, local: { msg: 'YOUR SWING WAS ALREADY TAKEN · COUNTED AS DNF' } });
+    return { ok: true };
+  }
+  ghostPlay = null;
+  setCourseHoles('so', [b.def]); weather = Object.assign({}, b.weather);
+  ghostRec = { v: 1, holes: [] };
+  osStartIdx = 0; hideAcct(); openCustomize('play');
+  return { ok: true };
+}
+function soFinish(r, dist) {
+  const inch = soInch(r, dist), C = matchCtx;
+  osRes = { kind: 'so', r, inch, sending: true, msg: '' };
+  if (r === 'cup') { SFX.perfect(); try { crowdCheer(1, true); } catch (e) {} } else if (inch == null) SFX.sad();
+  if (!C || !C.so) { osRes.sending = false; return; }
+  const ghost = Object.assign({}, ghostRec || { v: 1, holes: [] }, { so: { r, inch } });
+  try { localStorage.setItem('dlg_match_pending_' + C.match.id, JSON.stringify({ scores: soScores(inch), ghost })); } catch (e) {}
+  submitMatchRound(C.match.id, soScores(inch), ghost).then(res => {
+    C.submitted = res.ok; C.msg = res.msg; if (osRes && osRes.kind === 'so') { osRes.sending = false; osRes.msg = res.ok ? '' : res.msg; }
+    if (res.ok) { try { localStorage.removeItem('dlg_match_pending_' + C.match.id); localStorage.removeItem(soShotKey(C.match.id)); } catch (e) {}
+      const fresh = social.matches.find(x => x.id === C.match.id); if (fresh) C.match = fresh;
+      soG[C.match.id] = Object.assign({}, soG[C.match.id] || {}, { [account.user.id]: { so: { r, inch } } }); }
+  }, () => { C.submitted = false; if (osRes && osRes.kind === 'so') { osRes.sending = false; osRes.msg = 'COULD NOT SUBMIT'; } });
+  try { trackEvent('so_shot', { inch }); } catch (e) {}
+}
+function soAfter() {   // osres -> the result card
+  const C = matchCtx; osRes = null;
+  setCourseHoles('front', FRONT_HOLES); ghostPlay = null; ghostRec = null; matchCtx = null;
+  setState('career');
+  if (C) showAcct('result', { id: C.match.id, local: C.submitted ? null : { msg: C.msg || '' } });
+}
+function soResultHtml(m, o) {
+  const s = soState(m), oth = matchOther(m), b = soBuild(m.setup), sd = (m.setup.sd | 0), nx = soNext(m);
+  const yds = b ? Math.round(b.def.cup - TEE_X) : 0, wd = b ? b.def.wind : 0;
+  let big = 'WAITING FOR ' + at(oth.name);
+  if (s.res === 'win') big = 'YOU WIN!'; else if (s.res === 'loss') big = at(oth.name) + ' WINS'; else if (s.res === 'tie') big = 'TIE · SUDDEN DEATH';
+  else if (s.mine === undefined && ['pending', 'active'].includes(m.status)) big = m.status === 'pending' && matchSide(m) === 'opponent' ? 'NEW 1-SHOT CHALLENGE' : 'YOUR SHOT';
+  const sub = (b ? esc(b.def.name || 'PAR 3') + ' · ' + yds + ' YDS · ' + (wd === 0 ? 'CALM' : 'WIND ' + (wd > 0 ? '>' : '<') + ' ' + Math.abs(wd)) : '') + (sd ? ' · SUDDEN DEATH ' + sd : '');
+  const cls = k => s.res === k ? ' class="w"' : '';
+  const theirsTxt = s.theirs === undefined && s.mine === undefined && ['pending', 'active'].includes(m.status) && m[(matchSide(m) === 'challenger' ? 'opponent' : 'challenger') + '_total'] != null ? 'HIDDEN' : soFmt(s.theirs);
+  let act = '';
+  if (m.status === 'pending' && matchSide(m) === 'opponent') act = '<button class="btn" data-a="maccept" data-id="' + esc(m.id) + '">ACCEPT</button>';
+  else if (s.mine === undefined && ['pending', 'active'].includes(m.status)) act = '<button class="btn" data-a="mplay" data-id="' + esc(m.id) + '">TAKE YOUR SHOT</button>';
+  else if (s.res === 'tie') act = nx ? '<button class="btn" data-a="mresult" data-id="' + esc(nx.id) + '">SUDDEN DEATH ' + ((nx.setup.sd | 0)) + '</button>' : '<button class="btn" data-a="sosd" data-id="' + esc(m.id) + '">SUDDEN DEATH</button>';
+  else if (m.status === 'complete') act = '<button class="btn" data-a="rematch" data-id="' + esc(m.id) + '">REMATCH</button>';
+  return head('SHOOTOUT', 'go:matches') + '<p class="big">' + big + '</p><p class="sub">' + sub + (o.local && o.local.msg ? '<br><span style="color:#fc9838">' + esc(o.local.msg) + '</span>' : '') + '</p>' +
+    '<table class="sotab"><tr><th>PLAYER</th><th>FROM THE CUP</th></tr><tr><td' + cls('win') + '>YOU</td><td' + cls('win') + '>' + soFmt(s.mine) + '</td></tr><tr><td' + cls('loss') + '>' + at(oth.name) + '</td><td' + cls('loss') + '>' + theirsTxt + '</td></tr></table>' +
+    act + '<button class="btn alt" data-a="close">MENU</button><div class="msg"></div>';
+}
+function drawSoChip() {   // small VS chip in the CTP HUD: their shot to beat (or that you go first)
+  if (courseKind !== 'so' || !matchCtx || !matchCtx.so || state === 'intro') return;
+  const nm = matchCtx.other.name.length > 8 ? matchCtx.other.name.slice(0, 8) : matchCtx.other.name, t = matchCtx.theirs;
+  const l1 = 'VS @' + nm, l2 = t === undefined ? 'YOU GO FIRST' : 'BEAT ' + soFmt(t);
+  const w = Math.max(textW(l1), textW(l2)) + 8, x = W - w - 2 - (SAFE.r || 0), y = MC.y + MC.h + 3;
+  ctx.globalAlpha = 0.6; rect(x, y, w, 20, '#000'); ctx.globalAlpha = 1;
+  rect(x, y, w, 1, '#bcd8ff'); rect(x, y + 19, w, 1, '#bcd8ff'); rect(x, y, 1, 20, '#bcd8ff'); rect(x + w - 1, y, 1, 20, '#bcd8ff');
+  drawText(l1, x + 4, y + 3, '#bcd8ff'); drawText(l2, x + 4, y + 11, t === undefined ? COL.white : '#f8d878');
+}
+
 
 /* ---- GHOST RACE: your best Daily round today rides along as a ghost (stored on this device only) ---- */
 const DG_KEY = 'dlg_daily_ghost_v1';
@@ -14067,10 +14225,12 @@ const VIEWS = {
     if (sk === 'coins') stakeBits += '<div class="seg stake-seg" style="margin-top:6px">' + STAKE_COIN_OPTS.filter(x => x > 0).map(c => '<button type="button" data-a="stakeAmt" data-n="' + c + '" class="' + (sa === c ? 'on' : '') + '"' + ((WALLET.coins|0) < c ? ' disabled' : '') + '>' + c + '</button>').join('') + '</div><p class="wallet-line">YOU HAVE ' + (WALLET.coins|0) + ' COINS</p>';
     if (sk === 'item') stakeBits += (ownItems.length ? '<div class="seg stake-seg" style="margin-top:6px;flex-wrap:wrap">' + ownItems.map(x => '<button type="button" data-a="stakeItem" data-n="' + esc(x.id) + '" class="' + (si === x.id ? 'on' : '') + '" style="flex:1 1 40%">' + esc(x.name) + '</button>').join('') + '</div>' : '<p class="sub">OPEN A MYSTERY BOX TO GET COSMETICS TO STAKE.</p>');
     if (sk === 'box') stakeBits += '<p class="wallet-line">YOU HAVE ' + (WALLET.boxes|0) + ' BOX' + ((WALLET.boxes|0) === 1 ? '' : 'ES') + ' · WINNER TAKES IT</p>';
+    const so = n === 1, segH = '<label>HOLES</label><div class="seg">' + MATCH_SIZES.concat([1]).map(k => '<button type="button" data-a="holes" data-n="' + k + '" class="' + (k === n ? 'on' : '') + '">' + (k === 1 ? '<span style="white-space:nowrap;font-size:12px">1-SHOT</span>' : k) + '<small>' + (k === 1 ? 'SHOOTOUT' : k === 3 ? 'QUICK' : k === 9 ? 'NINE' : 'FULL') + '</small></button>').join('') + '</div>';
+    if (so) return head('CHALLENGE', 'go:friends') + '<p class="big">' + at(f ? f.friend_username : '?') + '</p>' +   // v8.99.123 1-SHOT SHOOTOUT
+      '<p class="sub">ONE PAR 3, ONE SWING EACH. SAME PIN AND WIND.<br>CLOSEST TO THE CUP WINS. TIES GO TO SUDDEN DEATH.</p>' + segH +
+      '<button class="btn" data-a="sendch" data-id="' + esc(o.fid) + '">SEND + TAKE YOUR SHOT</button><div class="msg"></div>';
     return head('CHALLENGE', 'go:friends') + '<p class="big">' + at(f ? f.friend_username : '?') + '</p>' +
-      '<p class="sub">YOU BOTH PLAY THE SAME HOLES, PINS AND WIND.<br>YOU GO FIRST; THEY RACE YOUR GHOST.</p><label>HOLES</label><div class="seg">' +
-      MATCH_SIZES.map(k => '<button type="button" data-a="holes" data-n="' + k + '" class="' + (k === n ? 'on' : '') + '">' + k + '<small>' + (k === 3 ? 'QUICK' : k === 9 ? 'NINE' : 'FULL') + '</small></button>').join('') +
-      '</div>' + stakeBits +
+      '<p class="sub">YOU BOTH PLAY THE SAME HOLES, PINS AND WIND.<br>YOU GO FIRST; THEY RACE YOUR GHOST.</p>' + segH + stakeBits +
       '<label>CHIRPS FOR THEIR ROUND (PICK 2)</label><div class="seg" style="flex-wrap:wrap">' + CHIRP_PICKS.map((l, i) => '<button type="button" data-a="chirp" data-n="' + i + '" class="' + ((o.chirps || []).includes(i) ? 'on' : '') + '" style="flex:1 1 40%;min-height:40px;font-size:11px;letter-spacing:1px">' + esc(l) + '</button>').join('') +
       '</div><button class="btn" data-a="sendch" data-id="' + esc(o.fid) + '">SEND + PLAY FIRST</button><div class="msg"></div>';
   },
@@ -14097,7 +14257,7 @@ const VIEWS = {
       if (m.status === 'pending' && matchSide(m) === 'opponent') act = '<button class="btn small" data-a="maccept" data-id="' + esc(m.id) + '">ACCEPT</button><button class="btn small alt" data-a="mdecline" data-id="' + esc(m.id) + '">NO</button>';
       else if (['pending', 'active'].includes(m.status) && !mine) act = '<button class="btn small" data-a="mplay" data-id="' + esc(m.id) + '">PLAY</button>';
       else act = '<button class="btn small alt" data-a="mresult" data-id="' + esc(m.id) + '">VIEW</button>';
-      return '<div class="item"><div class="who">' + at(o.name) + ' <span style="color:#bcc8e0">' + m.holes + ' HOLES</span><span class="st' + (hot ? ' hot' : '') + '">' + esc(lab) + '</span>' +
+      return '<div class="item"><div class="who">' + at(o.name) + ' ' + (soIsMatch(m) ? soBadge(m) : '<span style="color:#bcc8e0">' + m.holes + ' HOLES</span>') + '<span class="st' + (hot ? ' hot' : '') + '">' + esc(lab) + '</span>' +
         ((exp || stk) ? '<div class="fsub">' + (stk ? '<span class="fh2h">' + esc(stk) + '</span>' : '') + (stk && exp ? ' ' : '') + (exp ? '<span class="fexp">' + esc(exp) + '</span>' : '') + '</div>' : '') +
         '</div>' + act + '</div>';
     }).join('') + '</div>';
@@ -14105,6 +14265,7 @@ const VIEWS = {
   result: o => {
     const m = social.matches.find(x => x.id === o.id) || (matchCtx && matchCtx.match); if (!m) return head('MATCH', 'go:matches') + '<p class="empty">MATCH NOT FOUND.</p>';
     try { walletMaybeGrantMatchWin(m); } catch (e) {}
+    if (soIsMatch(m)) return soResultHtml(m, o);   // v8.99.123
     const me = matchSide(m), oth = matchOther(m), mine = matchMine(m) || (o.local && o.local.scores), theirs = matchTheirs(m), plan = matchPlan(Number(m.seed), m.holes, m.setup);
     const tot = a => a ? a.reduce((x, y) => x + y, 0) : null, A = tot(mine), B = tot(theirs), par = (plan.defs || []).reduce((x, d) => x + d.par, 0);
     let big = 'WAITING FOR ' + at(oth.name);
@@ -14875,6 +15036,7 @@ async function showAcct(view, opts) {
   if (view === 'locker') { acctBox.innerHTML = VIEWS.locker(acctOpts); acctEl.classList.add('on'); acctEl.setAttribute('aria-hidden', 'false'); await gearLoad(true); try { await walletPull(); } catch (e) {} if (acctView !== 'locker') return; if (gear.fresh.length && !acctOpts.msg) { acctOpts.msg = 'NEW: ' + gear.fresh.map(id => (gearItem(id) || {}).name || id).join(', '); acctOpts.ok = true; gear.sel = gear.fresh[0]; } gear.fresh = []; coinShopCheck(); }
   if (view === 'friends') { acctBox.innerHTML = VIEWS.friends(); acctEl.classList.add('on'); acctEl.setAttribute('aria-hidden', 'false'); await Promise.all([loadFriends(), loadMatches(), loadH2H(), walletPull()]); if (acctView !== 'friends') return; }
   if (view === 'boxes' || view === 'challenge') { await walletPull(); }
+  if (view === 'result') { const m0 = social.matches.find(x => x.id === acctOpts.id); if (soIsMatch(m0) && authOnline()) { try { const g = await fetchGhosts(m0.id); soG[m0.id] = Object.assign({}, soG[m0.id] || {}, g || {}); } catch (e) {} if (acctView !== 'result') return; } }   // v8.99.123 exact shootout distances
   if (view === 'matches') { acctBox.innerHTML = VIEWS.matches(); acctEl.classList.add('on'); acctEl.setAttribute('aria-hidden', 'false'); await loadMatches(); if (acctView !== 'matches') return; }
   acctBox.innerHTML = VIEWS[view](acctOpts);
   acctEl.classList.add('on'); acctEl.setAttribute('aria-hidden', 'false'); acctEl.scrollTop = 0;
@@ -15057,6 +15219,7 @@ if (acctEl) {
       if (acctOpts.stakeKind === 'coins') stake = { kind: 'coins', amount: acctOpts.stakeAmt || 100 };
       else if (acctOpts.stakeKind === 'box') stake = { kind: 'box' };
       else if (acctOpts.stakeKind === 'item' && acctOpts.stakeItem) stake = { kind: 'item', item_id: acctOpts.stakeItem };
+      if (acctOpts.holes === 1) { acctBusy(true); const r1 = await createShootout(f); if (!r1.ok) { acctBusy(false); acctMsg(r1.msg); return; } const s1 = await soStartRound(r1.match); acctBusy(false); if (!s1.ok) acctMsg(s1.msg); return; }   // v8.99.123
       acctBusy(true); const r = await createMatch(f, acctOpts.holes || 9, acctOpts.chirps, stake); acctBusy(false);
       if (!r.ok) { acctMsg(r.msg); return; }
       const s = await startMatchRound(r.match, false); if (!s.ok) acctMsg(s.msg);
@@ -15093,6 +15256,11 @@ if (acctEl) {
       }
       showAcct('adminPlayers', { q: acctOpts.q || '', keep: 1, msg: 'FRIENDS WITH @' + id.toUpperCase(), ok: true }); return; }
     if (a === 'mresult') { showAcct('result', { id }); return; }
+    if (a === 'rematch' || a === 'sosd') { const m0 = social.matches.find(x => x.id === id);   // v8.99.123: shootout REMATCH / SUDDEN DEATH start right away
+      if (soIsMatch(m0)) { const o0 = matchOther(m0); await loadFriends(); const f0 = social.friends.find(x => x.friend_id === o0.id && x.status === 'accepted'); if (!f0) { acctMsg('NOT FRIENDS ANYMORE'); return; }
+        acctBusy(true); const r0 = await createShootout(f0, a === 'sosd' ? m0 : null); if (!r0.ok) { acctBusy(false); acctMsg(r0.msg); return; }
+        if (r0.existing && r0.match.status === 'pending' && matchSide(r0.match) === 'opponent') { acctBusy(false); showAcct('result', { id: r0.match.id }); return; }
+        const s0 = await soStartRound(r0.match); acctBusy(false); if (!s0.ok) acctMsg(s0.msg); return; } }
     if (a === 'rematch') { const m = social.matches.find(x => x.id === id); const o = m && matchOther(m); await loadFriends(); const f = o && social.friends.find(x => x.friend_id === o.id && x.status === 'accepted'); if (f) showAcct('challenge', { fid: f.id, holes: m.holes }); else acctMsg('NOT FRIENDS ANYMORE'); return; }
   });
   acctEl.addEventListener('input', e => { if (e.target && (e.target.id === 'fbText' || e.target.id === 'fbEmail') && acctView === 'feedback') acctMsg(''); if (e.target && e.target.id === 'fbText') { const c = document.getElementById('fbCount'); if (c) { c.textContent = e.target.value.length; c.parentNode.classList.toggle('full', e.target.value.length >= 500); } } });
@@ -15239,6 +15407,7 @@ function renderScene() {
   try { drawHighlightBtn(); } catch (e) {}   // v8.42
   drawMiniCard();
   drawVsChip();
+  try { drawSoChip(); } catch (e) {}   // v8.99.123
   try { drawRaceChip(); if (state === 'osres') drawOsRes(); } catch (e) {}   // v8.99.118
   if (state === 'intro') {
     const yards = Math.round(Math.abs(hole.cup - TEE_X));
