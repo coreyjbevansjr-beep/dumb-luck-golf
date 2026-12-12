@@ -12,7 +12,7 @@
 <title>Dumb Luck Golf – Free Retro Pixel Golf | Concrete Jungle NYC + Daily Hole</title>
 <meta name="description" content="Free retro pixel golf in your browser. Play Concrete Jungle on the NYC streets, Dumb Luck Country Club, Coral Cliffs, High Roller and a new Daily hole every day.">
 <meta name="author" content="Dumb Luck Golf">
-<meta name="dlg-version" content="v8.99.121">
+<meta name="dlg-version" content="v8.99.122">
 <link rel="canonical" href="https://dumbluckgolf.com/">
 <link rel="icon" href="/favicon.ico?v=88" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=88">
@@ -574,7 +574,7 @@ if (/^#(test|preview)/.test(location.hash)) { LEADERBOARD_CONFIG.supabaseUrl = '
    GALLERY_ITEMS  reserved for a future gallery viewer, e.g. [{ src: 'gallery/ace.png', caption: 'HOLE 4 ACE' }].
                   When non-empty, GALLERY appears on the title menu automatically.
                   Until the real viewer is built, GALLERY shows a "coming soon" popup. */
-const GAME_VERSION = 'v8.99.121';
+const GAME_VERSION = 'v8.99.122';
 const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const srLiveEl = document.getElementById('srLive');
 let srLast = '';
@@ -1718,6 +1718,8 @@ function drawGolfer(sx, gy, dir, ang, look=lookOf(player), pose = {}) {
   if (GA) {
     if (GA.torso === 'champ_jacket') { r(2, -22, 2, 3, shirt0); r(2, -22, 1, 1, look.skin); r(3, -18, 1, 1, '#d4af37'); r(3, -16, 1, 1, '#d4af37'); r(-1, -20, 1, 1, '#d4af37'); r(-5, -14, 10, 1, '#0a2c1c'); }
     if (GA.torso === 'tour_polo') { r(1, -21, 2, 5, '#1c2c6c'); r(3, -18, 2, 2, '#1c2c6c'); }
+    if (GA.torso === 'night_owl') { r(-1, -22, 1, 5, '#5cf0c8'); r(-5, -17, 10, 1, '#5cf0c8'); }   // v8.99.122 zip + reflective band
+    if (GA.torso === 'caddie_bib') { r(-4, -21, 8, 8, '#f4eedc'); r(-4, -21, 8, 1, '#14462d'); r(-3, -19, 2, 3, '#14462d'); r(0, -19, 2, 3, '#14462d'); }   // v8.99.122 cream bib, green mark
     if (GA.torso === 'outfit_caddy') { r(1, -20, 3, 6, '#f4e6c4'); r(2, -18, 1, 2, '#f8d878'); }
     if (GA.torso === 'champ_vest') { r(1, -20, 3, 6, '#183848'); r(2, -18, 1, 2, '#fcfcfc'); }
     if (GA.torso === 'icon_jacket') { r(1, -20, 2, 5, '#3c3c48'); r(3, -18, 1, 2, '#f8d878'); }
@@ -1842,6 +1844,8 @@ function playGearLook(look, GA) {
   const o = Object.assign({}, look);
   if (GA.torso === 'champ_jacket') { o.shirt = '#14462d'; o.shirtD = '#0a2c1c'; }
   if (GA.torso === 'tour_polo') { o.shirt = '#fcfcfc'; o.shirtD = '#d8dce4'; }
+  if (GA.torso === 'night_owl') { o.shirt = '#1c2848'; o.shirtD = '#0e1630'; }   // v8.99.122
+  if (GA.torso === 'caddie_bib') { o.shirt = '#1c6c38'; o.shirtD = '#14462d'; }
   if (GA.torso === 'outfit_caddy') { o.shirt = '#1c6c38'; o.shirtD = '#14462d'; }
   if (GA.torso === 'champ_vest') { o.shirt = '#f8d878'; o.shirtD = '#c8a020'; }
   if (GA.torso === 'icon_jacket') { o.shirt = '#1c1c24'; o.shirtD = '#3c3c48'; }
@@ -2169,6 +2173,8 @@ const GEAR_BUILTIN = [   // same rows the server seeds; the server copy wins whe
   { id: 'gold_visor', name: 'GOLD VISOR', slot: 'head', tier: 'rare', req: 'LEGEND RANK', rule: { local: 'xp', min: 4000 }, sort: 160 },
   { id: 'tour_shades', name: 'TOUR SHADES', slot: 'face', tier: 'rare', req: 'LEGEND RANK', rule: { local: 'xp', min: 4000 }, sort: 161 },
   { id: 'gold_belt', name: 'GOLD BELT', slot: 'waist', tier: 'rare', req: 'LEGEND RANK', rule: { local: 'xp', min: 4000 }, sort: 162 },
+  { id: 'night_owl', name: 'NIGHT OWL', slot: 'torso', tier: 'rare', req: 'UNDER PAR IN NIGHT MODE', rule: { local: 'nightU', min: 1 }, sort: 155 },   // v8.99.122 feat gear
+  { id: 'caddie_bib', name: 'CADDIE BIB', slot: 'torso', tier: 'common', req: '3 BIRDIES IN A ROW', rule: { local: 'bib3', min: 1 }, sort: 156 },
   { id: 'champ_vest', name: 'CHAMP VEST', slot: 'torso', tier: 'legendary', req: 'CHAMPION RANK', rule: { local: 'xp', min: 7500 }, sort: 170 },
   { id: 'star_ball', name: 'STAR BALL', slot: 'ball', tier: 'legendary', req: 'CHAMPION RANK', rule: { local: 'xp', min: 7500 }, sort: 171 },
   { id: 'trail_night', name: 'NIGHT TRAIL', slot: 'trail', tier: 'legendary', req: 'CHAMPION RANK', rule: { local: 'xp', min: 7500 }, sort: 172 },
@@ -2386,6 +2392,31 @@ GEAR_ART.champ_jacket = (R, D, look, sl, o) => {
   if (!b) { D(-8, -31, 1, 8, '#000'); D(8, -31, 1, 8, '#000'); D(-11, -24, 3, 1, '#d4af37'); D(9, -24, 3, 1, '#d4af37'); D(-2, -29, 1, 1, '#d4af37'); D(-2, -26, 1, 1, '#d4af37');
     F(-2, -29, 0.5, 0.5, G_GOLD_L); F(-2, -26, 0.5, 0.5, G_GOLD_L); F(-5, -27, 2, 0.5, GD); F(3, -26, 2.5, 0.5, GD); F(-11, -23.5, 3, 0.5, G_GOLD_D); F(9, -23.5, 3, 0.5, G_GOLD_D);
     F(-7, -24, 6, 0.5, GD); F(3, -24, 5, 0.5, GD); F(4, -29, 2, 0.5, GD); }                                                       // pocket flaps, hem
+};
+GEAR_ART.night_owl = (R, D, look, sl, o) => {   // v8.99.122: reflective navy quarter-zip windbreaker, mint trim + a tiny owl on the chest (feat: under par in night mode)
+  const F = gF(o), b = o && o.bust, n = b ? 8 : 15, sv = b ? 8 : 14, N = '#1c2848', ND = '#0e1630', NL = '#34487c', M = '#5cf0c8', MD = '#2fb894', MW = '#e4fff6';
+  R(-8, -37, 17, n, N); R(-7, -38, 15, 1, N); R(-11, -37, 3, sv, N); R(9, -37, 3, sv, N);
+  D(-8, -37, 2, n, ND); D(-11, -37, 1, sv, ND); D(9, -37, 1, sv, ND);
+  D(-3, -38, 7, 2, N); D(-3, -38, 7, 1, NL); D(-3, -37, 1, 1, ND); D(3, -37, 1, 1, ND);                      // stand collar
+  D(0, -38, 1, 6, M); D(0, -32, 1, 1, MW);                                                                    // quarter-zip + pull
+  D(3, -35, 1, 1, M); D(5, -35, 1, 1, M); D(4, -34, 1, 1, MD);                                                // owl eyes + beak
+  D(-7, -31, 15, 1, M);                                                                                       // reflective chest band
+  D(-11, -34, 3, 1, M); D(9, -34, 3, 1, M);                                                                   // sleeve strips
+  F(3, -38, 4, 0.5, NL); F(5, -37.5, 3, 0.5, NL); F(10, -37, 1.5, 0.5, NL); F(-3, -37.5, 0.5, 5, MD);        // shoulder light, zip edge
+  F(-7, -30.5, 15, 0.5, MD); F(-6, -31, 4, 0.5, MW); F(2, -31, 3, 0.5, MW);                                   // band glint
+  if (!b) { D(-8, -30, 1, 7, '#000'); D(8, -30, 1, 7, '#000'); D(-11, -25, 3, 1, M); D(9, -25, 3, 1, M); D(-8, -24, 17, 1, ND); D(-7, -29, 2, 1, ND); D(5, -29, 2, 1, ND);
+    F(-11, -24.5, 3, 0.5, MD); F(9, -24.5, 3, 0.5, MD); F(-5, -27, 2, 0.5, ND); F(3, -26, 2.5, 0.5, ND); F(-7, -23.5, 15, 0.5, ND); }       // cuffs, hem, pockets
+};
+GEAR_ART.caddie_bib = (R, D, look, sl, o) => {   // v8.99.122: cream caddie bib over the shirt, green DLG mark (feat: 3 birdies in a row)
+  const F = gF(o), b = o && o.bust, h = b ? 5 : 11, C = '#f4eedc', CD = '#d4cbb0', CL = '#fffdf4', G = G_GREEN, GL = '#2c6c45';
+  R(-7, -37, 3, 4, C); R(5, -37, 3, 4, C); R(-7, -34, 15, h, C);                                              // shoulder straps + body
+  D(-7, -37, 1, 4, CD); D(5, -37, 1, 4, CD); D(-7, -33, 2, h - 1, CD); D(7, -33, 1, h - 1, CD);                // shade
+  D(-7, -34, 15, 1, G); D(-4, -37, 1, 3, G); D(5, -37, 1, 3, G);                                              // green trim: top edge + strap inner edges
+  D(-5, -33, 1, 4, G); D(-4, -33, 2, 1, G); D(-4, -30, 2, 1, G); D(-3, -32, 1, 2, G);                         // D
+  D(-1, -33, 1, 4, G); D(0, -30, 2, 1, G);                                                                    // L
+  D(3, -33, 3, 1, G); D(3, -32, 1, 3, G); D(3, -30, 3, 1, G); D(5, -31, 1, 1, G);                             // G
+  F(-6, -37, 0.5, 3.5, CL); F(6, -37, 0.5, 3.5, CL); F(-6, -33, 0.5, h - 2, CL); F(-5, -33.5, 12, 0.5, GL);
+  if (!b) { D(-7, -25, 15, 1, G); D(-7, -24, 15, 1, CD); D(-3, -28, 7, 1, CD); F(-6, -26, 13, 0.5, CL); F(-7, -23.5, 15, 0.5, CD); }   // hem trim
 };
 GEAR_ART.pumpkin_head = (R, D, look, sl, o) => {
   const F = gF(o), O = '#f87800', OD = '#c84c0c', OL = '#fca044', Fc = '#3c1800';
@@ -2653,7 +2684,7 @@ const LOOK_ROWS = [
 ];
 const GEAR_ROWS = [['HEAD GEAR', 'head'], ['FACE', 'face'], ['NECK', 'neck'], ['HANDS', 'hands'], ['TORSO', 'torso'], ['WAIST', 'waist'], ['FEET', 'feet'], ['LOGO', 'logo'], ['CLUB', 'held'], ['BALL', 'ball'], ['TRAIL', 'trail']];   // v8.66 (v8.80: + TRAIL, v8.99.69: waist / feet / logo)
 const LOOK_N = () => LOOK_ROWS.length + GEAR_ROWS.length;
-const GEAR_SHORT = { ace_chain: 'CHAIN', birdie_glove: 'BIRDIE', underpar_visor: 'VISOR', streak_shades: 'SHADES', skeleton_mask: 'SKULL', dlg_shades: 'DLG', pumpkin_head: 'PUMPKIN', champ_jacket: 'JACKET', lucky_club: 'LUCKY', camo_hat: 'CAMO', lucky_marker: 'MARKER', trail_ember: 'EMBER', trail_comet: 'COMET', trail_aurora: 'AURORA', navy_cap: 'NAVY', white_belt: 'WHITE', white_tee: 'TEE', tour_polo: 'POLO', silver_chain: 'CHAIN', stripe_ball: 'STRIPE', gold_visor: 'VISOR', tour_shades: 'SHADES', gold_belt: 'GOLD', champ_vest: 'VEST', star_ball: 'STAR', trail_night: 'NIGHT', master_glove: 'GLOVE', wing_shoes: 'WINGS', chest_star: 'STAR', icon_jacket: 'JACKET', icon_shades: 'ICON', trail_icon: 'ICON', hall_crown: 'CROWN', hall_club: 'CLUB', hall_ball: 'HALL', practice_tee: 'TEE', range_ball: 'RANGE', cream_belt: 'CREAM' };
+const GEAR_SHORT = { night_owl: 'OWL', caddie_bib: 'BIB', ace_chain: 'CHAIN', birdie_glove: 'BIRDIE', underpar_visor: 'VISOR', streak_shades: 'SHADES', skeleton_mask: 'SKULL', dlg_shades: 'DLG', pumpkin_head: 'PUMPKIN', champ_jacket: 'JACKET', lucky_club: 'LUCKY', camo_hat: 'CAMO', lucky_marker: 'MARKER', trail_ember: 'EMBER', trail_comet: 'COMET', trail_aurora: 'AURORA', navy_cap: 'NAVY', white_belt: 'WHITE', white_tee: 'TEE', tour_polo: 'POLO', silver_chain: 'CHAIN', stripe_ball: 'STRIPE', gold_visor: 'VISOR', tour_shades: 'SHADES', gold_belt: 'GOLD', champ_vest: 'VEST', star_ball: 'STAR', trail_night: 'NIGHT', master_glove: 'GLOVE', wing_shoes: 'WINGS', chest_star: 'STAR', icon_jacket: 'JACKET', icon_shades: 'ICON', trail_icon: 'ICON', hall_crown: 'CROWN', hall_club: 'CLUB', hall_ball: 'HALL', practice_tee: 'TEE', range_ball: 'RANGE', cream_belt: 'CREAM' };
 function gearShort(id) { if (!id) return 'NONE'; if (GEAR_SHORT[id]) return GEAR_SHORT[id]; const g = gearItem(id), w = String(g ? g.name : id).toUpperCase().split(/[\s_-]+/); return w[w.length - 1].slice(0, 8); }
 function gearOpts(slot) { return [null].concat(gear.catalog.filter(g => g.slot === slot && (g.active !== false || gearOwned(g.id))).sort((a, b) => (a.sort || 100) - (b.sort || 100)).map(g => g.id)); }
 function gearCanWear(id) {
@@ -2929,18 +2960,18 @@ const CAREER_RANKS = [   // DLG Tour rank by lifetime XP. HALL is the short labe
   { name: 'AMATEUR', xp: 0 }, { name: 'CLUB PRO', xp: 500 }, { name: 'TOUR PRO', xp: 1500 }, { name: 'LEGEND', xp: 4000 },
   { name: 'CHAMPION', xp: 7500 }, { name: 'MASTER', xp: 12000 }, { name: 'ICON', xp: 18000 }, { name: 'HALL OF FAME', short: 'HALL', xp: 26000 }
 ];
-const CAREER_XP = { nine: 40, eighteen: 90, daily: 15, birdie: 10, eagle: 25, ace: 50, luck: 5, even: 20, under: 40, pb: 25, streak: 5, save: 10 };   // v8.78 save = GREAT SAVE
+const CAREER_XP = { dlb: 25, nine: 40, eighteen: 90, daily: 15, birdie: 10, eagle: 25, ace: 50, luck: 5, even: 20, under: 40, pb: 25, streak: 5, save: 10 };   // v8.78 save = GREAT SAVE
 const CAREER_TOURNEY = { name: 'DLG OPEN', line: '18 HOLES. ONE ATTEMPT.', prize: 'LOW SCORE WINS THE DROP', when: 'DATES TBA' };   // placeholder only
 function careerBlank() {
   return { v: 1, rounds: 0, holes: 0, nineHoles: 0, nineRel: 0, birdies: 0, eagles: 0, aces: 0, luck: 0, xp: 0,
            best: { front: null, back: null, full: null, daily: null, coral: null, roller: null, nycf: null, nycb: null, nyc18: null }, daily: { last: '', streak: 0, top: 0 }, recent: [], look: null, updated: '',
-           bRound: 0, u18: 0, clean: 0, cleanTop: 0, saves: 0, bounty: 0 };   // v8.65: most birdies in one round, 18-hole rounds under par, rounds in a row with no lost ball (+ best run)
+           bRound: 0, u18: 0, clean: 0, cleanTop: 0, saves: 0, bounty: 0, nightU: 0, bib3: 0 };   // v8.65: most birdies in one round, 18-hole rounds under par, rounds in a row with no lost ball (+ best run)
 }
 function careerId() { return isSignedIn() ? account.user.id : 'guest'; }
 function careerClean(c) {
   const b = careerBlank();
   if (!c || typeof c !== 'object') return b;
-  for (const k of ['rounds', 'holes', 'nineHoles', 'nineRel', 'birdies', 'eagles', 'aces', 'luck', 'xp', 'bRound', 'u18', 'clean', 'cleanTop', 'saves', 'bounty']) b[k] = Number.isFinite(+c[k]) ? Math.round(+c[k]) : 0;
+  for (const k of ['rounds', 'holes', 'nineHoles', 'nineRel', 'birdies', 'eagles', 'aces', 'luck', 'xp', 'bRound', 'u18', 'clean', 'cleanTop', 'saves', 'bounty', 'nightU', 'bib3']) b[k] = Number.isFinite(+c[k]) ? Math.round(+c[k]) : 0;
   for (const k of ['front', 'back', 'full', 'daily', 'coral', 'roller', 'nycf', 'nycb', 'nyc18']) { const v = c.best && c.best[k]; if (v && Number.isFinite(+v.rel)) b.best[k] = { rel: Math.round(+v.rel), strokes: Math.round(+v.strokes) || 0 }; }
   if (c.daily) b.daily = { last: String(c.daily.last || '').slice(0, 10), streak: Math.max(0, +c.daily.streak | 0), top: Math.max(0, +c.daily.top | 0) };
   if (Array.isArray(c.recent)) b.recent = c.recent.slice(0, 5).map(r => ({ kind: String(r.kind || ''), rel: +r.rel | 0, strokes: +r.strokes | 0, date: String(r.date || '').slice(0, 10) }));
@@ -2972,15 +3003,18 @@ function careerAdoptGuest() {   // first sign-in on this device: keep the rounds
 }
 /* per-round buffer: filled hole by hole, committed only when a scored round finishes (quits never count) */
 let careerRun = null, careerLast = null, careerMsg = null, careerSignOutArm = 0;
-function careerRoundStart() { careerRun = { birdies: 0, eagles: 0, aces: 0, luck: 0, lost: 0, saves: 0, bounty: 0, bountyXp: 0 }; }
+function careerRoundStart() { careerRun = { birdies: 0, eagles: 0, aces: 0, luck: 0, lost: 0, saves: 0, bounty: 0, bountyXp: 0, dl: 0, cur: 0, streak: 0, nHoles: 0, nightHoles: 0 }; }
 function careerNoteSave() { if (!careerRun) careerRoundStart(); careerRun.saves = (careerRun.saves | 0) + 1; }   // v8.78
 function careerNoteHole(d, strokesOnHole) {
   if (!careerRun) careerRoundStart();
+  careerRun.nHoles = (careerRun.nHoles | 0) + 1; if (nightOn()) careerRun.nightHoles = (careerRun.nightHoles | 0) + 1;   // v8.99.122 NIGHT OWL: every hole of the round played in night mode
+  if (d <= -1) { careerRun.cur = (careerRun.cur | 0) + 1; careerRun.streak = Math.max(careerRun.streak | 0, careerRun.cur); } else careerRun.cur = 0;   // v8.99.122 CADDIE BIB: birdies (or better) in a row
   if (strokesOnHole === 1) careerRun.aces++;
   else if (d <= -2) careerRun.eagles++;
   else if (d === -1) careerRun.birdies++;
   if (holeIdx === bountyIdx && d <= -1) { careerRun.bounty = (careerRun.bounty | 0) + 1; careerRun.bountyXp = (careerRun.bountyXp | 0) + (strokesOnHole === 1 ? CAREER_XP.ace : d <= -2 ? CAREER_XP.eagle : CAREER_XP.birdie); }   // v8.79 BOUNTY: the hole's XP again
 }
+function careerNoteBounce() { if (!careerRun) careerRoundStart(); careerRun.dl = (careerRun.dl | 0) + 1; }   // v8.99.122 DUMB LUCK bounce bonus (signed-in only; counted when the round is committed)
 function careerNoteLuck() { if (!careerRun) careerRoundStart(); careerRun.luck++; }
 function careerNoteLost() { if (!careerRun) careerRoundStart(); careerRun.lost = (careerRun.lost | 0) + 1; }   // v8.65: water / out of bounds = a lost ball
 function careerCommitRound(info) {   // info: { kind: front|back|full|daily, rel, strokes, holes, date, scored }
@@ -2993,11 +3027,17 @@ function careerCommitRound(info) {   // info: { kind: front|back|full|daily, rel
   xp += run.birdies * X.birdie + run.eagles * X.eagle + run.aces * X.ace + run.luck * X.luck + (run.saves | 0) * X.save;
   c.saves = (c.saves | 0) + (run.saves | 0);   // v8.78
   xp += run.bountyXp | 0; c.bounty = (c.bounty | 0) + (run.bounty | 0);   // v8.79
+  xp += (run.dl | 0) * X.dlb;   // v8.99.122 DUMB LUCK bounce bonus
   c.rounds++; c.holes += info.holes;
   c.birdies += run.birdies; c.eagles += run.eagles; c.aces += run.aces; c.luck += run.luck;
   c.bRound = Math.max(c.bRound | 0, run.birdies);   // v8.65 gear stats (BIRDIE GLOVE / UNDER-PAR VISOR / LUCKY CLUB)
   if (info.kind !== 'daily' && info.kind !== 'nyc18' && info.holes >= 18 && info.rel < 0) c.u18 = (c.u18 | 0) + 1;   // v8.75: UNDER-PAR VISOR keeps counting the same 18s as before (not BIG APPLE yet)
   if (info.kind !== 'daily') { c.clean = run.lost ? 0 : (c.clean | 0) + 1; c.cleanTop = Math.max(c.cleanTop | 0, c.clean); }
+  const unlocked = [];   // v8.99.122 feat gear: NIGHT OWL (under par, every hole at night) / CADDIE BIB (3 birdies or better in a row)
+  if (info.kind !== 'daily' && info.holes >= 3) {
+    if (info.rel < 0 && (run.nHoles | 0) >= info.holes && (run.nightHoles | 0) >= info.holes) { if (!(c.nightU | 0)) unlocked.push('NIGHT OWL'); c.nightU = (c.nightU | 0) + 1; }
+    if ((run.streak | 0) >= 3) { if (!(c.bib3 | 0)) unlocked.push('CADDIE BIB'); c.bib3 = (c.bib3 | 0) + 1; }
+  }
   let pb = false;
   if (info.kind !== 'daily' && info.holes % 9 === 0) {
     c.nineHoles += info.holes; c.nineRel += info.rel;
@@ -3019,7 +3059,7 @@ function careerCommitRound(info) {   // info: { kind: front|back|full|daily, rel
   c.look = { skin: player.skin, shirt: player.shirt, hat: player.hat, pants: player.pants };   // your golfer travels with the career
   c.updated = new Date().toISOString();
   careerSave(c);
-  careerLast = { xp, rankUp: rankNow.name !== before ? rankNow.name : null, pb, id: careerId() };
+  careerLast = { xp, rankUp: rankNow.name !== before ? rankNow.name : null, pb, id: careerId(), unlocked };
   if (careerLast.rankUp) careerMsg = { text: 'RANK UP  ' + careerLast.rankUp, t: 0 };
   else if (careerMsg && /^RANK UP/.test(careerMsg.text)) careerMsg = null;
   careerPull();   // v8.54: merge with the cloud copy before pushing, so another device never gets overwritten
@@ -3056,7 +3096,7 @@ function careerMerge(a, b) {   // v8.54: max per counter, best-of best scores, u
   a.recent.concat(b.recent).forEach(r => { const key = r.kind + '|' + r.rel + '|' + r.strokes + '|' + r.date; if (!seen[key]) { seen[key] = 1; rec.push(r); } });
   m.recent = rec.sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0)).slice(0, 5);
   m.look = a.look || b.look;
-  m.bRound = Math.max(a.bRound, b.bRound); m.u18 = Math.max(a.u18, b.u18); m.cleanTop = Math.max(a.cleanTop, b.cleanTop); m.saves = Math.max(a.saves | 0, b.saves | 0); m.bounty = Math.max(a.bounty | 0, b.bounty | 0);
+  m.bRound = Math.max(a.bRound, b.bRound); m.u18 = Math.max(a.u18, b.u18); m.cleanTop = Math.max(a.cleanTop, b.cleanTop); m.saves = Math.max(a.saves | 0, b.saves | 0); m.bounty = Math.max(a.bounty | 0, b.bounty | 0); m.nightU = Math.max(a.nightU | 0, b.nightU | 0); m.bib3 = Math.max(a.bib3 | 0, b.bib3 | 0);   // v8.99.122 NIGHT OWL / CADDIE BIB feats
   m.clean = (a.updated >= b.updated ? a : b).clean;   // v8.65: the current no-lost-ball run comes from the newer copy
   m.updated = a.updated >= b.updated ? a.updated : b.updated;
   return m;
@@ -6632,7 +6672,7 @@ const TLB_R = { x: 10, y: 142, w: 236, h: 66 };
 let LOGO_DRAW = { w: 160, h: 111, x: 48 };
 let TITLE_FAIR = 214, TITLE_RIDGE = 188, CZ_FAIR = 214, HUD_Y0 = 186;
 let FOLLOW_TAP = 22;
-let SHARE_BTN = { x: 30, y: 161, w: 86, h: 15 }, LB_BTN = { x: 124, y: 161, w: 102, h: 15 };
+let SHARE_BTN = { x: 30, y: 161, w: 86, h: 15 }, LB_BTN = { x: 124, y: 161, w: 102, h: 15 }, RUN_BTN = { x: 30, y: 161, w: 86, h: 15 };   // v8.99.122: RUN_BTN
 let CLUB_BTN = { x: 2, y: 48, w: 44, h: 44 }, CLUB_PAD = { x: 0, y: 40, w: 56, h: 56 }, PAUSE_PAD = { x: 0, y: 0, w: 44, h: 44 };
 let MM_BOX = { x: 160, y: 173, w: 92, h: 12 }, MM_GAP = 6;   // v8.10: mini map (hole overview) in the dirt strip, right side
 let CZ_Y = [14, 46, 66, 86, 106, 128], CZ_ROW_H = 24, CZ_OX = 0, CZ_LOCK = { y: 120, h: 14 }, CZ_GOLF = { x: 128, y: 200, s: 3 }, DONE_R = { x: 60, y: 124, w: 136, h: 22 };
@@ -7662,7 +7702,7 @@ if (window.visualViewport) {
 
 const czIsOpt = r => r >= 1 && r <= 4;
 const CZ_HEAD_GEAR = ['camo_hat', 'navy_cap', 'underpar_visor', 'gold_visor', 'pumpkin_head'];   // these paint over the hat colour
-const CZ_TORSO_GEAR = ['tour_polo', 'champ_jacket', 'champ_vest', 'icon_jacket', 'outfit_caddy'];   // these paint over the shirt colour
+const CZ_TORSO_GEAR = ['tour_polo', 'night_owl', 'caddie_bib', 'champ_jacket', 'champ_vest', 'icon_jacket', 'outfit_caddy'];   // these paint over the shirt colour
 function czWearNow() { return (cz && cz.wear) || gearEquipped(); }
 function czOwnedGear(id) { return gearOwned(id) || czWearNow()[ (gearItem(id) || {}).slot ] === id; }
 function czChoices(r) {
@@ -8194,7 +8234,7 @@ function showMsg(text, col = COL.white, dur = 1.4) { msg = { text, col, t: 0, du
 const fx = { flash: 0, flashCol: '#fcfcfc', shake: 0, shakeAmp: 2, parts: [], banner: null, glow: false, glowT: 0 };
 const GOLDS = ['#fcfcfc', '#f8d878', '#fcfc9c', '#fc9838'];
 const CONFETTI = ['#f83800', '#f8d878', '#58d854', '#3cbcfc', '#f878f8', '#fcfcfc', '#fc9838'];
-function fxClear() { fx.flash = 0; fx.shake = 0; fx.parts.length = 0; fx.banner = null; fx.glow = false; }
+function fxClear() { dlPop = null; fx.flash = 0; fx.shake = 0; fx.parts.length = 0; fx.banner = null; fx.glow = false; }
 function fxBurst(wx, wh, n, cols, sp, o = {}) {
   for (let i = 0; i < n; i++) {
     const a = o.up ? rnd(Math.PI * 0.12, Math.PI * 0.88) : rnd(0, Math.PI * 2), v = rnd(sp * 0.35, sp);
@@ -8204,6 +8244,7 @@ function fxBurst(wx, wh, n, cols, sp, o = {}) {
 }
 function fxBanner(text, cols, dur, y) { fx.banner = { text, cols, t: 0, dur, y }; }
 function updateFx(dt) {
+  if (dlPop && (dlPop.t += dt) > dlPop.dur) dlPop = null;   // v8.99.122
   if (fx.flash > 0) fx.flash -= dt;
   if (fx.shake > 0) fx.shake -= dt;
   if (fx.banner && (fx.banner.t += dt) > fx.banner.dur) fx.banner = null;
@@ -8380,6 +8421,36 @@ function luckyKick() {
   ball.vx = (tx - cx) / T; ball.vy = (th - ball.h + 0.5 * G * T * T) / T;
   ball.mode = 'air'; ball.noWind = true; ball.lucky = true; ball.rough = false; ball.hitTree = true;
   if (!SIM) celebrateLuck(); return true;
+}
+/* v8.99.122 DUMB LUCK BOUNCE BONUS: a shot that kicked off an oak, a rock face, a moving obstacle or a bank stone and still came to rest on the
+   fairway or the green earns a small pop at the ball (+25 XP when signed in, counted when the round is committed; guests see the pop only).
+   Pure reward: never touches the ball, the physics or the shot RNG. Once per shot; never on a putt, sand, water, out of bounds or a hole-out. */
+let dlPop = null;
+const DLB_EVENTS = ['tree', 'wall', 'mover', 'bankstone'];
+function dumbLuckBounce() {
+  if (SIM || !ball || !ball.seen || clubIdx === PUTT_I || courseKind === 'lab' || ball.luckUsed || ball.seen.luck) return false;
+  if (!DLB_EVENTS.some(k => ball.seen[k])) return false;
+  const lie = surfAt(hole, ball.x); if (lie !== 'fair' && lie !== 'green') return false;
+  const paid = isSignedIn(); if (paid) careerNoteBounce();
+  dlPop = { x: ball.x, h: Math.max(0, groundH(hole, ball.x)) + 4, t: 0, dur: 1.2, text: paid ? 'DUMB LUCK +' + CAREER_XP.dlb + ' XP' : 'DUMB LUCK!' };
+  fxBurst(ball.x, groundH(hole, ball.x) + 3, 4, ['#58d854', '#b8f818', '#fcfcfc'], 26, { stars: 0.5, life: 0.7 });
+  try { tone(784, 0.07, 'square', 0.03, 0); tone(1175, 0.1, 'square', 0.03, 0.07); } catch (e) {}
+  try { announce(paid ? 'dumb luck, plus ' + CAREER_XP.dlb + ' xp' : 'dumb luck'); } catch (e) {}
+  return true;
+}
+function drawDlPop() {   // screen space (after the zoom), so the text is never cropped by the world zoom or hidden behind the gallery
+  const p = dlPop; if (!p || !hole) return;
+  if (p.t > p.dur * 0.8 && Math.floor(p.t * 20) % 2) return;   // blinks out like the other pops
+  const Z = worldZoom(), g = w2s(p.x - camX, BASE - groundH(hole, p.x)), w = textW(p.text), tot = w + 11, rise = REDUCED_MOTION ? 8 : Math.round(12 * easeOutCubic(Math.min(1, p.t / 0.5)));
+  const x0 = clamp(Math.round(g.x - tot / 2), 3, W - tot - 3), y = Math.max((SAFE.t || 0) + 30, Math.round(g.y - 30 * Z) - rise);
+  const L = '#58d854', Ll = '#b8f818', Ld = '#1c8c34';   // 7x7 pixel four-leaf clover
+  const CL = ['.GG.GG.', 'GLGGGLG', 'GGGDGGG', '.GDDDG.', 'GGGDGGG', 'GLGGGLG', '.GG.GG.'], CC = { G: L, L: Ll, D: Ld };
+  for (let j = -1; j <= 7; j++) for (let i = -1; i <= 7; i++) {   // black edge around every filled pixel, then the clover itself
+    const f = (a, b) => a >= 0 && a < 7 && b >= 0 && b < 7 && CL[b][a] !== '.';
+    if (!f(i, j) && (f(i - 1, j) || f(i + 1, j) || f(i, j - 1) || f(i, j + 1))) rect(x0 + i, y + j, 1, 1, '#000');
+  }
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) if (CL[j][i] !== '.') rect(x0 + i, y + j, 1, 1, CC[CL[j][i]]);
+  outlined(p.text, x0 + 11, y, Ll);
 }
 function celebrateLuck() {
   if (ball && ball.seen) ball.seen.luck = 1;
@@ -8620,6 +8691,7 @@ function resolveBall(r) {
     setState('penalty'); return;
   }
   ball.mode = 'stop';
+  try { dumbLuckBounce(); } catch (e) {}   // v8.99.122
   try { const dc = Math.abs(hole.cup - ball.x), on = surfAt(hole, ball.x) === 'green';   // v8.91 gallery reactions (decoration only)
     if (clubIdx === PUTT_I) { if (dc <= 2) crowdReactTo('ooh'); else cc0React('miss'); }   // close call within 2y, otherwise the staged missed-putt voice (one, not both)
     else if (on && dc <= 2.5) crowdReactTo('ooh'); else if (on && dc <= 10) crowdReactTo('clap'); } catch (e) {}
@@ -8710,8 +8782,9 @@ function finishRound() {
     pendingSave = saveScore(lastEntry).then(r => { saveWhere = r.where; if (r.pendingMode) cardInfo.pendingMode = true; }, () => { saveWhere = 'error'; });
   }
   try {   // career: every scored round (guest or signed in) — never practice replays or previews
-    careerCommitRound({ kind: isDaily ? 'daily' : courseKind === 'match' ? 'match' : courseKind === 'coral' ? 'coral' : courseKind === 'roller' ? 'roller' : /^nyc/.test(courseKind) ? courseKind : courseKind === 'spooky' ? 'spooky' : courseKind === 'quick3' ? 'quick3' : courseKind === 'lbi' ? (HOLES.length === 18 ? 'full' : 'quick3') : courseKind === 'back' ? 'back' : courseKind === 'full' ? 'full' : 'front', rel, strokes: total,
-      holes: scores.length, date: isDaily && dailyMeta ? dailyMeta.date : nyDateStr(), scored: !(NO_SAVE || practice) || courseKind === 'match' });
+    cardInfo.unlocked = (careerCommitRound({ kind: isDaily ? 'daily' : courseKind === 'match' ? 'match' : courseKind === 'coral' ? 'coral' : courseKind === 'roller' ? 'roller' : /^nyc/.test(courseKind) ? courseKind : courseKind === 'spooky' ? 'spooky' : courseKind === 'quick3' ? 'quick3' : courseKind === 'lbi' ? (HOLES.length === 18 ? 'full' : 'quick3') : courseKind === 'back' ? 'back' : courseKind === 'full' ? 'full' : 'front', rel, strokes: total,
+      holes: scores.length, date: isDaily && dailyMeta ? dailyMeta.date : nyDateStr(), scored: !(NO_SAVE || practice) || courseKind === 'match' }) || {}).unlocked || [];
+    if (cardInfo.unlocked.length) { try { announce('unlocked ' + cardInfo.unlocked.join(' and ')); } catch (e) {} }
   } catch (e) {}
   try {
     const meta = Object.assign(trackRoundMeta(), { strokes: total });
@@ -8992,6 +9065,9 @@ cv.addEventListener('pointerdown', e => {
     try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
     touchDown = null; return;
   }
+  if (state === 'card' && hitBtn(p, RUN_BTN)) {
+    armUiTap('run', () => runItBack(), (up) => hitBtn(toLogical(up), RUN_BTN), e); touchDown = null; return;
+  }
   if (state === 'card' && hitBtn(p, SHARE_BTN)) {
     armUiTap('share', () => shareScore(), (up) => hitBtn(toLogical(up), SHARE_BTN), e); touchDown = null; return;
   }
@@ -9140,6 +9216,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (state === 'card' && (k === 's' || k === 'S') && !e.repeat) { shareScore(); return; }
+  if (state === 'card' && (k === 'r' || k === 'R') && !e.repeat && st > 0.8) { runItBack(); return; }   // v8.99.122
   if (k === ' ' || k === 'Enter') { if (!e.repeat) action(); return; }
   if (state === 'aim') {
     const ak = aimKey(k);
@@ -12864,19 +12941,26 @@ function makeShareCanvas() {   // v8.58: 1080x1920 card in the game's own pixel 
     for (let x = 0; x < SW; x++) { const hh = Math.round(402 + 6 * Math.sin(x / 23) + 3 * Math.sin(x / 9 + 1)); rect(x, hh, 1, SH - hh, COL.hill); rect(x, hh, 1, 1, '#000'); }
     rect(0, 433, SW, 1, '#000'); for (let x = 0; x < SW; x += 16) rect(x, 434, 16, SH - 434, (x >> 4) & 1 ? COL.grass : COL.fair2);
     const who = isSignedIn() && hasUsername() ? '@' + myName() : cleanName(player.name);   // v8.99.115: guests get their name on the card too
-    const py = 168, ph = 136 + (aces ? 24 : 0) + (who ? 36 : 0);
+    const nSc = scores.length, stripRows = nSc >= 3 ? (nSc > 9 ? 2 : 1) : 0, stripH = stripRows ? stripRows * 16 + 4 : 0;   // v8.99.122: hole-by-hole scores
+    const py = 168, ph = 136 + (aces ? 24 : 0) + (who ? 36 : 0) + stripH;
     rect(14, py, SW - 28, ph, COL.white); rect(15, py + 1, SW - 30, ph - 2, '#000');
     drawTextC(shareModeLabel(), py + 12, '#f8d878', 2, 2, cx);
     const rs = fmtRel(rel), rsc = rs.length > 3 ? 5 : 7;
     drawTextC(rs, py + 36, rel < 0 ? COL.lime : rel === 0 ? COL.white : COL.orange, rsc, rsc, cx);
     drawTextC(total + (total === 1 ? ' STROKE' : ' STROKES') + '  PAR ' + TOTAL_PAR, py + 96, COL.white, 1, 1, cx);
     let y = py + 114;
+    for (let r = 0; r < stripRows; r++) {   // v8.99.122: scores in the game's own colours (birdie green, par white, over orange)
+      const n = Math.min(9, nSc - r * 9), cw = 26, sx0 = Math.round(cx - n * cw / 2);
+      for (let j = 0; j < n; j++) { const i = r * 9 + j, v = scores[i], pr = HOLES[i] ? HOLES[i].par : 4, t = v == null ? '-' : String(v);
+        drawText(t, sx0 + j * cw + Math.round((cw - textW(t, 2)) / 2), y + r * 16, v == null ? COL.gray : v < pr ? COL.lime : v === pr ? COL.white : COL.orange, 2); }
+    }
+    y += stripH;
     if (aces) { drawTextC(aces > 1 ? aces + ' HOLES IN ONE' : 'HOLE IN ONE!', y, COL.orange, 2, 2, cx); y += 24; }
     if (who) { const bw = 26, tw = textW(who, 2), x0 = Math.round(cx - (bw + 6 + tw) / 2);   // v8.64: your bust (look + equipped gear) beside your handle
       rect(x0 - 2, y - 6, bw + 4, 34, COL.white); rect(x0 - 1, y - 5, bw + 2, 32, '#183848');
       try { ctx.drawImage(playerBust(lookToJson(player), gearEquipped(), 'md'), x0, y - 4, 26, 30); } catch (e) {}
       drawText(who, x0 + bw + 8, y + 5, COL.blue, 2); }
-    outlined('DUMBLUCKGOLF.COM', Math.round(cx - textW('DUMBLUCKGOLF.COM', 2) / 2), 348, COL.white, 2);
+    outlined('DUMBLUCKGOLF.COM', Math.round(cx - textW('DUMBLUCKGOLF.COM', 2) / 2), py + ph + 8, COL.white, 2);
     ctx.imageSmoothingEnabled = false; drawStandGolfer(58, 458, lookOf(player), gearEquipped(), 90);
     dimg(SPR.walkA, 180, 410);
   } finally { ctx = saved; }
@@ -12888,6 +12972,24 @@ function makeShareCanvas() {   // v8.58: 1080x1920 card in the game's own pixel 
     else if (LOGO_BIG.complete) bg.drawImage(LOGO_BIG, lx * K, ly * K, lw * K, lh * K);
   } catch (e) { if (LOGO_BIG.complete) bg.drawImage(LOGO_BIG, lx * K, ly * K, lw * K, lh * K); }
   return big;
+}
+/* v8.99.122 RUN IT BACK: one tap on the scorecard replays the same mode + same holes (no menus). Daily replays as practice (never a dead button);
+   rounds that cannot be replayed (tournament, friend match, a locked course) turn the button into PLAY QUICK 3. */
+function ribPlan() {
+  const k = courseKind;
+  if (k === 'daily') return { label: 'RUN IT BACK', kind: 'daily' };
+  if (!HOLES || !HOLES.length || k === 'lbi' || k === 'match' || k === 'lab' || ((k === 'coral' || k === 'roller') && !coralUnlocked())) return { label: 'PLAY QUICK 3', kind: 'quick3', fresh: true };
+  return { label: 'RUN IT BACK', kind: k };
+}
+function runItBack() {
+  if (state !== 'card') return;
+  const pl = ribPlan();
+  try { trackEvent('run_it_back', { course: courseKind || null, to: pl.kind }); } catch (e) {}
+  SFX.click();
+  if (pl.kind === 'daily') { const def = buildDailyHole(); setCourseHoles('daily', [def]); try { raceSetup(false); } catch (e) { ghostRace = false; } startRound(); return; }
+  if (pl.fresh) setCourseHoles('quick3', quick3Pick()); else setCourseHoles(courseKind, HOLES.slice());
+  weather = courseKind === 'spooky' ? Object.assign({}, WEATHERS[0]) : pickWeather();
+  startRound();
 }
 function shareScore() {
   try {
@@ -13057,23 +13159,35 @@ function renderCard() {
     CRATE_UP.x = rx + tw + 8; CRATE_DN.x = CRATE_UP.x + 17; CRATE_UP.y = CRATE_DN.y = ry;
     drawRateBtn(CRATE_UP, false, v === 1); drawRateBtn(CRATE_DN, true, v === -1);
   }
-  {
-    const by = Math.max(SHARE_BTN.y, 6 + boxH + 6);
-    SHARE_BTN.y = by; LB_BTN.y = by;
+  const ulL = (cardInfo.unlocked || []).map(n => 'UNLOCKED: ' + n), ulH = ulL.length ? ulL.length * 11 + 7 : 0, ulY = 6 + boxH + 7;   // v8.99.122 feat gear unlock banner
+  if (ulH) {
+    const cw2 = Math.max.apply(null, ulL.map(l => textW(l))) + 16, cx2 = Math.round((W - cw2) / 2), fl = REDUCED_MOTION || st < 1.0 || Math.floor(st * 4) % 4 !== 3;
+    rect(cx2, ulY, cw2, ulH, CARD_GOLD); rect(cx2 + 1, ulY + 1, cw2 - 2, ulH - 2, '#000');
+    ulL.forEach((l, i) => drawTextC(l, ulY + 4 + i * 11, fl ? COL.lime : COL.white));
   }
-  for (const [r, lab, col, pk] of [[SHARE_BTN, 'SHARE', COL.white, 'share'], [LB_BTN, 'LEADERBOARD', COL.white, 'lb']]) {
-    const on = (mouse.seen && hit(mouse, r)) || pressDim(pk);
-    ctx.save(); pressWrap(pk, r.x + r.w / 2, r.y + r.h / 2);   // v8.99.105: press-down + spring back, soft drop shadow, top highlight
-    { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.45; rect(r.x + 1, r.y + r.h, r.w - 1, 2, '#000'); ctx.globalAlpha = ga; }
-    rect(r.x, r.y, r.w, r.h, on ? '#f8d878' : COL.white); rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, on ? '#1c2c5c' : '#000');
-    rect(r.x + 2, r.y + 2, r.w - 4, 1, on ? '#34508c' : '#262626');
-    drawText(lab, r.x + Math.round((r.w - textW(lab)) / 2), r.y + 4, col);
-    ctx.restore();
+  {   // v8.99.122: RUN IT BACK (primary) + SHARE side by side, >= 44 css px tall; LEADERBOARD stays as the slim button under them
+    const rib = ribPlan(), bh = clamp(Math.ceil(46 / Math.max(0.5, cssScale().sy)), 18, 34), gap = 6;
+    let sc = 2, rw = Math.max(96, textW(rib.label, 2) + 16), sw = textW('SHARE', 2) + 16;
+    if (rw + gap + sw > W - 8) { sc = 1; rw = Math.max(86, textW(rib.label) + 16); sw = textW('SHARE') + 16; }
+    const by = Math.max(H - 79 - bh - 5, ulH ? ulY + ulH + 6 : 6 + boxH + 6), inline = by + bh + 8 + 15 > H - 2 && rw + sw + 102 + gap * 2 <= W - 8;   // short screen (18-hole on desktop): LEADERBOARD joins the row
+    const x0 = Math.round((W - (rw + gap + sw + (inline ? gap + 102 : 0))) / 2);
+    RUN_BTN.x = x0; RUN_BTN.y = by; RUN_BTN.w = rw; RUN_BTN.h = bh;
+    SHARE_BTN.x = x0 + rw + gap; SHARE_BTN.y = by; SHARE_BTN.w = sw; SHARE_BTN.h = bh;
+    LB_BTN.w = 102; LB_BTN.h = 15; LB_BTN.x = inline ? SHARE_BTN.x + sw + gap : Math.round((W - LB_BTN.w) / 2); LB_BTN.y = inline ? by + Math.round((bh - 15) / 2) : by + bh + 8;
+    for (const [r, lab, pk, prim] of [[RUN_BTN, rib.label, 'run', true], [SHARE_BTN, 'SHARE', 'share', false], [LB_BTN, 'LEADERBOARD', 'lb', false]]) {
+      const on = (mouse.seen && hit(mouse, r)) || pressDim(pk), big = r !== LB_BTN, OR = COL.orange;
+      ctx.save(); pressWrap(pk, r.x + r.w / 2, r.y + r.h / 2);   // v8.99.105: press-down + spring back, soft drop shadow, top highlight
+      { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.45; rect(r.x + 1, r.y + r.h, r.w - 1, 2, '#000'); ctx.globalAlpha = ga; }
+      if (!big) { rect(r.x, r.y, r.w, r.h, on ? '#f8d878' : COL.white); rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, on ? '#1c2c5c' : '#000'); rect(r.x + 2, r.y + 2, r.w - 4, 1, on ? '#34508c' : '#262626'); drawText(lab, r.x + Math.round((r.w - textW(lab)) / 2), r.y + 4, COL.white); }
+      else if (prim) { rect(r.x, r.y, r.w, r.h, '#000'); rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, on ? '#fcc878' : OR); rect(r.x + 1, r.y + 1, r.w - 2, 1, '#fce0a8'); rect(r.x + 1, r.y + r.h - 3, r.w - 2, 2, '#c8681c'); drawText(lab, r.x + Math.round((r.w - textW(lab, sc)) / 2), r.y + Math.round((r.h - 7 * sc) / 2), '#000', sc); }
+      else { rect(r.x, r.y, r.w, r.h, on ? '#f8d878' : OR); rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, '#000'); rect(r.x + 2, r.y + 2, r.w - 4, 1, '#2c1c0c'); drawText(lab, r.x + Math.round((r.w - textW(lab, sc)) / 2), r.y + Math.round((r.h - 7 * sc) / 2), on ? '#f8d878' : OR, sc); }
+      ctx.restore();
+    }
   }
   {   // v8.43 follow prompt card (only when it fits below the buttons)
     const cw = Math.min(W - 24, 220), ch = Math.max(18, FOLLOW_TAP) + 22, cx = Math.round((W - cw) / 2);
-    const cy = SHARE_BTN.y - ch - 12;   // in the open sky just above SHARE / LEADERBOARD
-    CARD_FOLLOW.on = cy >= 6 + boxH + 4;
+    const cy = SHARE_BTN.y - ch - 12;   // in the open sky just above RUN IT BACK / SHARE
+    CARD_FOLLOW.on = cy >= (ulH ? ulY + ulH + 4 : 6 + boxH + 4);
     if (CARD_FOLLOW.on) {
       rect(cx, cy, cw, ch, '#f8a0d8'); rect(cx + 1, cy + 1, cw - 2, ch - 2, '#140c24');
       drawTextC('GET CLIPS + NEW HOLES FIRST', cy + 5, COL.white);
@@ -13082,7 +13196,7 @@ function renderCard() {
     }
   }
   const f = Math.floor(st * 7) % 2;
-  dimg(f ? SPR.walkA : SPR.walkB, ox + 96, Math.max(190, SHARE_BTN.y + 28));
+  { const dy0 = Math.max(190, LB_BTN.y + 28), sp = f ? SPR.walkA : SPR.walkB, dh = ((sp && sp.height) || 9) * 2, low = dy0 + dh > H - 2; const dw = ((sp && sp.width) || 9) * 2, dxx = low ? LB_BTN.x + LB_BTN.w + 14 : ox + 96; if (dxx + dw <= W - 2) dimg(sp, dxx, low ? LB_BTN.y + LB_BTN.h - dh + 1 : dy0); }   // v8.99.122: beside LEADERBOARD when the screen is short
   ctx.restore();   // v8.99.105: pairs with the card entrance save
 }
 /* v8.96: subtle top-middle wind (number + arrow + drifting streaks); same wind value, display only */
@@ -15117,6 +15231,7 @@ function renderScene() {
   flushAimDots();   // v8.70
   try { drawHidden(); } catch (e) {}   // v8.77 flyover highlights
   try { drawYardage(); } catch (e) {}   // v8.70 pin distance + carry / roll
+  try { drawDlPop(); } catch (e) {}   // v8.99.122 DUMB LUCK bounce pop
   drawHUD();
   celebLayout();   // v8.46
   if (rpOn) drawReplayChip(); else drawDogPop();   // v8.12: on top of the HUD + mini map so nothing hides him (v8.76: not over the replay)
