@@ -766,14 +766,14 @@ function loadCourse(id,hole){
 }
 // ---------- physics ----------
 // DLG club bag: abbreviations + lofts from the CLUBS_PRO set in index.html (DR 10.5 ... SW 56, PT)
-const CLUBS=[{id:'DR',name:'DRIVER',loft:10.5,carry:255,ang:12},{id:'3W',name:'3 WOOD',loft:15,carry:228,ang:13},{id:'5I',name:'5 IRON',loft:25,carry:190,ang:16},{id:'7I',name:'7 IRON',loft:32,carry:166,ang:20},{id:'9I',name:'9 IRON',loft:40,carry:146,ang:26},{id:'PW',name:'P WEDGE',loft:45,carry:126,ang:30},{id:'SW',name:'S WEDGE',loft:56,carry:98,ang:40},{id:'PT',name:'PUTTER',loft:0,carry:0,ang:0}];
-const PUTTER=7;
+const CLUBS=[{id:'DR',name:'DRIVER',loft:10.5,carry:255,ang:12},{id:'3W',name:'3 WOOD',loft:15,carry:228,ang:13},{id:'5I',name:'5 IRON',loft:25,carry:190,ang:16},{id:'7I',name:'7 IRON',loft:32,carry:166,ang:20},{id:'9I',name:'9 IRON',loft:40,carry:146,ang:26},{id:'PW',name:'P WEDGE',loft:45,carry:126,ang:30},{id:'SW',name:'S WEDGE',loft:56,carry:98,ang:40},{id:'LW',name:'LOB WEDGE',loft:60,carry:50,ang:50},{id:'PT',name:'PUTTER',loft:0,carry:0,ang:0}];
+const PUTTER=CLUBS.length-1;
 // backspin pull-back speed on first green contact by club index: DR,3W minimal; 5I/7I/9I light; PW/SW strong
-const SPINBACK=[0,0.9,3.4,4.2,5.4,8.4,10.4,0];
+const SPINBACK=[0,0.9,3.4,4.2,5.4,8.4,10.4,11.6,0];
 const SURF={hardpan:{e:.15,keep:.44,mu:.24,cv:.3},green:{e:.16,keep:.38,mu:.09,cv:.3},fringe:{e:.16,keep:.38,mu:.12,cv:.4},fairway:{e:.18,keep:.4,mu:.14,cv:.55},tee:{e:.18,keep:.4,mu:.14,cv:.55},rough:{e:.12,keep:.35,mu:.3,cv:.4},bunker:{e:.04,keep:.12,mu:1.4,cv:0}};
 // air model: quadratic drag + a little lift (so wedges climb and drop steeply, drivers carry and penetrate); launch speed is calibrated so each club still carries its listed yards
 const KF={a:1.25,b:0.75};
-const DRAG=0.003,LIFTK=[0.25,0.28,0.3,0.32,0.34,0.36,0.38];
+const DRAG=0.003,LIFTK=[0.25,0.28,0.3,0.32,0.34,0.36,0.38,0.4];
 function aeroCarry(v,thDeg,lk){let x=0,y=0,vx=v*Math.cos(thDeg*Math.PI/180),vy=v*Math.sin(thDeg*Math.PI/180);
  for(let i=0;i<4000;i++){const sp=Math.hypot(vx,vy),k=DRAG*sp;vx-=vx*k*SIMDT;vy-=vy*k*SIMDT;const hs=Math.abs(vx);if(sp>0.5&&hs>0.01){const lf=lk*DRAG*sp*SIMDT;vx+=-vy*vx/hs*lf;vy+=hs*lf;}
   vy-=G*SIMDT;const py=y;x+=vx*SIMDT;y+=vy*SIMDT;if(y<0&&vy<0)return x-vx*SIMDT*(y/(y-py));}
@@ -858,7 +858,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
 function yawTo(x,z){return Math.atan2(CUP.x-x,-(CUP.z-z));}
 function distTo(x,z){return Math.hypot(CUP.x-x,CUP.z-z);}
 function autoClub(x,z){const s=surf(x,z),d=distTo(x,z);if(s==='green'||(s==='fringe'&&d<12))return PUTTER;
- const plays=d+(CUPH-H(x,z));for(let i=6;i>=0;i--)if(CLUBS[i].carry>=plays-2)return i;return 0;}
+ const plays=d+(CUPH-H(x,z));for(let i=PUTTER-1;i>=0;i--)if(CLUBS[i].carry>=plays-2)return i;return 0;}
 
 // ---------- state ----------
 const S={state:'aim',strokes:0,club:2,yaw:0,power:0,pdir:1,lockP:0,needle:0,acc:0,prev:{x:0,z:0},sim:null,playT:0,swingT:-1,back:0,timer:0,pending:null,flyU:0,flyCurve:null,camMode:'aim',paused:false,timeScale:1,override:null,putVmax:4,t:0,spin:false,hitStop:0,punch:0,hbK:1,hbOn:false,zoomK:0,pure:false,baseFov:50,dt:0.016,hd:null,aimP:null,aimYd:0};
@@ -932,11 +932,26 @@ function updateHUD(){
 function swingAction(){
  if(S.state==='flyover'){endFly();return;}
  if(S.state==='aim'){S.state='power';S.power=0;S.pdir=1;dots.visible=false;}
- else if(S.state==='power'){S.lockP=S.override?S.override.power:S.power;S.needle=S.lockP;S.state='accuracy';}
+ else if(S.state==='power'){S.lockP=S.override?S.override.power:S.power;S.needle=S.lockP;S.state='accuracy';startAccuracy();}
  else if(S.state==='accuracy'){strike(S.needle);}
  updateHUD();
 }
 const SWEET=20/112,SWEET_W=0.065,PERF_W=0.03;
+// accuracy return sweep: always travels TOWARD the sweet spot; low-power locks get a slower sweep (>= ~0.65s to reach SWEET),
+// and a lock inside/next to the sweet spot gets a short readable hold first. Full-power locks (>= 65%) keep the original 0.58/s speed.
+function startAccuracy(){
+ S.accDir=S.lockP>=SWEET?-1:1;S.accHold=0;S.accSpd=0.58;
+ if(S.lockP<0.65){const d=Math.abs(S.lockP-SWEET);
+  if(d<0.04){S.accHold=0.3;S.accSpd=0.2;}
+  else{S.accSpd=Math.max(0.05,Math.min(0.58,d/0.65));}}
+}
+function stepAccuracy(dt){
+ if(S.accDir===undefined)startAccuracy();
+ if(S.accHold>0){S.accHold-=dt;return;}
+ S.needle+=S.accDir*S.accSpd*dt;
+ if(S.accDir<0){if(S.needle<-0.06)strike(S.needle);}
+ else if(S.needle>SWEET+0.25)strike(S.needle);
+}
 function strike(needle){
  let err=Math.max(-1,Math.min(1,(needle-SWEET)/0.19));
  {const dd=needle-SWEET;S.fb=Math.abs(dd)<=PERF_W?'PERFECT!':Math.abs(dd)<=SWEET_W?'GOOD':dd>0?'FAST':'SLOW';S.fbT=1.1;showFB();}let acc=Math.abs(err)<0.3?err*0.2:err*0.75;
@@ -1414,7 +1429,7 @@ function update(dt){
  for(let i=0;i<fa.length;i+=3){const x=flagBase[i];fa[i+2]=Math.sin(x*7-S.t*sp)*amp*(x/0.8);fa[i]=x*(0.92+0.08*Math.cos(S.t*sp*0.5));}
  flagGeo.attributes.position.needsUpdate=true;flagGeo.computeVertexNormals();flag.rotation.y=Math.atan2(-W.z,W.x);
  if(S.state==='power'){S.power+=S.pdir*dt/1.5;if(S.power>=1){S.power=1;S.pdir=-1;}if(S.power<=0){S.power=0;S.pdir=1;}arms.rotation.x=-S.power*(S.club===PUTTER?0.8:2.6);}
- else if(S.state==='accuracy'){S.needle-=dt*0.58;if(S.needle<-0.06)strike(S.needle);}
+ else if(S.state==='accuracy'){stepAccuracy(dt);}
  if(S.swingT>=0){S.swingT+=S.hitStop>0?0:dt;const T1=S.club===PUTTER?0.3:0.2,T2=T1+0.35,fin=S.club===PUTTER?0.6:2.5;
   if(S.swingT<T1){const u=S.swingT/T1;arms.rotation.x=S.back*(1-u*u);}else{const u=Math.min(1,(S.swingT-T1)/(T2-T1));arms.rotation.x=fin*(1-(1-u)*(1-u));}
   if(S.state==='swing'&&S.swingT>=T1){S.state='flight';S.playT=0;trPts=[];if(S.club!==PUTTER)S.camMode='flight';onImpact();updateHUD();}}
