@@ -4062,6 +4062,7 @@ function stepPower(dt){
 }
 function strike(needle){
  S.lastPower={power:S.lockP,club:CLUBS[S.club].id};
+ S.pulseAt=0;S.pulseDistance=distTo(ball.position.x,ball.position.z);S.pulseOrigin=S.pulseDistance;
  S.strikeLie=surf(ball.position.x,ball.position.z);
  let err=Math.max(-1,Math.min(1,(needle-SWEET)/0.19));
  {const dd=needle-SWEET;S.fb=Math.abs(dd)<=PERF_W?'PURE!':Math.abs(dd)<=SWEET_W?'GOOD':dd>0?'FAST':'SLOW';S.fbT=1.1;showFB();}
@@ -4240,12 +4241,42 @@ function cartHornBuffer(c){
  return b;
 }
 
+// A rounded two-part heartbeat. Upper partials keep the taps audible
+// on a phone. Reuse this short sample, never queue a loop.
+function heartBuffer(c){
+ const rate=c.sampleRate,b=c.createBuffer(1,Math.ceil(rate*.36),rate),out=b.getChannelData(0);
+ for(const [start,base,gain,tail] of [[0,59,.32,22],[.164,78,.21,32]]){
+  const offset=Math.floor(start*rate);
+  for(let j=0;j<.184*rate;j++){
+   const t=j/rate,phase=2*Math.PI*(base*t+1.18*(1-Math.exp(-39*t)));
+   const env=(1-Math.exp(-230*t))*Math.exp(-tail*t)*Math.min(1,(.184-t)*120);
+   out[offset+j]+=gain*env*(Math.sin(phase)+.57*Math.sin(phase*2+.2)+.28*Math.sin(phase*3-.5)+.11*Math.sin(phase*4));
+  }
+ }
+ return b;
+}
+function closeShotPulse(p){
+ // Use only the current position, never the predicted outcome. Passing
+ // the hole, hitting a hazard or leaving play stops further beats.
+ if(S.pulseOrigin<1.5||RANGE.on||SFX.muted||!SFX.ctx||document.hidden||menuView||spectator)return;
+ const d=distTo(p.x,p.z),prev=S.pulseDistance;
+ S.pulseDistance=d;
+ if(d>=prev||d<.23||d>Math.min(10,S.pulseOrigin*.94)||p.y>CUPH+5||S.t<S.pulseAt)return;
+ S.pulseAt=S.t+.46+.25*Math.min(1,d/5);
+ snd.heartbeat();
+}
 function playFX(peak,layers){
  const c=SFX.ctx;if(!c||SFX.muted)return;
  const src=c.createBufferSource();src.buffer=soundBuffer(c,layers,peak);
  src.connect(SFX.master);src.onended=()=>src.disconnect();src.start();
 }
 const snd={
+ heartbeat(){
+  const c=SFX.ctx;if(!c||SFX.muted)return;
+  if(SFX.heartCtx!==c){SFX.heart=heartBuffer(c);SFX.heartCtx=c;}
+  const src=c.createBufferSource();src.buffer=SFX.heart;src.connect(SFX.master);
+  src.onended=()=>src.disconnect();src.start();
+ },
  click(){playFX(.071,[[0,.036,530,1.8,1],[.001,.015,1380,1.4,.16]]);},
  swish(){
   const p=Math.sqrt(S.lockP);
@@ -6346,6 +6377,7 @@ function update(dt){
   }
   if(!(s.outcome==='holed'&&i>=s.n-19)&&!(s.outcome==='water'&&i>=s.n-2)){
    bp.y=seatBall(bp.x,bp.z,bp.y);spinRollingBall(ballBefore,bp);
+  if(!done)closeShotPulse(bp);
   }
   if(S.club!==PUTTER){const last=trPts[trPts.length-1];if(!last||Math.hypot(last.x-ball.position.x,last.y-ball.position.y,last.z-ball.position.z)>0.5){trPts.push({x:ball.position.x,y:ball.position.y,z:ball.position.z,age:0});if(trPts.length>TRN)trPts.shift();}}
   if(done)finish(s.outcome);
