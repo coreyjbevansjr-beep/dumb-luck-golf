@@ -1114,6 +1114,31 @@ body:has(#menu:not(.hidden)) #tele.on,body:has(#spinPop:not(.hidden)) #tele.on{d
  .rangeRoom #follow #tvLeave{padding:0 6px;font-size:9px}
 }
 
+/* Hosts choose a tee. An existing invite shows the locked course summary. */
+#friends:has(#lobby:not([hidden])){width:min(426px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:15px 20px 20px;scrollbar-width:thin}
+#friends #roomModes:not([hidden]){margin:13px 0 15px}
+#roomTee:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:0 0 13px}
+#roomTee label{display:flex;justify-content:space-between;align-items:baseline}
+#roomTee label span{letter-spacing:.08em;color:#a7e4c8}
+#roomTee .teeSelect{position:relative;min-width:0}
+#roomTee .teeSelect:not(:last-child){margin-bottom:6px}
+#roomTee .teeSelect::after{content:"";width:8px;height:8px;position:absolute;top:calc(50% - 7px);right:18px;transform:rotate(45deg);border-right:2px solid #ffd874;border-bottom:2px solid #ffd874;pointer-events:none}
+#roomTee select{display:block;width:100%;height:46px;border:1px solid #abbfa577;border-radius:11px;background:#071c15a8;color:#fff;font:800 16px/1.2 var(--f);letter-spacing:.005em;padding:0 36px 0 12px;appearance:none;-webkit-appearance:none;cursor:pointer;text-overflow:ellipsis;white-space:nowrap;color-scheme:dark}
+#roomTee option{background:#112e22;color:white}
+#roomTee select:focus-visible{outline:2px solid #ffd874;outline-offset:2px}
+#roomTee select:hover{border-color:#d8ffdc}
+#lobby>label{display:block}
+#friends #lobby p{font-size:13px;line-height:1.38;margin:10px 0 0}
+#friends #lobby :is(.fine,#courseVoice){font-size:12px;color:#c3d8cd}
+#friends #lobby #joinRoom{margin-top:15px;min-height:46px}
+@media(max-height:755px),(max-width:385px){
+ #friends:has(#lobby:not([hidden])){padding:10px 14px 14px}
+ #friends #roomModes:not([hidden]){margin:10px 0}
+ #friends #lobby p{margin:8px 0 0}
+ #friends #lobby #joinRoom{margin-top:11px}
+ #friends h2{font-size:24px;margin-top:3px}
+}
+
 </style></head><body>
 <div id="liveShots" hidden></div>
 <button id="miniBoard" hidden aria-label="Open live scorecard"></button>
@@ -1167,11 +1192,17 @@ body:has(#menu:not(.hidden)) #tele.on,body:has(#spinPop:not(.hidden)) #tele.on{d
    <button type="button" id="matchMode" aria-pressed="true">Stroke play</button>
    <button type="button" id="practiceMode" aria-pressed="false">Driving range</button>
   </div>
+  <div id="roomTee" hidden>
+   <label for="roomCourse">COURSE <span id="roomCount"></span></label>
+   <div class="teeSelect"><select id="roomCourse"></select></div>
+   <label for="roomHole">STARTING HOLE <span id="roomPar"></span></label>
+   <div class="teeSelect"><select id="roomHole"></select></div>
+  </div>
   <label for="nick">YOUR DISPLAY NAME</label>
   <input id="nick" maxlength="14" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Golfer">
-  <p id="courseHelp">Compete in stroke play with up to four golfers. Farthest from the pin plays first. Match each ball and trail to its scorecard color. Use Scores to find a friend or Watch for a close-up. A wreck at zero cart health costs the driver one stroke. Lowest total wins. The group starts from the same tee, with no restarts.</p>
+  <p id="courseHelp">Up to 4 players. Farthest from the pin plays first. Match each ball to its scorecard color. Use Scores to find a friend. A wreck costs one stroke.</p>
   <p id="rangeHelp" hidden>Hit together from separate bays. Tap a friend’s name to watch live or replay their last shot. You can each change targets and wind. Your mic starts off.</p>
-  <p id="courseVoice">Voice fades as you move apart and goes quiet at 80 yards or on different holes. Your mic starts off.</p>
+  <p id="courseVoice">Mic starts off. Voice fades to silence at 80 yards or on different holes.</p>
   <p class="fine">Anyone with the link can join. Share only with people you trust. Direct voice connections can reveal your IP address to other players.</p>
   <button class="mbtn pri" id="joinRoom">CREATE ROOM</button>
  </section>
@@ -7672,13 +7703,32 @@ function drawRangeTrace(line,f,time,cam){
  a.needsUpdate=true;
 }
 
+function roomSelection(invite){
+ if(invite)return invite;
+ const course=COURSES.find(c=>c.id===$('roomCourse').value)||COURSES[0];
+ const n=Number($('roomHole').value);
+ return {course,hole:Number.isInteger(n)&&course.holes[n]?n:0};
+}
+function fillStartingTees(course,idx=0){
+ const list=$('roomHole');
+ list.replaceChildren(...course.holes.map((h,i)=>new Option(
+  (i+1)+' · '+h.name+' · '+h.len+'Y',String(i))));
+ list.value=String(course.holes[idx]?idx:0);
+}
 function roomUI(){
  const r=crew,box=$('friends'),invite=inviteFrom(location.hash);
  const practice=r?r.practice:invite?invite.course===RANGE_C:RANGE.on||rangeSelected;
- const course=r?COURSE:invite?.course||COURSE,idx=r?holeIdx:invite?.hole??holeIdx;
+ const pick=r?null:roomSelection(invite);
+ const course=r?COURSE:pick.course,idx=r?holeIdx:pick.hole;
  $('lobby').hidden=!!r;$('members').hidden=!r;
  if(box.open){
   $('roomModes').hidden=!!invite||RANGE.on;
+  const editing=!r&&!invite&&!practice;
+  $('roomTee').hidden=!editing;$('roomSite').hidden=editing;
+  if(editing){
+   $('roomCount').textContent=course.holes.length+' HOLES';
+   $('roomPar').textContent='PAR '+course.holes[idx].par;
+  }
   $('matchMode').setAttribute('aria-pressed',String(!practice));$('practiceMode').setAttribute('aria-pressed',String(practice));
   $('courseHelp').hidden=$('courseVoice').hidden=practice;$('rangeHelp').hidden=!practice;
   $('roomSite').textContent=practice?'DRIVING RANGE  ·  '+stations[invite&&!r?invite.index:RANGE.on?RANGE.index:2].yd+' YD  ·  '+practiceWinds[invite&&!r?invite.wind:RANGE.on?RANGE.wind:0][0]:
@@ -7932,8 +7982,10 @@ async function enterRoom(){
  const invite=inviteFrom(location.hash);
  if(!window.isSecureContext||!window.crypto?.subtle||!window.WebSocket){roomError('Open the HTTPS game link in Safari or Chrome to use friends.');return;}
  const practice=invite?invite.course===RANGE_C:RANGE.on||rangeSelected;
- if(!RANGE.on&&S.inRound&&(S.strokes>0||invite&&(invite.course!==COURSE||invite.hole!==holeIdx))&&!confirm(practice?'Leave your current round to practice with friends?':'Start a fresh match at the selected tee? This resets your current local round.'))return;
- $('joinRoom').disabled=true;roomError('');audioUnlock();
+ const tee=practice?null:roomSelection(invite);
+ const switchTee=tee&&(tee.course!==COURSE||tee.hole!==holeIdx);
+ if(!RANGE.on&&S.inRound&&(S.strokes>0||switchTee)&&!confirm(practice?'Leave your current round to practice with friends?':'Start a fresh match at the selected tee? This resets your current local round.'))return;
+ $('joinRoom').disabled=$('roomCourse').disabled=$('roomHole').disabled=true;roomError('');audioUnlock();
  try{
   const token=invite?.token||hexBytes(nonce(16));
   const keys=await roomKeys(token);
@@ -7943,7 +7995,7 @@ async function enterRoom(){
    if(!RANGE.on)enterRange(invite?.index??2,invite?.wind??0);
    else if(menuView)startPlay(true);
   }else{
-   if(invite&&(invite.course!==COURSE||invite.hole!==holeIdx))loadCourse(invite.course.id,invite.hole);
+   if(switchTee)loadCourse(tee.course.id,tee.hole);
    else newRun();
    S.inRound=false;
    if(menuView)startPlay(false);
@@ -7964,7 +8016,7 @@ async function enterRoom(){
    if(!r.uiTime||Date.now()-r.uiTime>=165){r.uiTime=Date.now();roomTick(r);}
   },60);
  }catch(e){roomError('The room could not open. Reload the game and try again.');}
- finally{$('joinRoom').disabled=false;}
+ finally{$('joinRoom').disabled=$('roomCourse').disabled=$('roomHole').disabled=false;}
 }
 function leaveRoom(){
  const r=crew;if(!r)return;
@@ -7992,7 +8044,17 @@ function leaveToMain(){
 }
 function initFriends(){
  const box=$('friends');
- const open=()=>{rangeSelected=RANGE.on;cartClearIn();roomError('');audioUnlock();box.showModal();roomUI();};
+ const selector=$('roomCourse');
+ selector.replaceChildren(...COURSES.map(c=>new Option(c.name,c.id)));
+ selector.onchange=()=>{fillStartingTees(roomSelection().course);roomUI();};
+ $('roomHole').onchange=()=>roomUI();
+ const open=()=>{
+  rangeSelected=RANGE.on;
+  if(!crew&&!RANGE.on&&!inviteFrom(location.hash)){
+   selector.value=COURSE.id;fillStartingTees(COURSE,holeIdx);
+  }
+  cartClearIn();roomError('');audioUnlock();box.showModal();roomUI();box.scrollTop=0;
+ };
  $('practiceMode').onclick=()=>{rangeSelected=true;roomUI();};
  $('matchMode').onclick=()=>{rangeSelected=false;roomUI();};
  $('rangeInvite').onclick=open;
