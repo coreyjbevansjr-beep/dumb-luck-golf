@@ -1139,6 +1139,25 @@ body:has(#menu:not(.hidden)) #tele.on,body:has(#spinPop:not(.hidden)) #tele.on{d
  #friends h2{font-size:24px;margin-top:3px}
 }
 
+/* One cart rule for the whole group. */
+#friends .skipRule:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;margin:0 0 13px;background:#071c1573;color:#fcfaf1;border:1px solid #abbfa558;border-radius:11px;text-align:left;font:750 15px/1.25 var(--f);letter-spacing:0;cursor:pointer}
+#friends .skipRule small{display:block;margin-top:3px;color:#c3d8cd;font:500 12px/1.25 var(--f)}
+#friends .skipRule b{display:flex;align-items:center;justify-content:space-between;flex:none;gap:6px;background:#b9f0ca;color:#102c20;border-radius:24px;padding:5px 5px 5px 10px;font:850 11px/1 var(--f);letter-spacing:.06em;min-width:64px}
+#friends .skipRule b::after{content:"";width:18px;height:18px;border-radius:50%;background:currentColor}
+#friends .skipRule[aria-checked=false] b{flex-direction:row-reverse;padding:5px 9px 5px 5px;background:#394e47;color:white}
+#friends .skipRule:disabled{cursor:default;opacity:1}
+#friends .skipRule:focus-visible{outline:2px solid #ffd874;outline-offset:2px}
+#friends .skipRule:enabled:hover{border-color:#d8ffdc}
+#cartUI #cSkip[hidden]{display:none}
+#pCart:disabled{cursor:default}
+#pCart:disabled b{color:#ffd874}
+@media(max-height:710px){
+ #friends #lobby #createSkip:not([hidden]){margin-bottom:9px;padding:7px 11px}
+ #friends #lobby #roomTee{gap:5px;margin-bottom:9px}
+ #friends #lobby .teeSelect select{height:42px}
+ #friends #lobby :is(.fine,#courseVoice){line-height:1.3}
+}
+
 </style></head><body>
 <div id="liveShots" hidden></div>
 <button id="miniBoard" hidden aria-label="Open live scorecard"></button>
@@ -1198,15 +1217,21 @@ body:has(#menu:not(.hidden)) #tele.on,body:has(#spinPop:not(.hidden)) #tele.on{d
    <label for="roomHole">STARTING HOLE <span id="roomPar"></span></label>
    <div class="teeSelect"><select id="roomHole"></select></div>
   </div>
+  <button id="createSkip" type="button" role="switch" aria-label="Skip to ball" aria-checked="true" class="skipRule" hidden>
+   <span>Skip to ball<small>Players can skip cart rides.</small></span><b aria-hidden="true">ON</b>
+  </button>
   <label for="nick">YOUR DISPLAY NAME</label>
   <input id="nick" maxlength="14" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Golfer">
-  <p id="courseHelp">Up to 4 players. Farthest from the pin plays first. Match each ball to its scorecard color. Use Scores to find a friend. A wreck costs one stroke.</p>
+  <p id="courseHelp">Up to 4 players. Farthest from the pin plays first. Wrecking your cart costs one stroke.</p>
   <p id="rangeHelp" hidden>Hit together from separate bays. Tap a friend’s name to watch live or replay their last shot. You can each change targets and wind. Your mic starts off.</p>
-  <p id="courseVoice">Mic starts off. Voice fades to silence at 80 yards or on different holes.</p>
+  <p id="courseVoice">Mic starts off. Voice fades out at 80 yards.</p>
   <p class="fine">Anyone with the link can join. Share only with people you trust. Direct voice connections can reveal your IP address to other players.</p>
   <button class="mbtn pri" id="joinRoom">CREATE ROOM</button>
  </section>
  <section id="members" hidden>
+  <button id="partySkip" type="button" role="switch" aria-label="Skip to ball" aria-checked="true" class="skipRule" hidden>
+   <span>Skip to ball<small>Players can skip cart rides.</small></span><b aria-hidden="true">ON</b>
+  </button>
   <div id="players"></div><p id="seatNote" hidden></p><button class="mbtn" id="panelScore">LIVE SCORECARD</button>
   <p id="connection"></p>
   <button class="mbtn pri" id="copyRoom">COPY INVITE LINK</button>
@@ -5571,7 +5596,7 @@ menuTap($('pFly'),()=>{startPlay(true);S.inspect=false;startFly();});
 menuTap($('pResume'),()=>{snd.click();startPlay(true);});
 menuTap($('pGear'),()=>{snd.click();showMenu('gear');});
 $('pCourses').addEventListener('click',e=>{e.stopPropagation();audioUnlock();snd.click();showMenu('courses');});
-menuTap($('pCart'),()=>{CART_AUTOSKIP=!CART_AUTOSKIP;try{localStorage.setItem('dlg3d_cartskip',CART_AUTOSKIP?'1':'0');}catch(e){}updCartBtn();snd.click();});
+menuTap($('pCart'),()=>{if(!maySkipCart())return;CART_AUTOSKIP=!CART_AUTOSKIP;try{localStorage.setItem('dlg3d_cartskip',CART_AUTOSKIP?'1':'0');}catch(e){}updCartBtn();snd.click();});
 menuTap($('gSync'),()=>{snd.click();const old=JSON.stringify(GEAR3);const ok=sync2D();if(ok){gearHistory.push(old);gearFocus='full';}renderGear();const b=$('gSync');b.textContent=ok?'Synced ✓':'No 2D save';setTimeout(()=>{b.textContent='Sync 2D';},1400);});
 $('cartMenu').onclick=()=>{if(crew&&S.state==='cart'){snd.click();showMenu('pause');roomUI();}};
 menuTap($('menuBtn'),()=>{snd.click();if(S.state==='flyover')endFly();showMenu('pause');});
@@ -6336,7 +6361,7 @@ function cartDamage(c,kind,speed){
  return loss;
 }
 function cartTry(){
- if(RANGE.on||CART_AUTOSKIP&&!rider()||S.pending!=='rest'||S.club===PUTTER)return false;
+ if(RANGE.on||(CART_AUTOSKIP&&maySkipCart()&&!rider())||S.pending!=='rest'||S.club===PUTTER)return false;
  const b=ball.position,o=S.prev;if(!o||Math.hypot(b.x-o.x,b.z-o.z)<35)return false;
  if(!cartReach(o.x,o.z,b.x,b.z))return false;
  cartStart(o.x,o.z);return true;}
@@ -6370,7 +6395,9 @@ function cartArrive(){if(dropRider())return;CART.keep=!crew?.taxi;const b=ball.p
  /* leave the cart parked unless it would block the address view */
  const f=dirOf(S.yaw),dx=CART.x-b.x,dz=CART.z-b.z,al=dx*f[0]+dz*f[1],lat=-dx*f[1]+dz*f[0];
  if(Math.hypot(dx,dz)<2.4||(al<1.5&&al>-16&&Math.abs(lat)<3.2))CARTM.root.visible=false;}
-function cartSkip(){if(S.state!=='cart'||CART.fall||CART.repair>0)return;snd.click();const b=ball.position;setupLie(b.x,b.z,false);}
+function maySkipCart(){return crew?.allowSkip!==false;}
+function cartSkip(){if(maySkipCart())finishCartRide();}
+function finishCartRide(){if(S.state!=='cart'||CART.fall||CART.repair>0)return;snd.click();const b=ball.position;setupLie(b.x,b.z,false);}
 function cartClearIn(){const I=CART.in;for(const k in I)I[k]=0;for(const id of ['cL','cR','cGas','cRev'])$(id).classList.remove('on');}
 function cartUI(on){$('cartUI').classList.toggle('hidden',!on);const play=!menuView;$('hud').classList.toggle('hidden',on||!play);$('pill').classList.toggle('hidden',on||!play);$('fly').classList.toggle('hidden',on);}
 function cartReadout(){
@@ -6389,7 +6416,7 @@ function cartReadout(){
  const wreck=c.passenger?health===0:c.repair>0;
  const off=c.passenger?c.riderFall:!!c.fall;
  if(off){cartShade.visible=false;$('airTime').hidden=true;$('rideState').hidden=true;}
- $('cSkip').disabled=!!c.repair||!!c.fall;
+ $('cSkip').disabled=!maySkipCart()||!!c.repair||!!c.fall;
  notice.hidden=!off&&!wreck&&(c.passenger||!(c.t<c.damageUntil));
  if(!notice.hidden){
   const msg=off?(c.passenger?'DRIVER OFF BRIDGE':'OFF BRIDGE  ·  +1 STROKE'):wreck?(c.passenger?'DRIVER WRECKED':'WRECK  ·  +1 STROKE'):c.health===100?'CART REPAIRED':'CART  −'+c.damage+'%';
@@ -6764,8 +6791,13 @@ $('cSkip').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagati
   if(e.code==='Space'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cartSkip();return;}
   if(e.code==='KeyF'||e.code==='KeyQ'||e.code==='KeyE'||e.code.startsWith('Bracket'))e.stopImmediatePropagation();},{capture:true});
  window.addEventListener('keyup',e=>{const k=CK[e.code];if(k)CART.in[k]=0;});window.addEventListener('blur',cartClearIn);}
-function updCartBtn(){$('cartV').textContent=CART_AUTOSKIP?'ON':'OFF';}
-updCartBtn();
+function updCartBtn(){
+ const locked=!maySkipCart();
+ $('pCart').disabled=locked;
+ $('cartV').textContent=locked?'OFF · HOST':CART_AUTOSKIP?'ON':'OFF';
+ $('cSkip').hidden=locked;
+ $('cSkip').disabled=locked||!!CART.repair||!!CART.fall;
+}
 
 // ---------- loop ----------
 const tv=new THREE.Vector3(),tv2=new THREE.Vector3(),side=new THREE.Vector3();
@@ -7522,10 +7554,10 @@ function volumeAt(yards){
 function inviteFrom(hash){
  const range=/^#crew=([a-f0-9]{32})\.range\.([0-4])\.([0-4])$/.exec(hash);
  if(range)return {token:range[1],course:RANGE_C,hole:0,index:+range[2],wind:+range[3]};
- const m=/^#crew=([a-f0-9]{32})\.([a-z0-9_-]{1,36})\.(\d\d?)$/.exec(hash);
+ const m=/^#crew=([a-f0-9]{32})\.(?:([a-f0-9]{24})\.(0|1)\.)?([a-z0-9_-]{1,36})\.(\d\d?)$/.exec(hash);
  if(!m)return null;
- const course=COURSES.find(c=>c.id===m[2]);
- return course&&course.holes[+m[3]]?{token:m[1],course,hole:+m[3]}:null;
+ const course=COURSES.find(c=>c.id===m[4]);
+ return course&&course.holes[+m[5]]?{token:m[1],leader:m[2],allowSkip:m[3]!=='0',course,hole:+m[5]}:null;
 }
 function hexBytes(a){return Array.from(a,n=>n.toString(16).padStart(2,'0')).join('');}
 function nonce(n){return crypto.getRandomValues(new Uint8Array(n));}
@@ -7567,6 +7599,7 @@ function validLocation(p){
   COURSES.some(c=>c.id===p.course&&Number.isInteger(p.hole)&&c.holes[p.hole]))&&[p.x,p.y,p.z].every(n=>Number.isFinite(n)&&Math.abs(n)<5000);
 }
 let crew=null;
+updCartBtn();
 function drawFriends(){
  if(!crew)return;
  const me=golferLoc();
@@ -7584,7 +7617,8 @@ function drawFriends(){
 }
 function shareURL(r){
  if(r.practice)return location.href.split('#')[0]+'#crew='+r.token+'.range.'+RANGE.index+'.'+RANGE.wind;
- return location.href.split('#')[0]+'#crew='+r.token+'.'+r.course+'.'+r.start;
+ const rule=r.leader?r.leader+'.'+Number(r.allowSkip)+'.':'';
+ return location.href.split('#')[0]+'#crew='+r.token+'.'+rule+r.course+'.'+r.start;
 }
 function roomError(s){$('roomError').textContent=s;}
 // Use the same encrypted group and voice channel as a round. Practice has
@@ -7703,6 +7737,38 @@ function drawRangeTrace(line,f,time,cam){
  a.needsUpdate=true;
 }
 
+// Only the creator's tab keeps the leader seat across a page refresh.
+function initCartRule(r,invite){
+ if(r.practice)return;
+ r.leader=invite?invite.leader:r.id;
+ r.allowSkip=invite?invite.allowSkip:$('createSkip').getAttribute('aria-checked')==='true';
+ try{
+  if(!invite)sessionStorage.setItem('dlg3d_leader',r.token+'.'+r.id);
+  else if(r.leader&&sessionStorage.getItem('dlg3d_leader')===r.token+'.'+r.leader)r.id=r.leader;
+ }catch{}
+ if(r.leader===r.id)r.seq=Date.now()*100;
+ updCartBtn();
+}
+function paintSkip(el,allowed,readOnly){
+ el.disabled=readOnly;
+ el.setAttribute('aria-checked',String(allowed));
+ el.querySelector('b').textContent=allowed?'ON':'OFF';
+ el.querySelector('small').textContent=(readOnly?'Host rule · ':'')+(allowed?'Players can skip cart rides.':'Everyone rides to their ball.');
+}
+function setCartRule(r,allowed){
+ if(!r.leader||r.practice||r.allowSkip===allowed)return;
+ r.allowSkip=allowed;
+ updCartBtn();
+ const link=shareURL(r);
+ try{history.replaceState(null,'',link);}catch{}
+ $('roomLink').value=link;
+ $('copyRoom').textContent='COPY INVITE LINK';
+ paintSkip($('partySkip'),allowed,r.id!==r.leader);
+}
+function syncCartRule(r,m){
+ if(r.leader&&m.from===r.leader&&m.pos.course===r.course&&m.sheet?.start===r.start&&
+    (m.t==='hello'||m.t==='state')&&typeof m.allowSkip==='boolean')setCartRule(r,m.allowSkip);
+}
 function roomSelection(invite){
  if(invite)return invite;
  const course=COURSES.find(c=>c.id===$('roomCourse').value)||COURSES[0];
@@ -7724,6 +7790,10 @@ function roomUI(){
  if(box.open){
   $('roomModes').hidden=!!invite||RANGE.on;
   const editing=!r&&!invite&&!practice;
+  $('createSkip').hidden=!editing;
+  $('partySkip').hidden=!r?.leader;
+  if(r?.leader&&($('partySkip').getAttribute('aria-checked')!==String(r.allowSkip)||$('partySkip').disabled!==(r.id!==r.leader)))
+   paintSkip($('partySkip'),r.allowSkip,r.id!==r.leader);
   $('roomTee').hidden=!editing;$('roomSite').hidden=editing;
   if(editing){
    $('roomCount').textContent=course.holes.length+' HOLES';
@@ -7767,12 +7837,12 @@ function roomUI(){
   row.querySelector('small').textContent=about;
   if(player)row.querySelector('button').textContent=player.muted?'UNMUTE':'MUTE';
  }
- line(r.id,r.name+'  ·  YOU',r.mic?'Mic on':'Mic off');
+ line(r.id,r.name+(r.leader===r.id?'  ·  YOU  ·  HOST':'  ·  YOU'),r.mic?'Mic on':'Mic off');
  for(const p of r.peers.values()){
   const d=voiceDistance(me,p.pos),where=!p.pos.active?'Away':!Number.isFinite(d)?(p.pos.course===COURSE.id?'Hole '+(p.pos.hole+1):'Other course'):Math.round(d)+' yd'+(d>=80?' · Out of range':'');
   const state=p.pc?.connectionState,voice=p.muted?'Muted':p.failed||state==='failed'?'Voice unavailable':state!=='connected'?'Connecting voice…':p.on?'Mic on':'Mic off';
   const about=r.practice&&p.pos.active?stations[p.pos.target].yd+' yd · '+practiceWinds[p.pos.wind][0].toLowerCase():where;
-  line(p.id,p.name,about+' · '+voice,p);
+  line(p.id,p.name+(p.id===r.leader?'  ·  HOST':''),about+' · '+voice,p);
   if(!r.practice)memberSeatUI(r,p,$('member-'+p.id));
  }
  for(const row of Array.from(players.children))if(!keep.has(row.id.slice(7)))row.remove();
@@ -7781,7 +7851,9 @@ function roomSend(r,type,fields={},to){
  if(!r.online)return Promise.resolve();
  const socket=r.socket;
  const data={from:r.id,n:r.name,t:type,to,at:Date.now(),since:r.since,seq:++r.seq,pos:golferLoc(),mic:!!r.mic,...fields};
- if(type==='state'||type==='hello'){if(!r.practice)data.sheet=mySheet(r);data.shot=playedShot(r);}
+ if(type==='state'||type==='hello'){if(!r.practice)data.sheet=mySheet(r);
+  if(r.id===r.leader)data.allowSkip=r.allowSkip;
+  data.shot=playedShot(r);}
  // Serialize sends so candidates cannot overtake their offer.
  r.out=r.out.then(async()=>{
   const packet=await seal(r.key,data);
@@ -7905,6 +7977,7 @@ function handleMember(r,m){
   r.peers.set(p.id,p);roomSend(r,'state');
  }
  if(m.seq<=p.seq)return;
+ syncCartRule(r,m);
  // A nearby contact can shake a parked cart. A network message can
  // never directly remove health or add strokes to another player.
  if(m.pos.bumped===r.id&&p.pos?.bumped!==r.id&&CART.on&&!CART.passenger&&m.pos.driving&&!m.pos.seated&&
@@ -8002,7 +8075,7 @@ async function enterRoom(){
    else {S.inRound=true;resetHole(false);}
   }
   const r=crew={...keys,token,practice,bay:0,shotNumber:0,id:hexBytes(nonce(12)),name:cleanNick($('nick').value),since:Date.now(),seq:0,request:0,peers:new Map(),online:false,busy:false,mic:null,out:Promise.resolve(),inbox:Promise.resolve(),retries:0};
-  startMatch(r);$('copyRoom').textContent='COPY INVITE LINK';$('roomLink').hidden=true;
+  initCartRule(r,invite);startMatch(r);$('copyRoom').textContent='COPY INVITE LINK';$('roomLink').hidden=true;
   try{history.replaceState(null,'',shareURL(r));}catch{}
   roomUI();roomConnect(r);r.timer=setInterval(()=>{
    if(r.online&&r.peers.size&&!r.practice&&((CART.on&&!CART.passenger)||S.state==='aim'||S.state==='swing')){
@@ -8018,13 +8091,14 @@ async function enterRoom(){
  }catch(e){roomError('The room could not open. Reload the game and try again.');}
  finally{$('joinRoom').disabled=$('roomCourse').disabled=$('roomHole').disabled=false;}
 }
-function leaveRoom(){
+function leaveRoom(keepSeat=false){
  const r=crew;if(!r)return;
  if($('leavePrompt').open)$('leavePrompt').close();
  clearInterval(r.timer);clearTimeout(r.retry);
  micOff(r,true);roomSend(r,'bye').finally(()=>r.socket?.close());r.online=false;
  for(const id of r.peers.keys())removeMember(r,id);
- crew=null;dropMatch(r);$('cartInvite').hidden=true;$('friendBall').hidden=true;
+ if(!keepSeat&&r.leader===r.id)try{sessionStorage.removeItem('dlg3d_leader');}catch{}
+ crew=null;updCartBtn();dropMatch(r);$('cartInvite').hidden=true;$('friendBall').hidden=true;
  $('pFriends').lastElementChild.textContent='PROXIMITY CHAT';roomError('');$('players').replaceChildren();$('roomLink').value='';
  try{history.replaceState(null,'',location.href.split('#')[0]);}catch{}
  if($('friends').open)$('friends').close();roomUI();
@@ -8052,8 +8126,18 @@ function initFriends(){
   rangeSelected=RANGE.on;
   if(!crew&&!RANGE.on&&!inviteFrom(location.hash)){
    selector.value=COURSE.id;fillStartingTees(COURSE,holeIdx);
+   paintSkip($('createSkip'),true,false);
   }
   cartClearIn();roomError('');audioUnlock();box.showModal();roomUI();box.scrollTop=0;
+ };
+ $('createSkip').onclick=()=>{
+  if(crew||inviteFrom(location.hash)||$('joinRoom').disabled)return;
+  const el=$('createSkip');paintSkip(el,el.getAttribute('aria-checked')!=='true',false);
+ };
+ $('partySkip').onclick=()=>{
+  const r=crew;
+  if(!r||r.id!==r.leader||r.practice)return;
+  setCartRule(r,!r.allowSkip);roomSend(r,'state');
  };
  $('practiceMode').onclick=()=>{rangeSelected=true;roomUI();};
  $('matchMode').onclick=()=>{rangeSelected=false;roomUI();};
@@ -8076,7 +8160,7 @@ function initFriends(){
  };
  window.addEventListener('keydown',e=>{if($('follow').open)viewerKeys(e);if(box.open||$('match').open||$('follow').open||$('leavePrompt').open)e.stopImmediatePropagation();},{capture:true});
  document.addEventListener('visibilitychange',()=>{if(crew){if(document.hidden)micOff(crew);roomTick(crew);}});
- window.addEventListener('pagehide',leaveRoom);
+ window.addEventListener('pagehide',()=>leaveRoom(true));
  window.addEventListener('hashchange',()=>{if(!crew&&inviteFrom(location.hash))open();});
  if(inviteFrom(location.hash)){box.showModal();roomUI();}
 }
@@ -9021,7 +9105,7 @@ function dropRider(){
  crew.taxi.drop=true;
  CART.v=0;CART.lens=null;CART.h=Math.atan2(CART.tx-CART.x,CART.z-CART.tz);
  cartClearIn();snd.click();sendPlay();
- if(Math.hypot(CART.x-CART.tx,CART.z-CART.tz)<5)cartSkip();
+ if(Math.hypot(CART.x-CART.tx,CART.z-CART.tz)<5)finishCartRide();
  return true;
 }
 function followDriver(c,q,dt){
@@ -9064,12 +9148,12 @@ function sharedStep(dt){
    sendPlay();
   }
  }else if(q.trip===S.strokes&&q.drop===true){
-  releaseSeats();cartSkip();return true;
+  releaseSeats();finishCartRide();return true;
  }else if(q.driving&&q.trip===S.strokes){
   followDriver(c,q,dt);return true;
  }else if(c.passenger){
   releaseSeats();
-  if(Math.hypot(c.tx-c.x,c.tz-c.z)<5){cartSkip();return true;}
+  if(Math.hypot(c.tx-c.x,c.tz-c.z)<5){finishCartRide();return true;}
  }
  return false;
 }
