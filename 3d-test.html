@@ -3575,8 +3575,10 @@ function makeCompanion(p){
  ctx.fillStyle='#acffed';ctx.fillText(p.name,192,55,350);
  const tex=new THREE.CanvasTexture(label);tex.colorSpace=THREE.SRGBColorSpace;
  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false,toneMapped:false}));
- g.rotation.order='YZX';g.add(tag);scene.add(g);
- return {g,foot,ride,tag,dispose(){scene.remove(g);foot.geometry.dispose();ride.geometry.dispose();mat.dispose();tex.dispose();tag.material.dispose();}};
+ const shade=new THREE.Mesh(new THREE.CircleGeometry(1,16),new THREE.MeshBasicMaterial({color:0x162315,opacity:.28,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+ const projection=new THREE.Vector3();
+ g.rotation.order='YZX';g.add(tag);scene.add(g,shade);
+ return {g,foot,ride,tag,shade,projection,dispose(){scene.remove(g,shade);shade.material.dispose();shade.geometry.dispose();foot.geometry.dispose();ride.geometry.dispose();mat.dispose();tex.dispose();tag.material.dispose();}};
 }
 function moveFriends(dt){
  if(!crew)return;
@@ -3584,31 +3586,46 @@ function moveFriends(dt){
  for(const p of crew.peers.values()){
   const pos=p.pos,d=voiceDistance(me,pos),driving=pos.driving===true;
   const shown=d<300&&!menuView&&!S.inspect&&S.state!=='flyover'&&S.state!=='done'&&Date.now()-p.last<6000;
-  if(!shown){if(p.proxy)p.proxy.g.visible=false;continue;}
+  if(!shown){if(p.proxy)p.proxy.g.visible=p.proxy.shade.visible=false;continue;}
   const kit=JSON.stringify(pos.kit);
   if(p.proxy&&kit!==p.painted){p.proxy.dispose();p.proxy=null;p.placed=false;}
   p.painted=kit;
-  const {g,foot,ride,tag}=p.proxy||(p.proxy=makeCompanion(p));
+  const {g,foot,ride,tag,shade,projection}=p.proxy||(p.proxy=makeCompanion(p));
   const first=!g.visible||ride.visible!==driving||!p.placed;p.placed=true;
   g.visible=true;foot.visible=!driving;ride.visible=driving;
   const rot=Number.isFinite(pos.rot)?pos.rot:0;
   // Stage players who share a lie beside the shot, away from the swing path.
-  const spread=Math.max(0,1-d/5),lane=[2.34,-1.06,3.18][i++];
+  const spread=Math.max(0,1-d/5),slot=i++;
+  const narrow=Math.min(1,innerWidth/innerHeight*2.16);
+  const lane=driving?[2.7,-2.7,5.4][slot]:[1.04,-2,3.04][slot]*narrow;
   const offset=driving?(CART.on?lane*spread:0):lane*spread;
-  const down=driving?0:(i===3?3.1:.48)*spread;
-  const x=pos.x+(driving?0:-.85*Math.cos(rot))+offset*Math.cos(S.yaw)+down*Math.sin(S.yaw);
-  const z=pos.z+(driving?0:-.85*Math.sin(rot))+offset*Math.sin(S.yaw)-down*Math.cos(S.yaw);
+  const down=driving?0:([.55,3.9,5.9][slot]+(S.club===PUTTER?3:0))*spread;
+  const atBall=driving?0:-.85*(1-spread);
+  const x=pos.x+atBall*Math.cos(rot)+offset*Math.cos(S.yaw)+down*Math.sin(S.yaw);
+  const z=pos.z+atBall*Math.sin(rot)+offset*Math.sin(S.yaw)-down*Math.cos(S.yaw);
   const y=driving?pos.y:H(x,z);
   const k=first||Math.hypot(x-g.position.x,z-g.position.z)>24?1:1-Math.exp(-13*dt);
   g.position.x+=(x-g.position.x)*k;g.position.z+=(z-g.position.z)*k;
   g.position.y+=((driving?y:H(g.position.x,g.position.z))-g.position.y)*k;
-  const target=driving?Math.PI/2-rot:-rot+spread*(lane>0?-2.57:-.59);
+  const target=driving?Math.PI/2-rot:-rot*(1-spread)+spread*((lane>0?-2.57:-.59)-S.yaw);
   const pitch=driving&&Number.isFinite(pos.pitch)?Math.min(.6,Math.max(-.6,pos.pitch)):0;
   g.rotation.y+=k*Math.atan2(Math.sin(target-g.rotation.y),Math.cos(target-g.rotation.y));
   g.rotation.z+=k*(pitch-g.rotation.z);
   const scale=Math.max(1.15,Math.min(6,camera.position.distanceTo(g.position)*.155));
   tag.visible=d<60;tag.position.y=(driving?2.45:2.13)+scale*.11;tag.scale.set(scale,scale/4.8,1);
   if(camera.position.distanceTo(g.position)<2)g.visible=false;
+  shade.visible=g.visible;
+  const floor=surfaceContact(g.position.x,g.position.z);
+  shade.position.set(g.position.x,floor+.026,g.position.z);shade.quaternion.setFromUnitVectors(surfaceUp,surfaceNormal);
+  shade.scale.setScalar(driving?1.18:.39);shade.material.opacity=.28/(1+Math.max(0,g.position.y-floor)*.45);
+  if(tag.visible){
+   projection.copy(g.position);projection.y+=tag.position.y;
+   const depth=-projection.applyMatrix4(camera.matrixWorldInverse).z;
+   projection.applyMatrix4(camera.projectionMatrix);
+   const width=scale*camera.projectionMatrix.elements[0]/Math.max(.1,depth);
+   tag.visible=depth>0&&Math.abs(projection.x)<1;
+   tag.center.x=.5+(projection.x-THREE.MathUtils.clamp(projection.x,-1+width*.5,1-width*.5))/width;
+  }
  }
 }
 
