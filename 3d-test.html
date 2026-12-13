@@ -3890,6 +3890,13 @@ function courseContact(r,x,y,z,ex,ey,ez,t,skipCrown,skipLimb){
  return null;
 }
 
+// Emphasize playable contours. The measured grade itself stays unscaled
+// for the grid, elevation and the low-speed stopping test.
+function gradeResponse(lie,g2){
+ const bias=lie==='green'?.62:lie==='fringe'?.53:lie==='fairway'||lie==='tee'?.39:lie==='hardpan'?.32:lie==='rough'?.15:0;
+ // Ease back to normal gravity on steep banks and obstacle seams.
+ return bias/(1+g2/.0121);
+}
 function simulate(sx,sz,ci,yaw,power,acc,opt){
  opt=opt||{};const wind=opt.noWind?{x:0,z:0,mph:0}:W;
  const pts=[];let x=sx,z=sz,y=H(sx,sz)+BALL_R;const lie=surf(sx,sz);const club=CLUBS[ci];const f=FLIGHTS[opt.shape??S.shape??0],control=lie==='bunker'?.32:lie==='rough'?.62:1;
@@ -4000,7 +4007,11 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
     const P=SURF[s];
     if(landIdx<0)landIdx=pts.length/3;
     // Resolve impact in the local tangent plane. Sloped ground deflects the bounce.
-    const e=.32,gx=(H(x+e,z)-H(x-e,z))/(2*e),gz=(H(x,z+e)-H(x,z-e))/(2*e);
+    const e=.32,dxh=(H(x+e,z)-H(x-e,z))/(2*e),dzh=(H(x,z+e)-H(x,z-e))/(2*e);
+    // Weight the first turf kick less than sustained rolling. Reflect in
+    // a unit normal so a bank cannot create extra impact energy.
+    const kickSlope=1+(b===0?.48:0)*gradeResponse(s,dxh*dxh+dzh*dzh);
+    const gx=dxh*kickSlope,gz=dzh*kickSlope;
     const norm=Math.hypot(1,gx,gz),nx=-gx/norm,ny=1/norm,nz=-gz/norm;
     const vn=Math.min(0,vx*nx+vy*ny+vz*nz),tx=vx-vn*nx,ty=vy-vn*ny,tz=vz-vn*nz;
     const steep=Math.atan2(-vn,Math.hypot(tx,ty,tz)+.001);
@@ -4026,7 +4037,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
    if(s==='cliff'&&H(x,z)<WLEVEL){outcome='water';pts.push(x,0,z);break;}
    const P=SURF[s]||SURF.rough,[gx,gz]=slopeAt(x,z);
    const g2=gx*gx+gz*gz,gf=1/(1+g2),gl=Math.sqrt(1+g2);
-   const rolling=s==='green'||s==='fringe'?5/7:1;
+   const rolling=(s==='green'||s==='fringe'?5/7:1)*(1+gradeResponse(s,g2));
    vx-=gx*G*gf*SIMDT*rolling;vz-=gz*G*gf*SIMDT*rolling;
    const sp=Math.hypot(vx,vz),mu=s==='cliff'?.45:P.mu,es=.7+.3*Math.min(1,sp/.6),dec=(mu*G/gl*es+(P.cv||0)*sp)*SIMDT;
    if(sp<0.07&&Math.sqrt(g2)<mu*1.15/gl+0.02){vx=0;vz=0;}
