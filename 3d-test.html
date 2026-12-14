@@ -3056,7 +3056,9 @@ const teeMk=new THREE.Group();scene.add(teeMk);
 function placeTeeMk(){const yaw=Math.atan2(CUP.x-TEE.x,-(CUP.z-TEE.z)),fx=Math.sin(yaw),fz=-Math.cos(yaw),rx=-fz,rz=fx;for(const m of teeMk.children){const sd=m.userData.s,x=TEE.x+fx*1.22+rx*sd*1.65,z=TEE.z+fz*1.22+rz*sd*1.65;m.position.set(x,H(x,z),z);}}
 
 // ball, shadow, golfer
-const BALL_VISUAL=.075;
+// Match the seated radius to the simulation. Keep a small screen-space
+// minimum only when the ball is too far away to follow.
+const BALL_VISUAL=.03;
 const surfaceUp=new THREE.Vector3(0,0,1),surfaceNormal=new THREE.Vector3();
 function surfaceContact(x,z){
  const g=terrNear.geometry,a=g.attributes.position,m=g.parameters;
@@ -3305,6 +3307,8 @@ ball.material.onBeforeCompile=shader=>{
   'outgoingLight += vec3(.37,.45,.49)*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);\n#include <opaque_fragment>');
 };
 ball.rotation.x=-.32;scene.add(ball);
+const teePeg=new THREE.Mesh(new THREE.CylinderGeometry(.012,.004,.046,8),new THREE.MeshLambertMaterial({color:0xf5e8c5}));
+teePeg.visible=false;scene.add(teePeg);
 
 const contactMap=(()=>{
  const m=document.createElement('canvas');m.width=m.height=64;
@@ -3313,7 +3317,7 @@ const contactMap=(()=>{
  c.fillStyle=g;c.fillRect(0,0,64,64);
  return new THREE.CanvasTexture(m);
 })();
-const shadow=new THREE.Mesh(new THREE.CircleGeometry(.137,32),new THREE.MeshBasicMaterial({color:0x081108,map:contactMap,transparent:true,opacity:.56,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(BALL_VISUAL*1.86,32),new THREE.MeshBasicMaterial({color:0x081108,map:contactMap,transparent:true,opacity:.56,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 const splash=new THREE.Mesh(new THREE.RingGeometry(0.6,0.9,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));splash.rotation.x=-Math.PI/2;scene.add(splash);
 const golfer=new THREE.Group();let arms,torso;
 // One mesh per club. Millimetre profiles keep the leading edge at the address
@@ -3321,12 +3325,33 @@ const golfer=new THREE.Group();let arms,torso;
 const clubLibrary=new Map(),clubMetal=new THREE.MeshPhongMaterial({
  vertexColors:true,side:THREE.DoubleSide,specular:0x4c5964,shininess:49
 });
+// A reflected sky strip and a narrow sun streak move with the steel.
+// Mask by alloy colour so that the grip, inlays and coloured sets survive.
+function polishClub(material){
+ material.customProgramCacheKey=()=>'brushed-silver-1';
+ material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 baseMetal=diffuseColor.rgb;
+   float alloy=smoothstep(.075,.27,baseMetal.g)*(1.-smoothstep(.16,.38,length(baseMetal.rb-baseMetal.gg)));
+   vec3 ray=reflect(-normalize(vViewPosition),normal);
+   float skyBand=smoothstep(-.13,.11,ray.y);
+   float streak=dot(ray,vec3(.43,.82,.38))-.32;
+   float gleam=exp(-180.*streak*streak)+.24*exp(-18.*streak*streak);
+   vec3 sky=mix(vec3(.058,.084,.103),vec3(.86,.95,1.),skyBand);
+   float light=clamp(.28+dot(outgoingLight,vec3(.19,.53,.14)),.32,1.);
+   outgoingLight=mix(outgoingLight, .34*outgoingLight+light*(sky*.72+vec3(1.,.99,.94)*gleam),alloy);
+   #include <opaque_fragment>`);
+ };
+ return material;
+}
+polishClub(clubMetal);
+
 const clubFinishes={
  mesa_club:[0x432318,0x985630,0xffae6b,0x512025,0x2aead2],
  summit_club:[0xff4b21,0x4383cf,0xe7fbff,0x132453,0xff531d],
  apex_club:[0x170929,0x8042b4,0xe7327a,0x2d123d,0x3bffff],
  tide_club:[0x04535b,0x1aaea3,0xffefbc,0x066b78,0xff6940],
- stock:[0x182630,0xbfcbd4,0xafbfc8,0x162830,0xfbc957],
+ stock:[0x182630,0xd8e2eb,0xbac9d4,0x81949f,0xfbc957],
  lucky_club:[0x114231,0xe7bc43,0xf5d675,0x144633,0xf1fff1],
  golden_club:[0x553712,0xffdd8a,0xffcc56,0x65431c,0xfff5ca],
  hall_club:[0x131623,0xe6ba56,0x343541,0x171925,0xffce59]
@@ -3448,7 +3473,13 @@ function clubModel(index,finish='stock'){
  }
  // Tapered steel or graphite, ring ferrule and textured wrap. The hand
  // anchor is inverse-rotated from the golfer's existing wrist pivot.
- const bottom=new THREE.Vector3(...socket);
+ // Scale the head around its strike point. Move the hosel with the
+ // head and solve the shaft from there to the unchanged hand anchor.
+ const k=wood?.72:putt?.76:.82;
+ for(let i=0;i<verts.length;i+=3){
+  verts[i]=38+(verts[i]-38)*k;verts[i+1]=-32+(verts[i+1]+32)*k;verts[i+2]*=k;
+ }
+ const bottom=new THREE.Vector3(38+(socket[0]-38)*k,-32+(socket[1]+32)*k,socket[2]*k);
  const axis=new THREE.Vector3(-543,442,-82).applyAxisAngle(new THREE.Vector3(0,0,1),-.28).sub(bottom);
  const u=new THREE.Vector3().crossVectors(axis,new THREE.Vector3(0,0,1)).normalize();
  const v=new THREE.Vector3().crossVectors(axis,u).normalize();
@@ -3456,7 +3487,7 @@ function clubModel(index,finish='stock'){
   const a=i*Math.PI/6;
   return bottom.clone().addScaledVector(axis,t).addScaledVector(u,r*Math.cos(a)).addScaledVector(v,r*Math.sin(a)).toArray();
  });
- const carbon=wood&&finish==='stock'?0x3d545f:shaft;
+ const carbon=shaft;
  const sections=[[-.034,18],[.076,18,steel],[.103,14,edge],[.12,14,ink],[.127,14,gold],[.146,13,ink],[.15,9,steel],[.18,9,carbon],[.192,9,edge],[.63,12,carbon],[.64,12,edge],[.66,12,shell],[.68,12,gold],[.75,13,carbon],[.763,19,rubber],[.775,19,gold],[.784,19,ink]];
  for(let i=0;i<10;i++)sections.push([.82+i*.041,20+i*.5,rubber],[.825+i*.041,20+i*.5,ink]);
  sections.push([1.216,25,rubber],[1.226,26,gold],[1.24,26,rubber]);
@@ -6935,7 +6966,7 @@ function showToast(on){$('toast').style.display=on?'block':'none';}
 function resetHole(randomWind){
  hideHonor();
  S.lastPower=null;
- CART.health=100;CART.fall=null;CART.repair=0;CART.damageUntil=0;CART.riderHealth=null;
+ CART.health=100;CART.scars=0;CART.fall=null;CART.repair=0;CART.damageUntil=0;CART.riderHealth=null;
  S.putScale=1;
  $('card').style.display='none';showToast(false);teleHide();S.strokes=0;S.paused=false;
  if(RANGE.on){randomWind=false;setWind(...practiceWinds[RANGE.wind].slice(1));}
@@ -7389,7 +7420,7 @@ const TORSO3D={
  champ_jacket:{body:'#14462d',sleeve:'#14462d',collar:'#0a2c1c',paint:(f,L)=>{f(0,0,16,24,'#14462d');f(7,0,2,8,L.shirt);f(5,0,2,9,'#0a2c1c');f(9,0,2,9,'#0a2c1c');f(2,17,4,1,'#0a2c1c');f(10,17,4,1,'#0a2c1c');f(0,23,16,1,'#0a2c1c');}},
  night_owl:{body:'#1c2848',sleeve:'#1c2848',collar:'#34487c',paint:f=>{f(0,0,16,24,'#1c2848');f(8,0,1,10,'#5cf0c8');f(8,10,1,1,'#e4fff6');f(11,5,1,1,'#5cf0c8');f(13,5,1,1,'#5cf0c8');f(12,6,1,1,'#2fb894');f(0,13,16,1,'#5cf0c8');f(0,14,16,1,'#2fb894');f(0,23,16,1,'#0e1630');}},
  caddie_bib:{body:null,sleeve:null,paint:(f,L)=>{const C='#f4eedc',G='#14462d';f(0,0,16,24,L.shirt);f(2,0,3,6,C);f(11,0,3,6,C);f(1,6,14,16,C);f(1,6,14,1,G);f(3,9,1,5,G);f(4,9,1,1,G);f(4,13,1,1,G);f(5,10,1,3,G);f(7,9,1,5,G);f(8,13,1,1,G);f(10,9,3,1,G);f(10,10,1,3,G);f(10,13,3,1,G);f(12,12,1,1,G);f(1,19,14,1,G);}},
- tour_polo:{body:'#fcfcfc',sleeve:'#fcfcfc',collar:'#fcfcfc',paint:f=>{f(0,0,16,24,'#fcfcfc');f(0,0,2,24,'#e4e6ec');f(7,0,2,7,'#1c2c6c');}},
+ tour_polo:{body:'#fcfcfc',sleeve:'#fcfcfc',collar:'#fcfcfc',paint:f=>{f(0,0,16,24,'#fcfcfc');f(0,0,2,24,'#e4e6ec');}},
  champ_vest:{body:'#f8d878',sleeve:null,paint:f=>{f(0,0,16,24,'#f8d878');f(1,1,6,22,'#183848');f(9,1,6,22,'#183848');f(7,0,2,24,'#fce4a0');}},
  icon_jacket:{body:'#1c1c24',sleeve:'#1c1c24',collar:'#3c3c48',paint:f=>{f(0,0,16,24,'#1c1c24');f(7,0,2,24,'#3c3c48');f(0,0,16,1,'#3c3c48');}},
  outfit_caddy:{body:'#1c6c38',sleeve:null,paint:f=>{f(0,0,16,24,'#1c6c38');f(1,1,5,21,'#f4e6c4');f(10,1,5,21,'#f4e6c4');f(7,1,2,22,'#14462d');f(11,6,2,2,'#f8d878');f(2,13,3,2,'#0c4020');}}
@@ -7921,10 +7952,15 @@ function dressGolfer(g,L,w,remote,legacy){
    function billStrip(from,to,c){
     const verts=[],tri=[];
     for(let i=0;i<=36;i++){
-     const a=(i-18)*Math.PI/36,z=Math.sin(a),x=Math.cos(a),n=verts.length/3;
+     const u=(i-18)/18,theta=1.17*u,n=verts.length/3;
+     // Sew the root into the sweatband. The binding returns into the
+     // crown at both temples, with a gentle arch above the eyes.
+     const side=Math.sin(u*Math.PI/2),span=Math.max(0,Math.cos(u*Math.PI/2))**.74;
      for(const [r,h] of [from,to]){
-      const length=(.04+.085*x)+r*(.033+.139*x-.019*x*x);
-      verts.push(length,h-.032*z*z-.009*r*r+.008*x,.144*z*(.89+r*.11));
+      const x=THREE.MathUtils.lerp(.146*Math.cos(theta),.055+.248*span,r);
+      const z=THREE.MathUtils.lerp(.144*Math.sin(theta),.134*side,r);
+      const y=.003+h-.003*side*side-r*(.006+.013*side*side)*span-.014*r*r*span;
+      verts.push(x,y,z);
      }
      if(i)tri.push(n-2,n,n-1,n-1,n,n+1);
     }
@@ -7932,8 +7968,8 @@ function dressGolfer(g,L,w,remote,legacy){
     geo.setIndex(tri);geo.computeVertexNormals();mesh(bill,c,geo,0,0,0);
    }
    billStrip([0,0],[.988,0],brim);billStrip([.988,0],[1,-.003],lip);
-   billStrip([1,-.003],[1,-.009],brim);billStrip([1,-.009],[.989,-.013],under);
-   billStrip([.989,-.013],[0,-.013],under);
+   billStrip([1,-.003],[1,-.007],brim);billStrip([1,-.007],[.989,-.010],under);
+   billStrip([.989,-.010],[0,-.010],under);
    for(const u of [.76,.84,.92])billStrip([u,.0009],[u+.011,.0009],darken(brim,1.62));
    if(id==='rope_cap'||id==='coast_cap'){
     const pts=[];
@@ -8058,25 +8094,43 @@ function dressGolfer(g,L,w,remote,legacy){
   geo.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));geo.computeVertexNormals();
   return mesh(torsoShape,c,geo,0,0,0);
  };
- loft(torsoShape,lapel,[[.524,.124,.16,0,.68],[.57,.108,.134,0,.91],[.591,.093,.115]],.99);
- // The throat opens at the front. Follow the slope of the chest, including
- // the placket, rather than mounting the buttons on a vertical slab.
- if(!jacket){
-  flap(darken(skin,.72),[[.116,.602,-.069],[.116,.602,.069],[.163,.524,.021],[.163,.524,-.021]]);
-  flap(darken(skin,.72),[[.163,.524,-.021],[.163,.524,.021],[.186,.487,0]]);
- }
- for(const side of [-1,1]){
-  const fold=(x,y,z)=>[x,y,z*side];
-  if(!jacket){
-   flap(darken(lapel,.48),[fold(.123,.569,.06),fold(.105,.548,.14),fold(.17,.463,.118),fold(.195,.473,.085),fold(.161,.528,.029)]);
-   flap(lapel,[fold(.127,.59,.057),fold(.099,.55,.142),fold(.18,.47,.105),fold(.197,.49,.071),fold(.158,.535,.024)]);
+ if(jacket){
+  loft(torsoShape,lapel,[[.524,.124,.16,0,.68],[.57,.108,.134,0,.91],[.591,.093,.115]],.99);
+  if(zip){
+   flap(trim,[[.178,.5,-.019],[.178,.5,.019],[.203,.434,.017],[.201,.384,.017],[.201,.384,-.017],[.203,.434,-.017]]);
+   box(torsoShape,trim,.19,.478,0,.009,.037,.013).rotation.z=.38;
   }
- }
- if(!suit){
-  const stripe=zip?trim:lapel;
-  flap(stripe,[[.178,.5,-.019],[.178,.5,.019],[.203,.434,.017],[.201,.384,.017],[.201,.384,-.017],[.203,.434,-.017]]);
-  if(!zip)for(let j=0;j<3;j++)egg(torsoShape,kit?trim:navy,[.193,.205,.206][j],.471-.035*j,0,.005,.005,.005);
-  else box(torsoShape,trim,.19,.478,0,.009,.037,.013).rotation.z=.38;
+ }else{
+  // A rolled neckband dips into the placket. Keep both collar points
+  // resting on the chest instead of crossing the neck in side view.
+  const neckband=loft(torsoShape,lapel,[[.533,.128,.159,0,.73],[.562,.122,.15],[.597,.107,.126],[.60,.102,.123]],.99,32);
+  const pos=neckband.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+   const front=THREE.MathUtils.smoothstep(pos.getX(i),.028,.096);
+   pos.setY(i,pos.getY(i)-front*(.021+.021*(1-THREE.MathUtils.smoothstep(Math.abs(pos.getZ(i)),0,.061))));
+  }
+  neckband.geometry.computeVertexNormals();
+  const throat=darken(skin,.76),tour=w.torso==='tour_polo';
+  for(const s of [-1,1]){
+   const at=(x,y,z)=>[x,y,s*z];
+   const edge=[at(.087,.59,.061),at(.125,.557,.042),at(.151,.527,.022),at(.174,.502,0)];
+   const outer=[at(.033,.593,.122),at(.083,.56,.139),at(.134,.516,.116),at(.173,.476,.085)];
+   const center=[at(.084,.597,0),at(.129,.557,0),at(.155,.527,0),edge[3]];
+   for(let i=0;i<3;i++){
+    flap(throat,[center[i],edge[i],edge[i+1],center[i+1]]);
+    flap(lapel,[edge[i],outer[i],outer[i+1],edge[i+1]]);
+    const hem=t=>[t[0]-.006,t[1]-.006,t[2]];
+    flap(darken(lapel,.64),[outer[i],outer[i+1],hem(outer[i+1]),hem(outer[i])]);
+   }
+   flap(darken(lapel,.62),[outer[3],edge[3],at(.17,.497,.012),at(.166,.47,.085)]);
+  }
+  const strip=tour?0x1c2c59:lapel;
+  const seam=[[.169,.508],[.183,.475],[.201,.429],[.202,.404]];
+  for(let i=1;i<seam.length;i++){
+   const [x,y]=seam[i-1],[u,v]=seam[i];
+   flap(strip,[[x,y,-.014],[x,y,.014],[u,v,.014],[u,v,-.014]]);
+  }
+  for(let j=0;j<2;j++)egg(torsoShape,tour?0xfafbf8:kit?trim:navy,[.19,.203][j],.465-.038*j,0,.004,.005,.005);
  }
 
  if((!kit||w.torso==='clubhouse_polo')&&!w.logo){
@@ -9994,12 +10048,130 @@ function paintRack(rack,finish){
  if(rack.geometry!==geometry)rack.geometry=geometry;
 }
 
+// Deform from the original vertices, never the last dent. The same four
+// corners drive the full cart, passenger view and compact multiplayer mesh.
+function cartWear(parent,remote=false){
+ const parts=remote?[parent]:parent.children.filter(o=>o.geometry?.type==='CylinderGeometry'&&o.position.y>1.3||o.geometry?.type==='BoxGeometry'&&
+  (o.position.y>1.8||Math.abs(o.position.x)>=1.2&&o.position.y<.49));
+ const panels=parts.map(o=>({geo:o.geometry,rest:o.geometry.attributes.position.array.slice(),
+  offset:remote?new THREE.Vector3():o.position}));
+ const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const marks=new THREE.Mesh(new THREE.BufferGeometry(),material);
+ marks.visible=false;marks.renderOrder=1;parent.add(marks);
+ const wear={health:100,mask:0,broken:0,update,material,dispose(){marks.geometry.dispose();}};
+ function update(hp,mask){
+  hp=Number.isInteger(hp)&&hp>=0&&hp<=100?hp:100;
+  mask=hp===100?0:Number.isInteger(mask)&&mask>0&&mask<=15?mask:3;
+  if(wear.health===hp&&wear.mask===mask)return;
+  wear.health=hp;wear.mask=mask;wear.broken=hp<=53?mask&3:0;
+  const loss=(100-hp)/100,bend=Math.max(0,(loss-.16)/.84),crush=.045*loss+.136*bend;
+  const corner=(x,z)=>(x>0?1:4)*(z>0?2:1);
+  const roofY=(x,z)=>{
+   const end=Math.max(0,x>0?x/(remote?.9:.76):-x/(remote?1.08:1.2));
+   const outer=Math.abs(z)/.63;
+   const direct=mask&corner(x,z);
+   const transferred=mask&corner(-x,z);
+   return -crush*end*outer*(z<0?1:.83)*(direct?1:transferred?.53:0);
+  };
+  for(const {geo,rest,offset} of panels){
+   const pos=geo.attributes.position;
+   pos.array.set(rest);
+   if(mask)for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)+offset.x,y=pos.getY(i)+offset.y,z=pos.getZ(i)+offset.z;
+    if(geo.type==='CylinderGeometry'){
+     if(y>1.8)pos.setY(i,pos.getY(i)+roofY(x,z));
+    }else if(y>(remote?1.99:1.8))pos.setY(i,pos.getY(i)+roofY(x,z));
+    else if(!remote&&mask&corner(x,z)){
+     const buckle=crush*(z/.62)**2;
+     pos.setY(i,pos.getY(i)-buckle*.7);pos.setX(i,pos.getX(i)-Math.sign(x)*buckle*.47);
+    }
+   }
+   pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
+  }
+  marks.visible=!!mask;
+  marks.geometry.dispose();marks.geometry=new THREE.BufferGeometry();
+  if(!mask)return;
+  const vertices=[],colors=[],color=new THREE.Color();
+  function tri(a,b,c,ink){
+   vertices.push(...a,...b,...c);color.set(ink);
+   for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b);
+  }
+  const carbon=0x20282b,nickel=0xbabdb7,glass=0xcff6ff;
+  function gouge(at,x,y,u,v,w,ink){
+   const a=at(x,y),b=at(x+u*.32,y+v*.32+w),c=at(x+u,y+v),d=at(x+u*.29,y+v*.29-w);
+   tri(a,b,c,ink);tri(a,c,d,ink);
+  }
+  for(const side of [-1,1])for(const end of [-1,1]){
+   if(!(mask&corner(end,side)))continue;
+   const front=end===1;
+   const flank=(x,y)=>[end*x,y,side*(front?.574:remote?.589:.584)];
+   const face=(z,y)=>[front?(remote?1.18:1.185):(remote?-1.204:-1.205),y,z*side];
+   const roof=(x,z)=>[end*x,(remote?2.1125:1.965)+.006+roofY(end*x,side*z),side*z];
+   const width=.147+.25*loss,tilt=side===end?.049:-.044;
+   for(let i=0;i<2+Math.floor(loss*4);i++){
+    const y=.58+i*.042;
+    gouge(flank,1.16-(i%2)*.036,y,-width*(i%3===1?.71:1),tilt,.012,carbon);
+    gouge(flank,1.14,y+.015,-width*.69,tilt*.64,.005,nickel);
+   }
+   gouge(face,.567,.59,-width*.76,.048,.022,carbon);
+   gouge(face,.545,.579,-width*.63,.049,.009,nickel);
+   const edge=front?(remote?.88:.736):(remote?1.06:1.18);
+   for(let i=0;i<(hp<70?4:2);i++){
+    gouge(roof,edge-.023*i,.574-.039*i,-width*(i===2?.57:1),-.092,.017,carbon);
+    gouge(roof,edge-.02*i,.594-.039*i,-width*.77,-.073,.007,nickel);
+   }
+   if(hp<=53){
+    const cy=front?(remote?.73:.66):(remote?.76:.82),cz=front?(remote?.37:.38):(remote?.4:.456);
+    const lamp=(z,y)=>[front?(remote?1.216:1.19):(remote?-1.231:-1.246),cy+y,side*(cz+z)];
+    if(front&&!remote){
+     const rim=i=>lamp(.086*Math.cos(i*Math.PI/6),.086*Math.sin(i*Math.PI/6));
+     for(let i=0;i<12;i++)tri(lamp(0,0),rim(i),rim(i+1),i===3||i===7?0x455051:0x111617);
+    }else{
+     const w=front?.132:remote?.077:.093,h=front?.072:remote?.052:.044;
+     tri(lamp(-w,-h),lamp(w,-h),lamp(-w,h),carbon);
+     tri(lamp(w,-h),lamp(w,h),lamp(-w,h),0x101419);
+    }
+    gouge(lamp,-.061,.023,.073,-.018,.008,nickel);
+   }
+  }
+  // Flexing the canopy also rubs the back lip above the bag. Keep
+  // those marks on the same side as the original front impact.
+  if(hp<74)for(const side of [-1,1]){
+   if(!(mask&corner(1,side))||mask&corner(-1,side))continue;
+   const x=remote?-1.08:-1.195;
+   const edge=(z,y)=>[x-.004,y+roofY(x,side*z),z*side];
+   const top=(z,u)=>[x+u,(remote?2.1125:1.965)+.007+roofY(x+u,side*z),z*side];
+   gouge(edge,.596,remote?2.053:1.917,-.32*loss,.021,.015,nickel);
+   gouge(top,.584,.01,-.256*loss,.165,.021,nickel);
+   gouge(top,.543,.015,-.21*loss,.115,.011,nickel);
+  }
+  // Keep the fracture at the glass edge, outside the driving sightline.
+  if(hp<77){
+   const side=mask&5?-1:1;
+   const glassAt=(x,y)=>[.519,1.16+y,side*(.408+x)];
+   const crack=(x,y,u,v)=>gouge(glassAt,x,y,u-x,v-y,.0038,glass);
+   crack(0,0,.043,.089);crack(.043,.089,.018,.172);
+   crack(0,0,-.092,.054);crack(-.092,.054,-.153,.042);
+   crack(0,0,.108,-.043);crack(0,0,-.042,-.097);
+   if(hp<40){
+    crack(.018,.172,-.064,.269);crack(-.064,.269,-.046,.402);
+    crack(-.092,.054,-.122,.143);crack(-.042,-.097,-.126,-.182);
+    crack(0,0,.082,.026);crack(-.153,.042,-.247,.107);
+   }
+  }
+  const geo=marks.geometry;
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ }
+ return wear;
+}
+
 function buildCart(wk){
  const W0=CART_WRAPS[wk]||CART_WRAPS.dlg_classic,L=c=>new THREE.MeshLambertMaterial({color:c});
  const m={body:L(W0.body),dark:L(W0.dark),trim:new THREE.MeshLambertMaterial({color:W0.trim,emissive:W0.trim,emissiveIntensity:0.15}),seat:L(W0.seat),roof:L(W0.roof),bag:L(W0.bag),tire:L(0x141414),
   glass:new THREE.MeshLambertMaterial({color:W0.glass,transparent:true,opacity:0.16,depthWrite:false,side:THREE.DoubleSide}),lamp:new THREE.MeshBasicMaterial({color:0x8a8476}),tail:new THREE.MeshBasicMaterial({color:0x6a1010}),steel:L(0xc9d0d6)};
  const root=new THREE.Group(),body=new THREE.Group();root.rotation.order='YZX';root.add(body);
- const bx=(w,h,d,mt,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mt);o.position.set(x,y,z);(p||body).add(o);return o;};
+ const bx=(w,h,d,mt,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d,y>1.8?6:1,1,y>1.8||Math.abs(x)>1.23?6:1),mt);o.position.set(x,y,z);(p||body).add(o);return o;};
  const cy=(rt,rb,h,mt,x,y,z,p,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||10),mt);o.position.set(x,y,z);(p||body).add(o);return o;};
  bx(2.3,0.2,1.14,m.dark,0,0.4,0);                       // chassis
  bx(2.34,0.05,1.18,m.trim,0,0.525,0);                   // gold pinstripe
@@ -10087,7 +10259,7 @@ function buildCart(wk){
   const sk=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.05,0.215),m.dark);spn.add(sk);wheels.push({piv,spn,front:x>0});}
  const seat=new THREE.Group();seat.position.set(-0.2,-0.1,-0.28);body.add(seat);
  root.visible=false;scene.add(root);
- return {root,body,seat,wheels,lamps,glows,beams,pool,m,rack,wheelTurn,wrap:wk};
+ return {root,body,seat,wheels,lamps,glows,beams,pool,m,rack,wheelTurn,wrap:wk,wear:cartWear(body)};
 }
 let CARTM=buildCart(CART.wrap);CARTM.root.traverse(m=>{if(m.isMesh&&!m.material.transparent)m.castShadow=true;});
 // beacon over the resting ball
@@ -10182,7 +10354,7 @@ function drivingLine(c){
  const h=Math.atan2(x-c.x,sign*lead);
  return Math.atan2(Math.sin(h-c.h),Math.cos(h-c.h));
 }
-function cartContact(c,x,z){
+function cartContact(c,x,z,face){
  const s=route.surface;
  if(!s.inside(x,z,1.48))return 'boundary';
  const radius=.78,fx=Math.sin(c.h),fz=-Math.cos(c.h);
@@ -10190,10 +10362,19 @@ function cartContact(c,x,z){
   const u=x+fx*shift,v=z+fz*shift,d=12-v;
   const floor=roadH(u,v),y=c.air?Math.max(floor,c.y):floor;
   const solid=s.solid(u,v,y-.08,y+2.06,radius);
-  if(solid)return solid.kind;
-  if(s.traffic?.vehicle(u,v,y-.08,y+2.06,radius,S.t))return 'traffic';
+  const obstacle=solid||s.traffic?.vehicle(u,v,y-.08,y+2.06,radius,S.t);
+  if(obstacle){
+   if(face)cartFace(face,obstacle,u,v,shift,radius);
+   return obstacle.kind;
+  }
   for(const b of s.bridges){
-   if(d>=b.a-.2&&d<=b.b+.2&&Math.abs(Math.abs(u-deckX(b,d))-2.5)<radius+.18)return 'rail';
+   if(d>=b.a-.2&&d<=b.b+.2&&Math.abs(Math.abs(u-deckX(b,d))-2.5)<radius+.18){
+    if(face){
+     const h=deckHeading(b,d),delta=u-deckX(b,d),dir=Math.sign(delta)*(Math.abs(delta)>2.5?1:-1);
+     face.nx=dir*Math.cos(h);face.nz=dir*Math.sin(h);face.shift=shift;
+    }
+    return 'rail';
+   }
   }
 
  }
@@ -10241,7 +10422,8 @@ function peerCart(c,x,z){
    // The blocking plane is one-sided so reversing away always works.
    if((x-c.x)*rx+(z-c.z)*rz>=-1e-7)continue;
    const impulse=Math.max(0,((vx-Math.sin(c.h-(c.slip||0))*c.v)*rx+(vz+Math.cos(c.h-(c.slip||0))*c.v)*rz)/Math.max(.25,Math.hypot(rx,rz)));
-   return {kind:'cart',speed:Math.min(38,impulse),id:p.id};
+   const r=Math.hypot(rx,rz)||1;
+   return {kind:'cart',speed:Math.min(38,impulse),id:p.id,nx:rx/r,nz:rz/r,shift:a};
   }
  }
  return null;
@@ -10330,6 +10512,81 @@ function bridgeRecovery(c,dt){
  if(crew)sendPlay();
 }
 
+// Collision coordinates are world X/Z. Retain the surface direction so
+// a graze costs only the speed driven into the obstacle, not ground speed.
+function cartFace(out,o,x,z,shift,radius){
+ let nx=o.nx,nz=o.nz;
+ if(!Number.isFinite(nx)||!Number.isFinite(nz)){
+  const dx=x-o.x,dz=z-o.z,w=o.w+radius,l=o.l+radius;
+  if(o.round||o.kind==='crown'){nx=dx/(w*w);nz=dz/(l*l);}
+  else if(w-Math.abs(dx)<l-Math.abs(dz)){nx=Math.sign(dx);nz=0;}
+  else{nx=0;nz=Math.sign(dz);}
+ }
+ const length=Math.hypot(nx,nz)||1;
+ out.nx=nx/length;out.nz=nz/length;out.shift=shift;
+}
+// A short spring response on the sprung body. Never feed the visual
+// pitch, roll or camera motion back into the slope and launch model.
+function cartJolt(c,front,side,speed){
+ const force=Math.min(1,speed/33);
+ c.knock={t:c.t,front,side,force};
+}
+function suspensionImpact(c){
+ const k=c.knock;
+ if(!k||c.t-k.t>.48||c.t<k.t){c.knock=null;return 0;}
+ if(c.reducedMotion)return 0;
+ const t=c.t-k.t;
+ return k.force*Math.exp(-9*t)*Math.sin(26*t+.46);
+}
+function collideCart(c,face,kind,speed,glancing){
+ const across=face.nx*Math.cos(c.h)+face.nz*Math.sin(c.h);
+ const forward=-(face.nx*Math.sin(c.h)-face.nz*Math.cos(c.h));
+ const end=Math.sign(face.shift||forward||c.v)||1;
+ const flank=Math.abs(across)<.15?0:-Math.sign(across);
+ if(speed>1.4){
+  cartJolt(c,forward,-across,speed);
+  c.strike={speed,kind,end,flank,glancing};
+  if(!glancing&&speed>5&&!c.air&&!c.repair){
+   const scale=Math.min(.168,speed*.0048);
+   c.recoil={x:face.nx*scale,z:face.nz*scale};
+  }
+ }
+ const loss=cartDamage(c,kind,speed);
+ if(loss){
+  const mask=flank===0?3:flank<0?1:2;
+  c.scars=(c.scars||0)|(mask<<(end<0?2:0));
+  if(c.repair)c.recoil=null;
+ }
+}
+// Keep a glancing cart moving along the face, progressively aligning the
+// wheels. Recheck the whole chassis at the new pose, including the far end.
+function slideCart(c,face,travel,sg,dt,first){
+ const ux=Math.sin(travel)*sg,uz=-Math.cos(travel)*sg;
+ const normal=-(ux*face.nx+uz*face.nz);
+ if(normal<-.001||normal>.76||Math.abs(c.v)<1.25)return false;
+ const tx=ux+normal*face.nx,tz=uz+normal*face.nz,len=Math.hypot(tx,tz);
+ const speed=Math.abs(c.v)*(first?len*(1-.32*normal):Math.exp(-dt*(.58+normal*2.3)));
+ const x=c.x+speed*dt*tx/len,z=c.z+speed*dt*tz/len;
+ const angle=Math.atan2(tx*sg,-tz*sg)-c.h;
+ const turn=Math.atan2(Math.sin(angle),Math.cos(angle));
+ const heading=c.h+Math.max(-dt*2.7,Math.min(dt*2.7,turn*.24));
+ const probe={h:heading,y:c.y,v:c.v,air:c.air,x:c.x,z:c.z};
+ if(cartBlocked(x,z)||cartContact(probe,x,z)||peerCart(probe,x,z))return false;
+ c.h=heading;c.x=x;c.z=z;c.v=sg*speed;c.slip=0;
+ c.track=(c.track||0)+c.v*dt;
+ return true;
+}
+function reboundCart(c,dt){
+ if(!c.recoil)return;
+ const r=c.recoil,gain=1-Math.exp(-dt*26);
+ const x=c.x+gain*r.x,z=c.z+gain*r.z;
+ if(c.air||c.fall||Math.abs(c.v)>.6||Math.hypot(r.x,r.z)<.001||
+    cartBlocked(x,z)||cartContact(c,x,z)||peerCart(c,x,z)){
+  c.recoil=null;return;
+ }
+ c.x=x;c.z=z;r.x*=1-gain;r.z*=1-gain;
+}
+
 function cartDamage(c,kind,speed){
  if(c.passenger||c.contact||c.repair>0||speed<9||!kind||kind==='boundary'||kind==='green'||kind==='water'||kind==='cliff')return 0;
  const loss=Math.min(c.health,Math.max(8,Math.round(speed*speed*.052)));
@@ -10339,7 +10596,6 @@ function cartDamage(c,kind,speed){
   c.repair=1.65;c.damageUntil=c.t+2.25;c.v=c.throttle=0;
   chargeCartStroke();
  }
- snd.thud();
  return loss;
 }
 function cartTry(){
@@ -10364,6 +10620,7 @@ function cartStart(ox,oz){CART.tookOver=false;CART.bumpTime=0;CART.fall=null;CAR
   }if(ok)break;}
   if(!ok){CARTM.root.visible=false;setupLie(b.x,b.z,false);return;}
  }
+ C.bite=null;C.leanRate=C.pitchRate=0;C.recoil=C.knock=C.strike=null;C.hitAt=-1;C.riderScars=0;
  C.skidPos=0;C.nextFork=null;C.fork=null;C.steerTime=0;C.x=sx;C.z=sz;C.slip=0;C.v=0;C.steer=0;C.throttle=0;C.assist=1;C.lens=null;C.stepDebt=0;C.revDelay=0;C.track=0;C.braking=false;C.contact='';C.lean=0;C.squat=0;C.bump=0;C.t=0;C.blockT=0;C.pitch=0;C.roll=0;cartClearIn();
  paintRack(CARTM.rack,GP.finish);seatPose(true);CARTM.seat.add(golfer);golfer.position.set(0,0,0);golfer.rotation.set(0,0,0);golfer.visible=true;
  C.on=true;C.keep=false;CARTM.root.visible=true;cartPlace(0,true);
@@ -10481,6 +10738,7 @@ function cartReadout(){
  const approx=target!==b;
  const yards=approx?'~'+Math.max(10,Math.round(Math.hypot(dx,dz)/10)*10):Math.round(Math.hypot(dx,dz)),v=c.passenger?c.rideSpeed||0:c.v;
  const health=c.passenger?c.riderHealth:c.health;
+ CARTM.wear.update(health,c.passenger?c.riderScars:c.scars);
  const gauge=$('cHealth'),notice=$('wreckNote');
  gauge.hidden=health==null;
  if(health!=null&&gauge.dataset.hp!=health){
@@ -10499,6 +10757,13 @@ function cartReadout(){
   const event=kind==='water'?'IN WATER':kind==='cliff'?'OFF CLIFF':'OFF BRIDGE';
   const msg=off?(c.passenger?'DRIVER '+event:event+'  ·  +1 STROKE'):wreck?(c.passenger?'DRIVER WRECKED':'WRECK  ·  +1 STROKE'):c.health===100?'CART REPAIRED':'CART  −'+c.damage+'%';
   if(notice.textContent!==msg)notice.textContent=msg;
+ }
+ if(!wreck&&!off&&health!=null&&health<=25&&!RM&&S.t>=(c.smokeAt||0)){
+  const side=CARTM.wear.mask&5?-1:1;
+  const f=Math.sin(c.h),r=Math.cos(c.h);
+  c.smokeAt=S.t+.11+health*.003;
+  emit(2,c.x-1.08*f+side*r*.45,c.y+.91,c.z+1.08*r+side*f*.45,
+    {cols:[[.33,.38,.4],[.64,.68,.68]],sp:.38,up:1.81,g:-.25,life:.67,size:.11,grow:1.68,jit:.21});
  }
  if(wreck&&!RM&&S.t>=(c.smokeAt||0)){
   c.smokeAt=S.t+.085;
@@ -10616,14 +10881,34 @@ function cartVertical(c,floor,pt,rl,dt,snap){
 }
 const cartShade=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x112112,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
 scene.add(cartShade);cartShade.visible=false;
+// Play once at first contact, with a low chassis knock and a short
+// surface-specific tail. A scrape has less low end than a direct stop.
+function crashFX(c,{speed,kind,end,flank,glancing}){
+ const force=Math.min(1,speed/34);
+ const wood=['tree','pine','oak','trunk','branch','leaves','crown'].includes(kind);
+ const metal=['traffic','cart','rail','sign'].includes(kind);
+ const layers=[[0,.19,wood?132:100,1.67,glancing?.53:1.2],[.004,.109,wood?450:840,.7,.48]];
+ if(glancing)layers.push([.008,.23+force*.18,wood?580:1700,.57,.26,.03]);
+ if(metal||force>.5)layers.push([.013,.22,metal?1940:1040,4.6,.34],[.079,.18,480,2.45,.23]);
+ if(force>.68)layers.push([.135,.24,172,1.9,.37]);
+ playFX(.048+force*.29,layers);
+ if(RM||force<.26)return;
+ const f=Math.sin(c.h),r=Math.cos(c.h),x=c.x+end*f*.98+flank*r*.57,z=c.z-end*r*.98+flank*f*.57;
+ emit(Math.ceil(9*force),x,c.y+.63,z,{cols:wood?[[.47,.31,.12],[.82,.63,.32]]:[[.44,.47,.46],[.1,.15,.13],[.89,.72,.33]],
+  sp:1.4+force,up:1.86,g:11,life:.33,size:.037,jit:.18,vx:-end*f,vz:end*r});
+}
 function cartFX(c){
+ c.reducedMotion=RM;
+ if(c.strike){crashFX(c,c.strike);c.strike=null;}
  cartShade.visible=true;
  const bridge=bridgeAt(c.x,c.z),ground=bridge?deckAt(bridge,12-c.z):surfaceContact(c.x,c.z);
  cartShade.position.set(c.x,ground+.05,c.z);if(bridge)cartShade.rotation.set(-Math.PI/2+c.pitch,0,0);else cartShade.quaternion.setFromUnitVectors(surfaceUp,surfaceNormal);
  const h=Math.max(0,c.y-ground);
  cartShade.scale.setScalar(1.18+h*.09);cartShade.material.opacity=.33/(1+h*.4);
  if(c.landed){
-  c.landed=false;snd.thud();
+  c.landed=false;
+  const weight=.1+c.spring*.22;
+  playFX(weight,[[0,.13,124,1.55,.89],[.061,.14,195,1.9,.52],[.091,.1,755,.56,.22]]);
   emit(10,c.x,c.y+.12,c.z,{cols:CL.turf,sp:1.5,up:1.7,g:4,dr:1.3,life:.4,size:.1,grow:1.1,jit:.5});
  }
  const label=$('airTime');
@@ -10638,10 +10923,15 @@ function cartPlace(dt,snap){
  const spring=cartVertical(c,y,Math.atan2(hf-hb,1.7),Math.atan2(hr-hl,1.2),dt,snap);
  cartFX(c);
  C.root.position.set(c.x,c.y,c.z);C.root.rotation.set(c.roll,Math.PI/2-c.h,c.pitch);
- C.body.rotation.x=c.lean;C.body.rotation.z=c.squat;C.body.position.y=spring+(c.air?0:(Math.sin((c.track||0)*2.3)*.008+Math.sin((c.track||0)*4.9)*.004)*Math.min(1,Math.abs(c.v)/10)+c.bump*Math.sin(c.t*38)*0.05);
+ if(snap)c.knock=c.recoil=null;
+ const j=suspensionImpact(c);
+ c.dip=j*(c.knock?.front||0)*.165;c.rock=j*(c.knock?.side||0)*.18;
+ C.body.rotation.x=c.lean+c.rock;C.body.rotation.z=c.squat-c.dip;
+ C.body.position.y=spring-Math.abs(j)*.055+(c.air?0:(Math.sin((c.track||0)*2.3)*.008+Math.sin((c.track||0)*4.9)*.004)*Math.min(1,Math.abs(c.v)/10)+(c.knock||c.reducedMotion?0:c.bump*Math.sin(c.t*38)*.025));
 }
 function cartLights(){const C=CARTM,mode=curMode(),n=mode==='night',on=C.root.visible;C.m.lamp.color.set(n?0xfff6dc:mode==='dusk'?0xd9d0b8:0x9a9384);
- for(const g of C.glows)g.visible=on&&n;for(const b of C.beams)b.visible=on&&n;C.pool.visible=on&&n;}
+ for(let i=0;i<2;i++)C.beams[i].visible=C.glows[i].visible=on&&n&&!(C.wear.broken&(1<<i));
+ C.pool.visible=on&&n&&C.wear.broken!==3;}
 function cartUpdate(dt){
  const h=1/120;
  CART.stepDebt=(CART.stepDebt||0)+Math.min(.10,Math.max(0,dt));
@@ -10682,12 +10972,15 @@ function cartStep(dt){
  if(C.fall){C.slip=0;if(C.fall.bridge)bridgeRecovery(C,dt);else bankRecovery(C,dt);return;}
  if(C.repair>0){
   C.repair=Math.max(0,C.repair-dt);
-  C.slip=C.v=C.throttle=C.steer=0;
+  C.slip=C.v=C.throttle=C.steer=C.wheel=0;
+  C.leanRate=C.pitchRate=0;C.squat*=Math.exp(-12*dt);C.lean*=Math.exp(-12*dt);
+  for(const w of CARTM.wheels)if(w.front)w.piv.rotation.y=0;
   C.bump=Math.max(0,C.bump-dt*2.2);
   cartPlace(dt,false);
-  if(!C.repair)C.health=100;
+  if(!C.repair){C.health=100;C.scars=0;}
   return;
  }
+ reboundCart(C,dt);
  const rev=Math.max(I.rev,I.kr),gas=rev?0:Math.max(I.gas,I.kg);
  const turnInput=Math.max(I.r,I.kd)-Math.max(I.l,I.kl);
  if(I.tapDir){
@@ -10722,12 +11015,16 @@ function cartStep(dt){
  const held=rev&&(I.gas||I.kg||C.revDelay>0)&&C.v<=.08;
  const demand=held?0:gas-rev;
  if(held){C.v=0;C.throttle=0;}
- C.throttle=(C.throttle||0)+(demand-(C.throttle||0))*(1-Math.exp(-dt*(demand?8:14)));
+ C.throttle=(C.throttle||0)+(demand-(C.throttle||0))*(1-Math.exp(-dt*(demand?C.manual?11:8:16)));
  const braking=C.v*demand<-.01;
  const loose=s==='bunker'||s==='rough';
  const slide=handbrake&&s!=='bridge'?Math.min(1,Math.max(0,(C.v-5)/8)):0;
  const drag=s==='bunker'?16:s==='rough'?11:7;
  const traction=s==='bunker'?.58:s==='rough'?.82:1;
+ // Blend into loose ground rather than snapping the tire response the
+ // instant a wheel crosses the fairway edge.
+ const bite=s==='bunker'?.63:s==='rough'?.82:s==='hardpan'? .93:1;
+ C.bite=(C.bite??bite)+(bite-(C.bite??bite))*(1-Math.exp(-9*dt));
  const speed=Math.abs(C.v),turn=Math.abs(C.steer),grade=-Math.sin(C.pitch)*9.6;
  let limit=vmax*(1-.22*turn*turn);
  const hunting=C.hunt&&!C.stop&&(!crew?.taxi||crew.taxi.drop),searching=hunting&&!C.hunt.found;
@@ -10757,8 +11054,8 @@ function cartStep(dt){
  }
  let accel;
  C.brakeBias=braking?Math.min(1,(C.brakeBias||0)+dt*7.5):0;
- if(braking)accel=-Math.sign(C.v)*(25+18*C.brakeBias);
- else if(!demand)accel=-Math.sign(C.v)*(drag+speed*.07)+grade;
+ if(braking)accel=-Math.sign(C.v)*(27+16*C.brakeBias)*(C.manual?.66+.34*C.bite:1);
+ else if(!demand)accel=-Math.sign(C.v)*(drag*(C.manual&&speed>4?.76:1)+speed*.07)+grade;
  else if(rev)accel=Math.max(-15,(-11-C.v)*2.8)*Math.max(0,-C.throttle)+grade*.5;
  else accel=Math.max(-22,Math.min(25*traction,2.45*(limit-C.v)))*Math.max(0,C.throttle)+grade;
  // A locked rear axle sheds speed as the tires scrub sideways.
@@ -10777,11 +11074,13 @@ function cartStep(dt){
  const cruise=Math.min(1,speed/34);
  // Full lock at parking speed. Soften the initial response to a short key
  // tap at speed, especially on narrow decks. Countersteering stays quick.
- const micro=C.manual&&st&&!slide;
+ const micro=C.manual&&turnInput&&!slide;
+ const counter=st*(C.slip||0)<-.027;
+ const steerInput=turnInput||slide?st:st*(.78+.22*Math.abs(st));
  C.steerTime=micro?Math.min(.29,(st*C.steer>0?C.steerTime||0:0)+dt):0;
- const response=!st?16:st*C.steer<0?18:12.8-3.8*cruise;
+ const response=!st?19:counter||st*C.steer<0?22:15.6-4.4*cruise;
  const lock=micro?1-Math.max(cruise,s==='bridge'?.84:0)*.65*(1-C.steerTime/.29)**2:1;
- C.steer+=(st*lock-C.steer)*(1-Math.exp(-response*dt));
+ C.steer+=(steerInput*lock-C.steer)*(1-Math.exp(-response*dt));
  if(!st&&Math.abs(C.steer)<.001)C.steer=0;
  // Ease back into assistance after a deliberate steering input.
  C.assist=st||C.manual||handbrake||Math.abs(C.slip||0)>.055?0:Math.min(1,(C.assist??1)+dt*2.9);
@@ -10790,9 +11089,13 @@ function cartStep(dt){
  // Opposite lock unwinds the slide. Grip returns progressively on release.
  const yawStep=C.steer*yawRate*(1+.48*slide)*Math.sign(C.v||1)*dt;
  C.h+=yawStep;
- const grip=s==='bridge'?18:loose?6.1:8.4;
- const catchRate=grip*(1-slide)+slide*(loose?1.85:2.35);
- C.slip=C.v<=0?0:Math.max(-.72,Math.min(.72,((C.slip||0)+yawStep*slide*.97)*Math.exp(-dt*catchRate)));
+ // Small tire compliance under cornering load. Let the rear break
+ // away under the handbrake, then bite early on countersteer.
+ const load=C.manual&&s!=='bridge'?cruise*cruise*(.19+.94*(1-C.bite)):0;
+ const grip=s==='bridge'?19:9.5*C.bite;
+ const catchRate=counter?14.5:grip*(1-slide)+slide*(1.48+.85*C.bite);
+ const slipGain=slide*.97+(1-slide)*load;
+ C.slip=C.v<=0?0:Math.max(-.72,Math.min(.72,((C.slip||0)+yawStep*slipGain)*Math.exp(-dt*catchRate)));
  if(Math.abs(C.slip)<.0001)C.slip=0;
  if(guide)assistCrossing(C,nav,gas,st,dt*C.assist);
  if(!nav&&guide&&C.v>0){
@@ -10828,7 +11131,8 @@ function cartStep(dt){
  const fn=[Math.sin(travel),-Math.cos(travel)],step=C.v*dt,nx=C.x+fn[0]*step,nz=C.z+fn[1]*step,sg=Math.sign(C.v)||1;
  const inset=C.contact&&step?Math.max(0,.34-Math.abs(step))*sg:0;
  const px=nx+fn[0]*inset,pz=nz+fn[1]*inset;
- const fixed=step!==0&&route?cartContact(C,px,pz):null;
+ const probeFace=C.probeFace??={};
+ const fixed=step!==0&&route?cartContact(C,px,pz,probeFace):null;
  const other=step!==0&&!fixed?peerCart(C,px,pz):null;
  const hit=fixed||other?.kind;
  if(hit==='rail'){
@@ -10844,17 +11148,22 @@ function cartStep(dt){
   if(bl==='water'||bl==='cliff')bl=under;
  }
  if(hit||bl&&nav){
-  // Reject the move, including in midair. Allow a manual turn from rest.
-  C.slip=0;C.v=0;C.throttle=0;
-  if(!C.contact)C.bump=Math.min(1,av*.08);
-  const bridge=hit==='rail'&&bridgeAt(C.x,C.z);
-  const impact=other?other.speed:hit==='rail'?av*Math.abs(Math.sin(travel-(bridge?deckHeading(bridge,12-C.z):0))):av;
-  if(other&&!C.contact&&impact>2){
-   C.bump=.7;C.squat=.036;C.bumpPeer=other.id;C.bumpTime=C.t+.32;
+  const face=other||probeFace;
+  const solid=hit&&hit!=='boundary';
+  const first=solid&&C.contact!==hit&&C.t-(C.hitAt??-1)>.16;
+  const closing=solid?Math.max(0,-C.v*(fn[0]*face.nx+fn[1]*face.nz)):0;
+  const impact=other?other.speed:closing;
+  // A crash that would wreck the vehicle must stop before any slide.
+  const lethal=impact>=9&&Math.max(8,Math.round(impact*impact*.052))>=C.health;
+  const scrape=solid&&!guide&&!lethal&&slideCart(C,face,travel,sg,dt,first);
+  if(first&&impact>1.4){
+   if(other&&impact>2){C.bumpPeer=other.id;C.bumpTime=C.t+.32;}
+   collideCart(C,face,hit,impact,scrape);
+   C.hitAt=C.t;
   }
-  cartDamage(C,hit,impact);
-  C.contact=hit||bl;C.blockT+=dt;
-  if(!C.air){
+  if(!scrape){C.slip=0;C.v=0;C.throttle=0;}
+  C.contact=hit||bl;C.blockT=scrape?0:C.blockT+dt;
+  if(!C.air&&!scrape){
    if(guide&&C.hunt&&!C.stop&&!crew?.taxi&&!nav&&!other&&!C.repair&&av<8&&
       ['leaves','tree','oak','pine','trunk','crown'].includes(hit)&&
       Math.hypot(C.x-C.tx,C.z-C.tz)<16&&!bridgeAt(C.x,C.z)&&cartReach(C.x,C.z,C.tx,C.tz)){
@@ -10899,9 +11208,22 @@ function cartStep(dt){
  const steering=C.air?C.steer:Math.abs(st)>.01?C.steer:Math.max(-1,Math.min(1,yaw*.64));
  C.wheel=(C.wheel||0)+(steering-(C.wheel||0))*(1-Math.exp(-14*dt));
  const skid=Math.min(1,Math.abs(C.slip||0)*1.7);
- C.lean+=((C.wheel*.077+(C.slip||0)*.071)*Math.min(1,av/35)-C.lean)*(1-Math.exp(-6*dt));C.squat+=(((C.v-v0)/Math.max(dt,1e-3))*0.0016-C.squat)*(1-Math.exp(-5*dt));C.squat=Math.max(-0.05,Math.min(0.05,C.squat));C.bump=Math.max(0,C.bump-dt*3);
+ const lateral=C.air?0:Math.max(-1,Math.min(1,yaw*C.v/34));
+ const longitudinal=C.air||C.contact?0:Math.max(-36,Math.min(28,(C.v-v0)/dt));
+ const rollTarget=.078*lateral+(C.slip||0)*.046;
+ const pitchTarget=longitudinal*.00144;
+ C.leanRate=((C.leanRate||0)+(rollTarget-C.lean)*245*dt)*Math.exp(-20*dt);
+ C.pitchRate=((C.pitchRate||0)+(pitchTarget-C.squat)*315*dt)*Math.exp(-23*dt);
+ C.lean+=C.leanRate*dt;C.squat+=C.pitchRate*dt;C.bump=Math.max(0,C.bump-dt*3);
  cartPlace(dt,false);
- for(const w of CARTM.wheels){w.spn.rotation.z-=C.v*dt/0.27;if(w.front)w.piv.rotation.y=-C.wheel*.42;}
+ // Inside wheels take a shorter path, steer a tighter radius and
+ // turn back into the line of travel as a powerslide unwinds.
+ const steer=C.wheel*(.47-.14*Math.min(1,av/36))-(C.slip||0)*.34;
+ for(const w of CARTM.wheels){
+  const side=w.piv.position.z;
+  w.spn.rotation.z-=(C.v-yaw*side)*dt/.27;
+  if(w.front)w.piv.rotation.y=-Math.atan2(Math.tan(steer),1-side*Math.tan(steer)/1.6);
+ }
  C.dustT-=dt;if(s!=='bridge'&&!C.air&&av>6&&C.dustT<=0){C.dustT=skid>.2?.035:s==='bunker'?.04:.07;const r=[Math.cos(C.h),Math.sin(C.h)],cols=s==='bunker'?CL.sand:(s==='hardpan'||s==='cliff')?CL.dirt:CL.turf;
   for(const sd of [-1,1]){const x=C.x-r[1]*.95+r[0]*.6*sd,z=C.z+r[0]*.95+r[1]*.6*sd;emit(s==='bunker'||skid>.34?3:1,x,H(x,z)+.08,z,{cols,sp:.7+skid*1.7,up:1.1+skid*.76,g:2.2,dr:1.6,life:s==='bunker'?0.7:0.45,size:s==='bunker'?0.12:0.07,grow:1.2,jit:0.2});}}
  if(C.hum&&SFX.ctx&&C.t>=(C.hum.next||0)){
@@ -10926,9 +11248,9 @@ function cartCam(p,t,dt){
  const c=CART,pt=innerWidth/innerHeight<.8,v=c.passenger?c.rideSpeed||0:c.v;
  const speed=Math.min(1,Math.abs(v)/36),reverse=Math.max(0,Math.min(1,-v/7));
  const air=Math.min(1,Math.max(0,c.y-c.groundY)/2);
- const lead=RM?0:(c.wheel||0)*.135*speed;
+ const lead=RM?0:(c.wheel||0)*(.094+.053*speed)*speed*(v<0?-1:1);
  const slip=c.passenger||RM?0:c.slip||0;
- const angle=c.h+lead-slip*.72;
+ const angle=c.h+lead-slip*.88;
  if(!c.lens)c.lens={yaw:c.h,pace:0,alt:c.y,air:0,rev:0,slope:0};
  if(c.fall){
   const f=c.fall;
@@ -10950,9 +11272,10 @@ function cartCam(p,t,dt){
   l.slope+=(pitch-l.slope)*(1-Math.exp(-10*dt));
   const f=Math.sin(c.h),g=-Math.cos(c.h),seat=c.passenger?.285:-.28;
   const neck=-.135-1.49*Math.sin(c.pitch),shift=seat+1.49*Math.sin(c.roll);
-  const dip=l.slope-(pt?.221:.182);
+  const dip=l.slope-(pt?.221:.182)-(RM?0:(c.dip||0)*.39-(c.squat||0)*.38);
   p.set(c.x+neck*f-shift*g,c.y+1.49*Math.cos(c.pitch)+seat*Math.sin(c.roll),c.z+neck*g+shift*f);
-  t.set(p.x+5*Math.sin(c.h+lead),p.y+5*Math.tan(dip),p.z-5*Math.cos(c.h+lead));
+  const gaze=c.h+lead-.34*slip;
+  t.set(p.x+5*Math.sin(gaze),p.y+5*Math.tan(dip),p.z-5*Math.cos(gaze));
   l.active=true;return;
  }
  const a=angle-l.yaw;
@@ -10984,11 +11307,23 @@ function cartCam(p,t,dt){
  l.height=Math.max(height,(l.height??height)-dt*9);
  p.set(c.x-fx*l.room,l.height,c.z-fz*l.room);
  const aheadD=9.6-l.rev*4.7;
+ // Look into the approaching bend without spinning the chase camera
+ // around the rear axle. Ease the look-ahead away on release.
+ l.corner=(l.corner||0)+((lead*.65-slip*.22)-(l.corner||0))*(1-Math.exp(-7*dt));
  // Aim through the same point above the axle even when the boom shortens.
  const focus=l.alt+(wide?-1.2:pt?-.57:.245)+l.slope*.4-l.air*1.9-l.rev*2.9;
  const normal=l.alt+high+(focus-l.alt-high)*back/(back+aheadD);
  const anchor=Math.max(1.04,Math.min(2.03,normal-l.alt-.17))*(.34+.66*q);
  t.set(c.x+fx*aheadD,c.y+anchor+(c.y+anchor-l.height)*aheadD/l.room,c.z+fz*aheadD);
+ if(!RM){
+  const arc=l.corner*aheadD*q;
+  t.x-=fz*arc;t.z+=fx*arc;
+  t.y+=Math.max(-.17,Math.min(.17,(c.squat||0)*2.4));
+ }
+ if(!RM&&c.knock){
+  const push=(c.dip||0)*2.25,drift=(c.rock||0)*1.68;
+  p.x+=fx*push-fz*drift;p.z+=fz*push+fx*drift;p.y-=Math.abs(push)*.39;
+ }
 }
 // Remember a completed, brief press. Key repeat, simultaneous fingers
 // and cancelled touches cannot supply a second tap.
@@ -11621,7 +11956,7 @@ function makeCompanion(p){
  const q=p.pos,style=readAppearance(q);
  const g=new THREE.Group(),foot=new THREE.Group(),seated=new THREE.Group(),rig={};
  buildGolfer(rig,foot);
- rig.clubMesh.material=clubMetal.clone();
+ rig.clubMesh.material=polishClub(clubMetal.clone());
  dressGolfer(rig,style?.look||cleanLook({}),style?.worn||{},true,style?null:q.kit);
  const materials=new Set();
  foot.traverse(o=>{
@@ -11661,7 +11996,7 @@ function makeCompanion(p){
  rim.rotation.x=Math.PI/2;steering.add(rim);materials.add(wheelMat);
  const spokes=Bx(.032,.023,.33,wheelMat),column=Bx(.042,.498,.042,wheelMat);
  column.position.y=-.246;steering.add(spokes,column);
- const rack=mountBag(ride,q.finish);
+ const rack=mountBag(ride,q.finish),wear=cartWear(ride,true);materials.add(wear.material);
  const label=document.createElement('canvas');label.width=448;label.height=84;
  const ctx=label.getContext('2d');ctx.font='800 43px system-ui,sans-serif';ctx.textAlign='center';
  const name=p.name,tw=Math.min(402,ctx.measureText(name).width),w=tw+36;
@@ -11671,7 +12006,7 @@ function makeCompanion(p){
  const tex=new THREE.CanvasTexture(label);tex.colorSpace=THREE.SRGBColorSpace;
  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false,toneMapped:false,fog:false}));
  const shade=new THREE.Mesh(new THREE.CircleGeometry(1,16),new THREE.MeshBasicMaterial({color:0x162315,opacity:.28,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
- const marble=ball.clone(false);marble.material=ball.material.clone();
+ const marble=ball.clone(false);marble.scale.setScalar(1);marble.material=ball.material.clone();
  // Never retain a texture owned by the local player's changing ball skin.
  const skin=style?.worn.ball;
  const cover=dressBall(marble.material,skin&&Object.hasOwn(BALL3D,skin)?skin:null);
@@ -11680,13 +12015,13 @@ function makeCompanion(p){
  const marker=newBallMarker(p);
  g.rotation.order='YZX';g.add(foot,ride,tag);scene.add(g,shade,marble);
  const layers=[...materials].map(m=>[m,m.transparent,m.depthWrite,m.opacity]);
- return {g,foot,ride,seated,tag,shade,rack,rig,marble,marker,layers,labelRatio:w/448,projection:new THREE.Vector3(),
+ return {g,foot,ride,wear,seated,tag,shade,rack,rig,marble,marker,layers,labelRatio:w/448,projection:new THREE.Vector3(),
     chair:{},state:{club:2,swingT:-1,swingArc:0},dispose(){
     seated.removeFromParent();foot.removeFromParent();g.removeFromParent();shade.removeFromParent();
     foot.traverse(o=>{if(o.isMesh&&o!==rig.clubMesh)o.geometry.dispose();});
     for(const m of materials){m.map?.dispose();m.dispose();}
     for(const part of [rim,spokes,column])part.geometry.dispose();
-    geo.dispose();shade.material.dispose();shade.geometry.dispose();
+    wear.dispose();geo.dispose();shade.material.dispose();shade.geometry.dispose();
     tex.dispose();tag.material.dispose();marble.removeFromParent();if(cover!==golfCover.map)cover.dispose();marble.material.dispose();marker.remove();
    }};
 }
@@ -11790,7 +12125,7 @@ function moveFriends(dt){
   p.painted=kit;
   const a=p.proxy||(p.proxy=makeCompanion(p));
   const {g,foot,ride,tag,shade,projection,seated:seat}=a;
-  if(driving)paintRack(a.rack,pos.finish);
+  if(driving){paintRack(a.rack,pos.finish);a.wear.update(pos.health,pos.scars);}
   let parent=null;
   if(CART.on&&p===rider()&&(CART.passenger||crew.taxi&&!crew.taxi.drop))parent=CARTM.body;
   else if(driving&&pos.seated){
@@ -11919,7 +12254,7 @@ function golferLoc(){
  const round=n=>Math.round(n*1000)/1000;
  const range=crew?.practice;
  return {...(range?{games:gamePacket(),bay:crew.bay,target:RANGE.index,wind:RANGE.wind,lie:[TEE.x,0]}:cartPacket(state)),busy:['power','accuracy','swing','flight','settle'].includes(state),
-  phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch):0,
+  phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch-(CART.dip||0)):0,
   kit:[GP.skin.color.getHex(),GP.shirt.color.getHex(),GP.pants.color.getHex(),GP.hatColor],active:!document.hidden&&(!RANGE.on||!!range)};
 }
 function validLocation(p){
@@ -12320,6 +12655,8 @@ function handleMember(r,m){
  // never directly remove health or add strokes to another player.
  if(m.pos.bumped===r.id&&p.pos?.bumped!==r.id&&CART.on&&!CART.passenger&&m.pos.driving&&!m.pos.seated&&
     m.pos.course===COURSE.id&&m.pos.hole===holeIdx&&Math.hypot(CART.x-m.pos.x,CART.z-m.pos.z)<4){
+  const h=CART.h,dx=m.pos.x-CART.x,dz=m.pos.z-CART.z,d=Math.max(1,Math.hypot(dx,dz));
+  if(!CART.knock)cartJolt(CART,(dx*Math.sin(h)-dz*Math.cos(h))/d,(dx*Math.cos(h)+dz*Math.sin(h))/d,14);
   CART.bump=1;
  }
  p.seq=m.seq;p.pos=m.pos;p.last=Date.now();p.on=m.mic===true;memberUpdate(r,p,m);if(!r.practice)updatePair(r,p);
@@ -13162,11 +13499,11 @@ function displayShots(dt){
   const prev=sphere.userData;
   ballBefore.copy(sphere.position);
   const v=sampleXYZ(motion,t,sphere.position);
-  if((!motion.end||t<motion.duration-.08)&&surf(v.x,v.z)!=='water')v.y=Math.max(v.y,surfaceContact(v.x,v.z)+.077);
+  if((!motion.end||t<motion.duration-.08)&&surf(v.x,v.z)!=='water')v.y=seatBall(v.x,v.z,v.y);
   if(prev.shot===motion&&t>prev.time&&t-prev.time<.16)spinRollingBall(ballBefore,v,sphere,t-prev.time);
   prev.shot=motion;prev.time=t;
   const distance=v.distanceTo(cam.position);
-  sphere.scale.setScalar(Math.max(1,distance*(crew.practice&&!view?5:3.75)*Math.tan(cam.fov*Math.PI/360)*2/(innerHeight*.074)));
+  sphere.scale.setScalar(Math.max(1,distance*(crew.practice&&!view?5:3.75)*Math.tan(cam.fov*Math.PI/360)*2/(innerHeight*2*BALL_VISUAL)));
   if(t>=motion.duration&&['holed','water','out'].includes(motion.end))sphere.visible=false;
   if(motion.club===PUTTER&&t>=motion.duration&&motion.end)line.visible=false;
   drawRangeTrace(line,motion,t,cam);
@@ -13318,13 +13655,24 @@ function renderCourse(){
  if(!spectator){
   if(RANGE.on&&RANGE.signs.visible){camera.updateMatrixWorld();separateRangeSigns();}
   const seatCam=S.state==='cart'&&driveView===1&&!CART.fall;
+  const px=2*camera.position.distanceTo(ball.position)*Math.tan(camera.fov*Math.PI/360)/innerHeight;
+  ball.scale.setScalar(Math.max(1,px*(S.state==='flight'?2.6:2)/(2*BALL_VISUAL)));
   const visible=golfer.visible;
   const clear=sharedAddress?[golfer,ball,shadow,land,dots,ghostG]:null;
   const restore=clear?.map(o=>o.visible);
   if(clear)for(const o of clear)o.visible=false;
   if(seatCam)golfer.visible=false;
   CARTM.wheelTurn.getObjectByName('Driver grip').visible=seatCam&&!CART.passenger;
-  try{renderer.render(scene,camera);}finally{golfer.visible=visible;clear?.forEach((o,i)=>o.visible=restore[i]);}
+  const b=ball.position,baseY=b.y;
+  const teed=ball.visible&&S.club<2&&!CART.on&&Math.abs(b.x-TEE.x)<.01&&Math.abs(b.z-TEE.z)<.01&&
+   (S.state==='aim'||S.state==='power'||S.state==='accuracy'||S.state==='swing'||S.state==='menu');
+  if(teed){
+   b.y+=S.club===0?.036:.019;
+   teePeg.position.set(b.x,b.y-BALL_VISUAL-.021,b.z);teePeg.visible=true;
+  }
+  try{renderer.render(scene,camera);}finally{
+   b.y=baseY;teePeg.visible=false;golfer.visible=visible;clear?.forEach((o,i)=>o.visible=restore[i]);
+  }
   return;
  }
  const skip=[golfer,ball,shadow,land,dots,trail,ghostG,beacon,CARTM.root,cartShade,...[...crew.peers.values()].flatMap(p=>p.proxy?[p.proxy.g,p.proxy.shade]:[])];
@@ -13398,7 +13746,8 @@ function cartPacket(state){
  return {lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
   trip:travel?.n,drop:travel?.drop,boarding:CART.on?S.strokes:null,seated:CART.passenger?pair?.id:null,
   bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,speed:CART.on?+CART.v.toFixed(2):0,slip:CART.on?+(CART.slip||0).toFixed(3):0,overboard:!!CART.fall,fallKind:CART.fall?.kind,
-  health:CART.on&&!CART.passenger?CART.health:null,bank:CART.on?+CART.roll.toFixed(3):0};
+  health:CART.on&&!CART.passenger?CART.health:null,scars:CART.on&&!CART.passenger?CART.scars||0:0,
+  bank:CART.on?+(CART.roll+(CART.rock||0)).toFixed(3):0};
 }
 function memberSeatUI(r,p,row){
  let b=row.querySelector('.shareSeat');
@@ -13478,6 +13827,7 @@ function dropRider(){
 }
 function followDriver(c,q,dt){
  c.riderFall=q.overboard===true;c.riderFallKind=q.fallKind;
+ c.riderScars=q.scars;
  c.riderHealth=Number.isInteger(q.health)&&q.health>=0&&q.health<=100?q.health:null;
  paintRack(CARTM.rack,q.finish);
  const fresh=!c.passenger||Math.hypot(c.x-q.x,c.z-q.z)>25;
@@ -13491,7 +13841,10 @@ function followDriver(c,q,dt){
  c.roll+=((Number.isFinite(q.bank)?q.bank:0)-c.roll)*k;
  c.groundY=roadH(c.x,c.z);c.y=Math.max(c.y,c.groundY-.06);
  c.air=c.y-c.groundY>.28;c.airT=c.air?c.airT+dt:0;c.airRead=0;
- if(fresh){c.lens=null;c.rideSpeed=0;}
+ if(fresh){
+  c.lens=null;c.rideSpeed=c.dip=c.rock=c.lean=c.squat=0;c.knock=c.recoil=null;
+  CARTM.body.rotation.set(0,0,0);CARTM.body.position.y=0;
+ }
  else c.rideSpeed+=(((c.x-oldX)*Math.sin(c.h)-(c.z-oldZ)*Math.cos(c.h))/Math.max(dt,.001)-c.rideSpeed)*(1-Math.exp(-7*dt));
  c.v=0;cartFX(c);CARTM.root.position.set(c.x,c.y,c.z);
  CARTM.root.rotation.set(c.roll,Math.PI/2-c.h,c.pitch);
