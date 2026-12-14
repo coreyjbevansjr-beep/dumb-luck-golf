@@ -1698,7 +1698,9 @@ function dogleg(id,number){
 }
 
 function compileRoute(course,h){
- const base=h.source,profile=new Float32Array(base.len+1),lies=[];
+ // No street traffic on the 3D fairway. Leave the shared 2D data untouched.
+ const base={...h.source,movers:(h.source.movers||[]).filter(m=>m.kind!=='slide')};
+ const profile=new Float32Array(base.len+1),lies=[];
  let j=0;
  for(let i=0;i<=base.len;i++){
   while(j<base.pts.length-2&&i>=base.pts[j+1][0])j++;
@@ -2046,10 +2048,7 @@ function compileRoute(course,h){
  const detours=[];
  for(const [d,b] of base.walls||[])if(b===0)detours.push({a:d-3,b:d+3,side:10});
  for(const m of base.movers||[]){
-  if(m.kind==='slide'){
-   const a=(m.rx0??m.x-m.amp)-(m.loop?m.w:m.w*.5)-2,b=(m.rx1??m.x+m.amp)+(m.loop?m.w:m.w*.5)+2;
-   detours.push({a,b,side:10});
-  }else if(m.kind==='windmill')detours.push({a:m.x-5,b:m.x+5,side:6});
+  if(m.kind==='windmill')detours.push({a:m.x-5,b:m.x+5,side:6});
  }
  Object.assign(surface,{greenEdge,sandWidth,center,bend,bounds,inside,solid,register,objects,oaks,wings,detours,narrow,traps,shoulders,cutDepth,features,zones,bridges,halfWidth});
  const movers=(base.movers||[]).map(m=>({...m,g0:profile[m.x]}));
@@ -2605,6 +2604,77 @@ function clubModel(index,finish='stock'){
 }
 
 const GP={};   // golfer parts (gear v2: 2D look + every 2D gear item)
+// Soft, camera-side bounce on the player only. Keep the selected skin and
+// fabric colours, and let the course lights continue to shade every face.
+function playerLight(root,rig){
+ root.traverse(o=>{
+  const m=o.material;
+  if(!m?.isMeshLambertMaterial||m.userData.playerFill)return;
+  const gain=m===rig.skin||m===rig.tint?'0.26':m===rig.shirt||m===rig.sleeve?'0.12':'0.15';
+  m.userData.playerFill=gain;
+  m.customProgramCacheKey=()=>'player-fill-'+gain;
+  m.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+    'outgoingLight += diffuseColor.rgb * ('+gain+' + 0.29*max(0.,dot(normal,normalize(vec3(-.52,.74,.71)))));\n#include <opaque_fragment>');
+  };
+  m.needsUpdate=true;
+ });
+}
+function finishLook(G,L,w,T,gl){
+ const sea=L.shirt===10,navy=L.shirt===11;
+ const piece=(root,color,x,y,z,b,h,d)=>putG(Bx(b,h,d,Mt(color)),root,x,y,z);
+ G.chestMark??=badgeOn(G.polo,.173,.407,.126,.081,'#fff6ca'); G.polo.visible=!T;G.chestMark.visible=!w.logo;
+ if(!T){
+  const red=L.shirt===1;
+  G.collar.visible=true;
+  if(red)G.shirt.color.set('#e83e33');
+  G.sleeve.color.copy(G.shirt.color).multiplyScalar(.73);
+  G.seam.color.copy(G.shirt.color).multiplyScalar(.4);
+  G.collarM.color.copy(G.seam.color);
+  G.piping.color.copy(G.shirt.color).lerp(new THREE.Color('#ffffff'),.1);
+  G.cuff.color.set(L.shirt===0?'#214031':'#f1f2e7');
+  if(red){G.sleeve.color.set('#c72c25');G.seam.color.set('#832c27');G.collarM.color.set('#81181a');G.piping.color.set('#ff6253');}
+  if(sea||navy){
+   G.sleeve.color.set(sea?'#006463':'#203756');
+   G.piping.color.set(sea?'#77f3ca':'#f9c15b');
+   G.collarM.color.copy(G.piping.color);G.cuff.color.copy(G.piping.color);
+   if(sea)for(let i=0;i<4;i++)piece(G.logoG,'#59d6bb',-.023,.303-i*.045,0,.308,.009,.544);
+  }
+ }else G.cuff.color.copy(G.seam.color);
+ if(L.pants===2){G.pants.color.set('#c79c69');G.crease.color.set('#996e44');}
+ G.limbs[0].wristband.visible=!!gl;
+ G.limbs[0].palm.material=gl?G.gloveM:G.skin;
+ if(w.head==='camo_hat'){
+  for(const c of G.hatG.children)if(c.geometry?.type==='PlaneGeometry')c.visible=false;
+  piece(G.hatG,'#28301e',.145,.87,0,.010,.069,.087);
+  badgeOn(G.hatG,.151,.87,0,.067,'#fff6d2');
+  for(const s of [-1,1])piece(G.hatG,'#baa869',.17,.814,.13*s,.058,.005,.004);
+ }
+ const bucket=w.head==='sand_bucket',visor=w.head?w.head.endsWith('_visor'):L.hatStyle===1;
+ if(bucket)for(const c of G.hatG.children){c.position.y+=.043;c.position.x*=1.09;c.scale.x*=1.09;c.scale.z*=1.09;}
+ if(L.hair&&!w.head?.includes('pumpkin')){
+  const hair=HAIR_COLS[L.hairColor][0];
+  if(visor&&L.hair!==4){
+   clearG(G.hairG);
+   piece(G.hairG,hair,.015,.852,0,.206,.055,.209);
+   piece(G.hairG,hair,-.003,.888,0,.136,.023,.171);
+   piece(G.hairG,hair,-.072,.762,0,.074,.152,.21);
+   if(L.hair===2)piece(G.hairG,hair,-.077,.664,0,.069,.21,.217);
+   if(L.hair===3){
+    piece(G.hairG,hair,-.13,.821,0,.061,.088,.092);
+    piece(G.hairG,hair,-.151,.729,0,.067,.13,.079);
+   }
+  }
+  if(bucket)for(const c of G.hairG.children)if(c.position.y>.795)c.visible=false;
+  for(const side of [-1,1]){
+   piece(G.hairG,hair,-.028,.76,side*.121,.042,.049,.011);
+   piece(G.hairG,hair,-.05,.739,side*.119,.026,.036,.009);
+   piece(G.hairG,hair,-.073,.724,side*.111,.034,.05,.016);
+  }
+ }
+ playerLight(G.torso.parent,G);
+}
+
 function buildGolfer(GP,golfer){
  let arms,torso;
  const M=c=>new THREE.MeshLambertMaterial({color:c});
@@ -2615,7 +2685,9 @@ function buildGolfer(GP,golfer){
  const oval=(parent,m,x,y,z,w,h,d)=>add(box(2*w,2*h,2*d,m),parent,x,y,z);
  const tube=(parent,m,x,y,z,r1,r2,len,depth)=>add(box(r1+r2,len,(r1+r2)*depth,m),parent,x,y,z);
  const ink=M(0x1e2529),ivory=M(0xfff6e3),gold=M(0xd2a242),rubber=M(0x393536);
- GP.legs=[];GP.shoes=[];GP.shorts=[];
+ GP.legs=[];GP.shoes=[];GP.shorts=[];GP.toeTrim=[];
+ const pelvis=GP.pelvis=add(new THREE.Group(),golfer,0,0,0);
+ GP.cuff=M(0xeff2e7);GP.piping=M(0xff6253);
  GP.crease=M(0x181154);GP.charcoal=M(0x35211a);GP.tint=M(0xcc876b);
  const cube=(p,m,x,y,z,w,h,d)=>add(box(w,h,d,m),p,x,y,z);
  for(const side of [-1,1]){
@@ -2626,10 +2698,16 @@ function buildGolfer(GP,golfer){
   cube(shin,GP.crease,.026,.027,side*.11,.021,.179,.006);
   cube(thigh,GP.crease,.001,-.122,.115*side,.118,.025,.005);
   cube(thigh,GP.crease,-.112,.049,0,.009,.019,.143);
-  cube(golfer,pants,-.084,.715,.255*side,.034,.074,.014);
+  cube(pelvis,pants,-.084,.715,.255*side,.034,.074,.014);
   GP.legs.push(thigh,shin);
   const foot=add(new THREE.Group(),golfer,.048,.04,z);GP.shoes.push(foot);
   foot.rotation.y=-side*.16;
+  cube(foot,shirt,-.082,.091,side*.115,.072,.026,.009);
+  cube(foot,ivory,-.134,.046,0,.009,.046,.219);
+  cube(foot,ink,.054,-.012,side*.12,.34,.011,.009);
+  const toeTrim=add(new THREE.Group(),foot,0,0,0);toeTrim.visible=false;GP.toeTrim.push(toeTrim);
+  cube(toeTrim,ivory,.185,.066,0,.102,.025,.226);
+  cube(toeTrim,ink,.146,.083,0,.018,.016,.218);
   cube(foot,rubber,.048,-.022,0,.386,.036,.239);
   cube(foot,ivory,.048,.003,0,.385,.018,.238);
   cube(foot,shoe,.043,.044,0,.357,.071,.228);
@@ -2638,32 +2716,30 @@ function buildGolfer(GP,golfer){
   cube(foot,ink,.101,.075,side*.116,.042,.023,.008);
   for(let j=0;j<3;j++)cube(foot,j===1?ivory:rubber,.087+j*.028,.083,0,.016,.01,.12);
  }
- cube(golfer,pants,0,.646,0,.268,.136,.485);
- cube(golfer,GP.charcoal,0,.715,0,.304,.068,.506);
- cube(golfer,gold,.164,.716,0,.03,.069,.108);
- cube(golfer,GP.charcoal,.181,.72,0,.008,.032,.046);
+ cube(pelvis,pants,0,.646,0,.268,.136,.485);
+ cube(pelvis,GP.charcoal,0,.715,0,.304,.068,.506);
+ cube(pelvis,gold,.164,.716,0,.03,.069,.108);
+ cube(pelvis,GP.charcoal,.181,.72,0,.008,.032,.046);
  torso=new THREE.Group();torso.position.set(0,.742,0);torso.rotation.z=-.28;golfer.add(torso);
  GP.body=cube(torso,shirt,0,.266,0,.304,.485,.542);
  GP.seam=M(0xaccbd2);
  // Yoke, hem and collar stay bound to the torso through the follow-through.
  cube(torso,GP.seam,0,.051,0,.31,.026,.545);
  cube(torso,GP.seam,-.075,.515,0,.161,.048,.421);
- for(const side of [-1,1]){
-  const flap=cube(torso,sleeve,.134,.501,.083*side,.066,.075,.121);
-  flap.rotation.x=side*.35;
- }
  cube(torso,GP.seam,-.153,.438,0,.007,.017,.511);
- cube(torso,GP.seam,-.09,.113,.271,.013,.187,.007);
- cube(torso,GP.seam,-.09,.113,-.271,.013,.187,.007);
+ for(const side of [-1,1])cube(torso,GP.seam,-.09,.113,side*.271,.013,.187,.007);
  cube(torso,shirt,0,.021,0,.295,.057,.482);
  cube(torso,shirt,0,.52,0,.301,.041,.492);
  cube(torso,skin,.01,.586,0,.163,.16,.163);
  cube(torso,sleeve,0,.549,0,.237,.052,.313);
+ const polo=GP.polo=add(new THREE.Group(),torso,0,0,0);
  for(const side of [-1,1]){
-  cube(torso,sleeve,.158,.487,.071*side,.04,.102,.087);
-  cube(torso,sleeve,.158,.423,.057*side,.038,.029,.045);
+  cube(polo,GP.piping,.169,.505,side*.075,.041,.071,.094).rotation.x=.45*side;
+  cube(polo,GP.piping,-.02,.461,side*.371,.14,.009,.01);
  }
- for(let j=0;j<3;j++)cube(torso,j===0?gold:ink,.158,.466-.049*j,0,.014,.018,.018);
+ cube(polo,GP.seam,.159,.359,0,.014,.175,.047);
+ for(let j=0;j<3;j++)cube(polo,ivory,.17,.412-.048*j,0,.013,.014,.014);
+
  GP.frontM=new THREE.MeshLambertMaterial({color:0xffffff,alphaTest:0.5});
  GP.front=add(new THREE.Mesh(new THREE.PlaneGeometry(.538,.484),GP.frontM),torso,.154,.266,0);GP.front.rotation.y=Math.PI/2;GP.front.visible=false;
  GP.collar=add(box(.274,.067,.358,collar),torso,.02,.545,0);GP.collar.visible=false;
@@ -2675,7 +2751,7 @@ function buildGolfer(GP,golfer){
  GP.frontEyes=add(new THREE.Group(),GP.features,0,0,0);
  GP.sideEyes=add(new THREE.Group(),GP.features,0,0,0);
  cube(GP.features,skin,.03,.754,0,.173,px*12,px*11);
- cube(GP.features,GP.tint,.132,.698,0,.008,px,px*5);
+ GP.mouth=cube(GP.features,GP.tint,.132,.698,0,.008,px,px*5);
  for(const side of [-1,1]){
   cube(GP.features,skin,.015,.746,side*px*7,.045,px*3,px);
   cube(GP.features,GP.tint,.014,.746,side*.136,.022,.029,.006);
@@ -2683,23 +2759,23 @@ function buildGolfer(GP,golfer){
   // Profile pixels wrap the front edge of the head in the address view.
   cube(GP.sideEyes,ivory,.105,.758,side*.117,.036,.034,.006);
   cube(GP.sideEyes,ink,.113,.755,side*.121,.022,.031,.004);
-  cube(GP.sideEyes,ivory,.117,.765,side*.125,.009,.009,.004);
+  cube(GP.sideEyes,ivory,.117,.765,side*.125,.012,.012,.004);
   cube(GP.sideEyes,GP.charcoal,.116,.706,side*.118,.028,.009,.005);
   cube(GP.sideEyes,GP.charcoal,.109,.785,side*.117,.043,.009,.006);
   cube(GP.frontEyes,ivory,.132,.759,.055*side,.009,.038,.045);
   cube(GP.frontEyes,ink,.138,.757,.05*side,.008,.036,.023);
-  cube(GP.frontEyes,ivory,.143,.768,.048*side,.005,.009,.009);
+  cube(GP.frontEyes,ivory,.143,.768,.048*side,.005,.012,.012);
   cube(GP.frontEyes,GP.charcoal,.134,.791,.054*side,.008,.016,.059);
   cube(GP.features,GP.tint,.132,.715,.054*side,.008,.017,.018);
   cube(GP.features,GP.tint,.132,.731,.084*side,.007,.012,.024);
  }
  for(const k of ['hairG','hatG','faceG','neckG','logoG','earG']){GP[k]=new THREE.Group();torso.add(GP[k]);}
  // A common head pivot keeps the hat, hair, eyewear and face together while tracking the ball.
- GP.gaze=add(new THREE.Group(),torso,.034,.787,0);GP.gaze.scale.setScalar(1.74);
+ GP.gaze=add(new THREE.Group(),torso,.034,.787,0);GP.gaze.scale.setScalar(1.81);
  const faceBase=add(new THREE.Group(),GP.gaze,-.03,-.76,0);
  faceBase.add(GP.features,GP.head,GP.nose,GP.hairG,GP.faceG,GP.hatG,GP.earG);
  for(const k of ['waistG','footG']){GP[k]=new THREE.Group();golfer.add(GP[k]);}
- GP.waistG.position.y=-.169;GP.waistG.scale.set(1.11,1,1.12);
+ pelvis.add(GP.waistG);GP.waistG.position.y=-.169;GP.waistG.scale.set(1.11,1,1.12);
  GP.footG.scale.set(1.17,1,1.36);
  GP.neckG.position.y=-.069;GP.logoG.position.set(.023,-.063,0);
 
@@ -2710,13 +2786,15 @@ function buildGolfer(GP,golfer){
   cube(torso,sleeve,shoulder.x,shoulder.y,shoulder.z,.209,.137,.149);
   cube(torso,GP.seam,.006,.449,side*.368,.163,.019,.008);
   const upper=tube(torso,sleeve,0,0,0,.083,.098,1,1);
-  const cuff=tube(torso,GP.seam,0,0,0,.09,.096,1,1);
+  const cuff=tube(torso,GP.cuff,0,0,0,.093,.099,1,1);
+  const wristband=tube(torso,glove,0,0,0,.066,.069,1,1);
+  wristband.visible=false;
   const bicep=tube(torso,skin,0,0,0,.058,.07,1,1);
   const joint=oval(torso,skin,0,0,0,.064,.063,.063);
   const fore=tube(torso,skin,0,0,0,.057,.065,1,1);
   const palm=oval(arms,skin,.41+.04*side,-.48-.036*side,.014*side,.063,.058,.059);
   palm.rotation.z=-.8;
-  GP.limbs.push({side,shoulder,upper,cuff,bicep,joint,fore,palm});
+  GP.limbs.push({side,shoulder,upper,cuff,bicep,joint,fore,palm,wristband});
  }
  const axis=new THREE.Vector3(0,1,0),dir=new THREE.Vector3(),wrist=new THREE.Vector3(),elbow=new THREE.Vector3(),end=new THREE.Vector3(),seam=new THREE.Vector3();
  function bone(mesh,start,stop){
@@ -2726,71 +2804,110 @@ function buildGolfer(GP,golfer){
  // Local pivot at the shoulders. The bent shaft plane is shallower than
  // the spine. Counter-rotate the parent's turn to keep the hands on plane.
  const turnQ=new THREE.Quaternion(),swingQ=new THREE.Quaternion(),hingeQ=new THREE.Quaternion();
- const plane=new THREE.Vector3(.62,.785,0).normalize(),pendulum=new THREE.Vector3(.961,.276,0).normalize();
+ // Every angle is derived from shot time, including remote poses. The head
+ // waits for contact, the pelvis starts down before the club, and the two
+ // palms and shaft share a single pivot for the whole stroke.
+ const plane=new THREE.Vector3(.62,.785,0).normalize(),pendulum=new THREE.Vector3(.965,.262,0).normalize();
  const restGrip=new THREE.Vector3(.41,-.48,0),offset=new THREE.Vector3(),spine=new THREE.Vector3(0,1,0);
+ const ease=(t,a,b)=>THREE.MathUtils.smoothstep(t,a,b);
+ const toe=new THREE.Vector3(.221,-.04,0),toeAnchor=new THREE.Vector3();
+ const beat=Math.random()*4.9;
  torso.rotation.order='ZYX';
  GP.pose=(shot=S,driving=golfer.parent!==scene,gear=menuView==='gear',idle=0)=>{
   const putting=shot.club===PUTTER;
-  const a=driving||gear||shot.swingT<0?0:shot.swingArc||0;
+  const plan=!driving&&!gear&&shot.swingT>=0?shot.motion:null;
+  const t=plan?shot.swingT:0;
+  const a=plan?shot.swingArc||0:0;
   const back=putting?0:Math.max(0,-a),through=putting?0:Math.max(0,a);
-  const follow=through*through*(3-2*through),coil=back*back*(3-2*back);
-  const swing=putting?a:a*(a<0?1.83:1.96);
-  const turn=putting?a*.075:swing*(a<0?.585:.676);
-  // Hook the wrists progressively, then release into contact. Leave
-  // the putter face square with a single pendulum stroke.
-  const hinge=putting?0:(1.06*follow-1.19*coil);
-  const bodyTilt=gear?-.035:-.28+.205*follow;
+  const finish=plan?Math.min(1,plan.end):0;
+  const high=shot.club<2?1:shot.club<6?.87:.58;
+  const shift=plan&&!putting?ease(t,plan.take*.83,plan.hit+plan.follow*.27)*finish:0;
+  const coil=ease(back,0,1),follow=ease(through,0,1);
+  const loose=!RM&&!plan&&!gear&&!driving;
+  const breath=loose?Math.sin(S.t*2.53+beat):0;
+  const lid=RM||gear||plan&&t<plan.hit+.35?0:Math.max(0,1-Math.abs((S.t+beat)%4.3-.1)/.089);
+  for(const eyes of [GP.frontEyes,GP.sideEyes]){
+   eyes.scale.y=1-.91*lid;eyes.position.y=.758*(1-eyes.scale.y);
+  }
+  const reaction=shot===S&&!RM&&CEL.type?Math.sin(Math.PI*Math.min(1,CEL.t/CEL.dur))**2:0;
+  const miss=CEL.type==='miss'?reaction:0;
+  const smile=CEL.type==='tip'||CEL.type==='fist'?reaction:0;
+  GP.mouth.rotation.x=miss*.22-smile*.18;
+  GP.mouth.position.y=.698+.007*smile-.006*miss;
   if(!driving){
-   torso.position.set(0,.742-.015*coil+.019*follow,.033*coil-.065*follow);
-   torso.rotation.set(0,turn,bodyTilt,'ZYX');
-   GP.gaze.rotation.y=gear?.28:-.094-turn*.89+follow*1.21;
-   GP.gaze.rotation.z=gear?.035:-.14+.225*follow;
-   GP.legs[0].rotation.z=.17-.10*follow+.04*coil;
-   GP.legs[1].rotation.z=-.11-.056*coil+.08*follow;
-   GP.legs[2].rotation.z=.17+.04*coil-.075*follow;
-   GP.legs[3].rotation.z=-.11+.11*follow;
-   // Front foot stays planted, trail heel rolls up about its toe.
-   GP.shoes[1].rotation.z=-.4*follow;GP.shoes[1].position.y=.04+.092*follow;
-   GP.shoes[1].rotation.y=-.16+.32*follow;
-   GP.legs[3].position.y=.261+.045*follow;
-   GP.legs[3].position.z=.158-.036*follow;
-   GP.legs[2].position.z=.158-.052*follow;
+   const hinge=putting?0:(1.085+.12*high)*follow-(1.13+.13*high)*coil;
+   const swing=putting?a:1.81*a+high*(.49*follow-.42*coil);
+   const turn=putting?a*.16:1.12*a+.18*follow+.065*shift;
+   const hip=-.43*coil+.25*shift+.49*follow;
+   const transfer=.036*coil-.024*shift-.054*follow;
+   const lift=.023*follow-.016*coil;
+   const watch=plan?ease(t,plan.hit+.055,plan.hit+plan.follow+.06):0;
+   const heel=.48*follow+.054*shift;
+   const spread=gear?.158:putting?.165:shot.club<2?.212:.19;
+   GP.pelvis.rotation.y=hip;
+   GP.pelvis.position.set(0,lift,transfer);
+   torso.position.set(0,.742+lift,transfer);
+   torso.rotation.set(0,turn,gear?-.035:-.28+.205*follow,'ZYX');
+   GP.gaze.rotation.y=gear?.28:.015-turn*.92+watch*(putting?.33:1.21)*finish+.018*breath;
+   GP.gaze.rotation.z=gear?.035:-.015+.092*watch+.012*breath-.165*miss;
+   if(miss)GP.gaze.rotation.y+=.17*miss*Math.sin(CEL.t*13);
+   for(let n=0;n<2;n++){
+    const side=n?1:-1,foot=GP.shoes[n],thigh=GP.legs[n*2],shin=GP.legs[n*2+1];
+    // Lift the heel about the toe contact, never about the shoe's centre.
+    foot.rotation.set(0,-side*.16+(n?.35*follow:0),n?-heel:0,'YXZ');
+    toeAnchor.copy(toe).applyAxisAngle(spine,-side*.16);
+    foot.position.set(.048,.04,spread*side).add(toeAnchor).sub(offset.copy(toe).applyQuaternion(foot.quaternion));
+    const knee=side*(spread-.022)-.044*shift+.034*coil;
+    thigh.position.set(.021+side*.057*hip,.537+lift*.5+(n?.035*follow:0),(side*.15+transfer+knee)*.5);
+    thigh.rotation.set((side*.15+transfer-knee)*2.65,.52*hip,.17+.063*coil-.09*follow);
+    shin.position.set(.036+(n?.022*follow:0),.261+(n?.054*follow:0),(knee+foot.position.z)*.5);
+    shin.rotation.set((knee-foot.position.z)*2.63,.18*hip,-.11-.048*coil+.089*follow);
+    GP.toeTrim[n].visible=GP.wingtips;
+   }
+   // Rotate the grip about the shoulders. Counter-rotation keeps the club
+   // travelling down the line while the chest opens through impact.
    turnQ.setFromAxisAngle(spine,-turn);
    swingQ.setFromAxisAngle(putting?pendulum:plane,swing).premultiply(turnQ);
    hingeQ.setFromAxisAngle(plane,hinge);
    arms.quaternion.copy(swingQ).multiply(hingeQ);
-   // Rotate the club around the palms without pulling the elbows apart.
    offset.copy(restGrip).applyQuaternion(swingQ);
+   // Fold the trail elbow at the top and bring the hands over the lead
+   // shoulder at the finish. Preserve the shaft's fulcrum between the hands.
+   offset.y+=high*(.115*coil+.149*follow);
    arms.position.copy(restGrip).applyQuaternion(arms.quaternion).multiplyScalar(-1).add(offset);
    arms.position.x+=.02;arms.position.y+=.48;
-   const contact=shot.swingT>=0&&shot.motion?Math.min(1,shot.swingT/shot.motion.take):0;
-   arms.position.z-=.046*contact*contact*(3-2*contact)*Math.exp(-8*swing*swing);
+   const approach=plan?ease(t,0,plan.take):0;
+   arms.position.z-=(.046*approach+transfer+.015*turn)*Math.exp(-8*swing*swing);
    if(idle){
-    // Hold the grip a little lower and look up from the ball when waiting.
     torso.rotation.z+=.228*idle;
-    GP.gaze.rotation.z+=.158*idle;GP.gaze.rotation.y+=.22*idle;
+    GP.gaze.rotation.z+=.125*idle;
+    GP.gaze.rotation.y+=.22*idle;
     arms.position.y-=.098*idle;arms.position.x-=.116*idle;
     arms.rotation.z-=.16*idle;
    }
-   if(shot===S&&CEL.type){
-    const u=Math.min(1,CEL.t/CEL.dur),env=Math.sin(Math.PI*u)**2;
-    if(CEL.type==='twirl')arms.rotateX(2*Math.PI*u*u*(3-2*u));
-    if(CEL.type==='fist')arms.rotateZ(env*.33);
+   if(reaction){
+    if(CEL.type==='twirl')arms.rotateX(2*Math.PI*ease(CEL.t/CEL.dur,0,1));
+    if(CEL.type==='fist')arms.rotateZ(reaction*.33);
    }
   }else{
+   GP.pelvis.rotation.y=0;GP.pelvis.position.set(0,0,0);
    torso.position.set(0,.742,0);torso.rotation.set(0,0,.06);
    arms.position.set(.02,.48,0);arms.rotation.set(0,0,0);GP.gaze.rotation.set(0,0,0);
-   GP.shoes[1].rotation.z=0;GP.shoes[1].rotation.y=-.16;
+   GP.shoes[1].rotation.set(0,-.16,0);
   }
   for(const limb of GP.limbs){
-   const {side,shoulder,upper,cuff,bicep,joint,fore,palm}=limb;
+   const {side,shoulder,upper,cuff,bicep,joint,fore,palm,wristband}=limb;
    wrist.copy(palm.position).applyQuaternion(arms.quaternion).add(arms.position);
    elbow.lerpVectors(shoulder,wrist,.51);
-   const flex=side===1?back:follow;
-   elbow.x-=.056+.12*flex;elbow.y-=.069+.075*flex;elbow.z+=side*(.036+.045*flex);
+   const flex=side===1?back:through;
+   elbow.x-=.044+.115*flex;elbow.y-=.049+.084*flex;elbow.z+=side*(.035+.04*flex);
    joint.position.copy(elbow);
    end.lerpVectors(shoulder,elbow,.61);seam.lerpVectors(shoulder,elbow,.68);
-   bone(upper,shoulder,end);bone(cuff,end,seam);bone(bicep,seam,elbow);bone(fore,elbow,wrist);
+   bone(upper,shoulder,end);bone(cuff,end,seam);bone(bicep,seam,elbow);
+   if(wristband.visible){
+    seam.copy(elbow).sub(wrist).setLength(.078).add(wrist);
+    bone(fore,elbow,seam);bone(wristband,seam,wrist);
+   }else bone(fore,elbow,wrist);
   }
  };
  GP.finish='stock';
@@ -2799,6 +2916,11 @@ function buildGolfer(GP,golfer){
  arms.add(GP.clubMesh);
  GP.glove=oval(arms,glove,.37,-.444,-.017,.073,.065,.066);
  GP.glove.rotation.z=-.8;
+ GP.glove.scale.set(1.035,1.05,1.04);
+ cube(GP.glove,ink,-.063,.007,0,.019,.132,.141);
+ const watchPalm=GP.limbs[1].palm;
+ cube(watchPalm,ink,-.063,.006,0,.035,.145,.155);
+ cube(watchPalm,gold,-.063,.015,.079,.027,.052,.01);
  cube(GP.glove,glove,.028,.052,.015,.058,.045,.054);GP.gloveX=new THREE.Group();arms.add(GP.gloveX);
  GP.arms=arms;GP.torso=torso;
 }
@@ -3723,10 +3845,7 @@ function buildNativeScenery(){
    part(0x6d4c27,0,-m.rope/2,0,1.4,m.rope,1.4);
    part(0xf0ba52,0,-m.rope,0,12,11,10);
    part(0x946326,0,-m.rope-5.5,0,14,2,14);
-  }else{
-   part(m.skin==='taxi'?0xfabc21:m.skin==='crab'?0xea382d:0x558895,0,m.hTop*.34,0,14,m.hTop*.65,m.w);
-   part(0x233955,0,m.hTop*.81,0,11,m.hTop*.36,m.w*.65);
-   for(const side of [-1,1])part(0xffdf8a,side*4,m.hTop*.36,m.w/2,2,1.4,.2);
+
   }
  }
 }
@@ -3800,8 +3919,7 @@ function moveScenery(){
   }else if(m.kind==='windmill'||m.kind==='waterwheel'){
    g.position.set(0,m.g0+(m.kind==='waterwheel'?m.hub:Math.max(44,m.hTop+4)-6),12-m.x);
    g.rotation.x=(time/m.period+m.phase)*Math.PI*2;
-  }else{
-   const d=moverBlockX(m,time);g.visible=d!=null;if(g.visible)g.position.set(0,m.g0,12-d);
+
   }
  }
 }
@@ -4554,17 +4672,17 @@ let topSafeC=0,topSafeAt=-1e9;function topSafePx(){const now=performance.now();i
 function swingPlan(power,putt,club){
  const p=Math.sqrt(Math.min(1,Math.max(0,power)));
  const length=putt?.065+.34*p:(.105+.895*p)*(club>=6?.88:1);
- const take=putt?.30+.13*p:.275+.302*p;
- const fall=putt?.228+.038*p:.186+.102*p;
- const follow=putt?.293:.26+.154*p;
+ const take=putt?.32+.145*p:.32+.359*p;
+ const fall=putt?.224+.064*p:.174+.105*p;
+ const follow=putt?.332:.282+.168*p;
  const end=putt?length*1.08:length*(.86+.23*p);
  return {putt,length,take,fall,follow,end,hit:take+fall};
 }
 function swingValue(plan,t){
  const {length,take,hit,fall,follow,end}=plan;
  if(t<=0)return 0;
- if(t<take){const u=t/take;return -length*u*u*(3-2*u);}
- const v=1.92*length/fall;
+ if(t<take){const u=t/take;return -length*u*u*u*(10+u*(6*u-15));}
+ const v=(plan.putt?1.61:1.82)*length/fall;
  if(t<hit){
   const u=(t-take)/fall;
   return -length*(1-u*u*(3-2*u))+fall*v*u*u*(u-1);
@@ -4580,8 +4698,8 @@ function stepSwing(dt){
  S.swingArc=swingValue(plan,S.swingT);
  if(S.state==='swing'&&S.swingT>=plan.hit){
   // Interpolate through the exact contact plane before the first flight
-  // sample. Retain the fractional overshoot for playback on the next frame.
-  S.swingArc=0;S.state='flight';S.playT=0;trPts=[];
+  // sample. Begin the follow-through one rendered frame after contact.
+  S.swingT=plan.hit;S.swingArc=0;S.state='flight';S.playT=0;trPts=[];
   if(!plan.putt)S.camMode='flight';
   onImpact();updateHUD();
  }
@@ -4888,7 +5006,7 @@ function updateMuteBtn(){if(SFX.master)SFX.master.gain.setTargetAtTime(SFX.muted
 
 // ---------- gear v2: full 2D look + gear catalog, auto-synced from the 2D save (read-only) ----------
 const SKINS=['#fce4cc','#fcbcb0','#f0b088','#d89464','#b87040','#8c5028','#5c3418','#e6ad75','#bc805f','#89523f','#4a2c22','#361e18'];
-const SHIRTS=[['#fcfcfc','WHITE'],['#f83800','RED'],['#fc9838','ORANGE'],['#f8d878','YELLOW'],['#58d854','GREEN'],['#3cbcfc','SKY'],['#0058f8','BLUE'],['#9878f8','PURPLE'],['#f878f8','PINK'],['#585858','GRAY']];
+const SHIRTS=[['#fcfcfc','WHITE'],['#f83800','RED'],['#fc9838','ORANGE'],['#f8d878','YELLOW'],['#58d854','GREEN'],['#3cbcfc','SKY'],['#0058f8','BLUE'],['#9878f8','PURPLE'],['#f878f8','PINK'],['#585858','GRAY'],['#068a86','TIDE'],['#344d76','MIDNIGHT']];
 const HATS=[['#f83800','#a81000','RED'],['#fcfcfc','#bcbcbc','WHITE'],['#24188c','#00105c','NAVY'],['#3c3c3c','#1c1c1c','CHARCOAL'],['#58d854','#00a800','GREEN'],['#f8d878','#d8a000','YELLOW'],['#3cbcfc','#0078f8','SKY'],['#fc9838','#c84c0c','ORANGE'],['#f878f8','#b800b8','PINK'],['#9878f8','#6844fc','PURPLE'],['#f8d878','#fcfcfc','GOLD CROWN'],['#183848','#f8d878','DLG LOGO']];
 const PANTS=[['#24188c','NAVY'],['#fcfcfc','WHITE'],['#d8a868','KHAKI'],['#585858','GRAY'],['#3c3c3c','CHARCOAL'],['#00a800','GREEN'],['#f83800','RED'],['#3cbcfc','SKY'],['#a84000','BROWN'],['#f878f8','PINK'],['#9878f8','PURPLE']];
 const HAIR_STYLES=['BALD','SHORT','LONG','PONY','CURLY'];
@@ -4896,7 +5014,7 @@ const HAIR_COLS=[['#2c1c10','BLACK'],['#8c5028','BROWN'],['#f8d878','BLONDE'],['
 const HAT_STYLES=['CAP','VISOR','NONE'];
 const SHOE_COLS=[['#fcfcfc','WHITE'],['#2c2c2c','BLACK'],['#8c5028','BROWN'],['#f83800','RED'],['#3cbcfc','BLUE']];
 const GLOVE_COLS=[[null,'NONE'],['#fcfcfc','WHITE'],['#2c2c2c','BLACK'],['#f83800','RED']];
-const LOOK_N={skin:SKINS.length,hair:5,hairColor:6,hatStyle:3,hat:12,shirt:10,pants:11,shoes:5,glove:4};
+const LOOK_N={skin:SKINS.length,hair:5,hairColor:6,hatStyle:3,hat:12,shirt:SHIRTS.length,pants:11,shoes:5,glove:4};
 const LOOK_DEF={skin:1,hair:1,hairColor:1,hatStyle:0,hat:0,shirt:0,pants:0,shoes:0,glove:1};
 const GEAR_ITEMS=[   // 3D additions, followed by the original 2D wardrobe.
  ['rope_cap','ROPE CAP','head','exclusive','#142130','#fff3d6'],['coast_cap','COAST CAP','head','exclusive','#f7f0d7','#166479'],
@@ -5000,8 +5118,12 @@ function capBuild(g,main,brim,o){o=o||{};const m=o.tex?new THREE.MeshLambertMate
  badgeOn(g,.145,.87,0,.068,o.logo||'#fff1c5');
  for(const s of [-1,1])putG(Bx(.009,.008,.009,Mt(o.logo||'#ffffff')),g,.14,.889,.083*s);
 }
-function visorBuild(g,band,brim,mark){putG(new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.132,0.055,16,1,true),Mt(band,{side:THREE.DoubleSide})),g,0.03,0.83,0);
- putG(Bx(0.17,0.022,0.21,Mt(brim)),g,0.16,0.8,0);badgeOn(g,.165,.834,0,.049,mark||'#ffdc73');}
+function visorBuild(g,band,brim,mark){
+ putG(Bx(.243,.051,.249,Mt(band)),g,.027,.822,0);
+ putG(Bx(.145,.016,.239,Mt(brim)),g,.162,.797,0);
+ putG(Bx(.033,.016,.213,Mt(brim)),g,.242,.794,0);
+ badgeOn(g,.152,.824,0,.039,mark||'#008973');
+}
 function shadesBuild(g,frame,lens,bar){putG(Bx(0.02,0.05,0.21,Mt(frame)),g,0.147,0.775,0);
  for(const s of [1,-1]){putG(Bx(0.012,0.034,0.075,Mt(lens,{emissive:lens,emissiveIntensity:0.15})),g,0.158,0.772,0.05*s);putG(Bx(0.1,0.012,0.012,Mt(frame)),g,0.08,0.785,0.105*s);}
  for(const s of [-1,1]){
@@ -5076,8 +5198,9 @@ function dressGolfer(GP,L0,w,remote){
  if(T){GP.frontM.map=pxTex(16,24,f=>T.paint(f,L));GP.frontM.needsUpdate=true;GP.front.visible=true;}else GP.front.visible=false;
  GP.collar.visible=!!(T&&T.collar);if(T&&T.collar)GP.collarM.color.set(T.collar);
  GP.pants.color.set(PANTS[L0.pants][0]);GP.crease.color.copy(GP.pants.color).multiplyScalar(.55);
- if(w.feet==='wing_shoes'){GP.shoe.color.set('#fcfcfc');for(const s of [1,-1])for(const k of [0,1])putG(Bx(0.1-k*0.03,0.03,0.012,Mt(k?'#c8d0e0':'#e8e8f0')),GP.footG,-0.08-k*0.02,0.1+k*0.03,0.13*s+0.075*s);}
- else GP.shoe.color.set(SHOE_COLS[L0.shoes][0]);
+ GP.wingtips=w.feet==='wing_shoes';
+ GP.shoe.color.set(GP.wingtips?'#fcfcfc':SHOE_COLS[L0.shoes][0]);
+ for(const trim of GP.toeTrim)trim.visible=GP.wingtips;
  const gl=w.hands==='birdie_glove'?'#fcfcfc':w.hands==='master_glove'?'#f8d878':GLOVE_COLS[L0.glove][0];GP.glove.visible=!!gl;GP.gloveM.color.set(gl||SKINS[L0.skin]);
  if(w.hands==='birdie_glove')putG(Bx(0.092,0.015,0.092,Mt('#3cbcfc')),GP.gloveX,0.41,-0.505,-0.02);
  if(w.hands==='master_glove')putG(Bx(0.03,0.03,0.092,Mt('#fcfcfc')),GP.gloveX,0.43,-0.47,-0.02);
@@ -5100,6 +5223,7 @@ function dressGolfer(GP,L0,w,remote){
  const tee={tee_wood:['#c88848','#e0a868'],tee_neon:['#39ffb0','#ff4ad8'],white_tee:['#fcfcfc','#d0d4dc'],practice_tee:['#f7f3ea','#e4d8c4']}[w.held];
  if(tee){const t=new THREE.Group();putG(new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.004,0.13,6),Mt(tee[0])),t,0,0,0);putG(new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.01,0.018,8),Mt(tee[1])),t,0,0.07,0);t.rotation.x=1.25;t.rotation.z=0.5;putG(t,GP.earG,-0.01,0.79,0.13);}
  tailor(w,T,GP,L0);
+ finishLook(GP,L0,w,T,gl);
 }
 function applyGear(){
  const w=GEAR3.worn;
@@ -5893,7 +6017,7 @@ function cycleLight(){const m=LORD[(LORD.indexOf(curMode())+1)%3];LIGHT=m;try{lo
 
 // ---------- boost: golfer celebrations ----------
 const CEL={type:null,t:0,dur:1};
-function celStart(type){CEL.type=type;CEL.t=0;CEL.dur=type==='twirl'?1.15:type==='tip'?1.5:1.75;}
+function celStart(type){CEL.type=type;CEL.t=0;CEL.dur=type==='miss'?.75:type==='twirl'?1.15:type==='tip'?1.5:1.75;}
 function celClear(){CEL.type=null;if(GP.hatG){GP.hatG.position.set(0,0,0);GP.hatG.rotation.z=0;}}
 function celUpdate(dt){
  if(!CEL.type)return;CEL.t+=dt;const u=CEL.t/CEL.dur;if(u>=1){celClear();placeGolfer();return;}
@@ -5981,6 +6105,7 @@ function finish(out){
  settledShared(out);
  const d=S.strokes-HOLE.par;
  if(out==='holed'){if(S.strokes===1||d<=-2)celStart('fist');else if(d<=-1)celStart('tip');if(CEL.type)S.timer=2.0;}
+ else if(!RM&&(out==='out'||out==='water'))celStart('miss');
  else if(out==='rest'&&S.club!==PUTTER&&distTo(b.x,b.z)<3.34&&ls!=='cliff'){celStart('twirl');S.timer=Math.max(S.timer,1.25);}
  if(S.sim&&S.sim.ric&&S.club!==PUTTER&&(out==='holed'||(out==='rest'&&(ls==='fairway'||ls==='fringe'||ls==='green'))))luckFX();
  if(RANGE.on){rangeTele();S.timer=Math.max(S.timer,1.2);}
@@ -6296,8 +6421,8 @@ function seatPose(on){seatRig(on,GP,CART);}
 function seatRig(on,GP,CART){
  const {arms,torso}=GP;
  if(on){if(CART.pose)return;CART.pose={legs:GP.legs.map(o=>[o.position.clone(),o.rotation.z]),shoes:GP.shoes.map(o=>o.position.clone()),shorts:GP.shorts.map(o=>[o.position.clone(),o.rotation.z]),foot:GP.footG.position.clone(),tz:torso.rotation.z,club:[[GP.clubMesh,GP.clubMesh.visible]]};
-  for(let i=0;i<GP.legs.length;i+=2){const s=Math.sign(GP.legs[i].position.z)||1;GP.legs[i].position.set(0.2,0.86,0.13*s);GP.legs[i].rotation.z=Math.PI/2;GP.legs[i+1].position.set(0.42,0.64,0.13*s);GP.legs[i+1].rotation.z=0.06;}
-  GP.shoes.forEach(o=>o.position.set(0.48,0.4,o.position.z));GP.shorts.forEach(o=>{o.position.set(0.13,0.87,o.position.z);o.rotation.z=Math.PI/2;});
+  for(let i=0;i<GP.legs.length;i+=2){const s=Math.sign(GP.legs[i].position.z)||1;GP.legs[i].position.set(0.2,0.86,0.13*s);GP.legs[i].rotation.set(0,0,Math.PI/2);GP.legs[i+1].position.set(0.42,0.64,0.13*s);GP.legs[i+1].rotation.set(0,0,.06);}
+  GP.shoes.forEach((o,i)=>o.position.set(.48,.4,i?.13:-.13));GP.shorts.forEach(o=>{o.position.set(0.13,0.87,o.position.z);o.rotation.z=Math.PI/2;});
   GP.footG.position.set(0.41,0.36,0);torso.rotation.z=0.06;arms.rotation.set(0,0,0);for(const [o] of CART.pose.club)o.visible=false;}
  else if(CART.pose){const P=CART.pose;GP.legs.forEach((o,i)=>{o.position.copy(P.legs[i][0]);o.rotation.z=P.legs[i][1];});GP.shoes.forEach((o,i)=>o.position.copy(P.shoes[i]));GP.shorts.forEach((o,i)=>{o.position.copy(P.shorts[i][0]);o.rotation.z=P.shorts[i][1];});
   GP.footG.position.copy(P.foot);torso.rotation.z=P.tz;for(const [o,v] of P.club)o.visible=v;CART.pose=null;}
@@ -6338,7 +6463,7 @@ function assistCrossing(c,nav,gas,steer,dt){
 // Only Gas uses the driving line. Reverse, manual steering, airborne movement
 // and shared drivers all go through the same swept collision guard below.
 function parkingTarget(c){
- // Keep a parking lane beside traffic, even for balls in a moving lane.
+ // Keep a parking lane clear of walls and windmills.
  let x=c.tx;
  const d=12-c.tz;
  for(const m of route.surface.detours)if(d>=m.a-5&&d<=m.b+5&&Math.abs(x)<Math.abs(m.side)){
@@ -6383,11 +6508,7 @@ function cartContact(c,x,z){
   for(const b of s.bridges){
    if(d>=b.a-.2&&d<=b.b+.2&&Math.abs(Math.abs(u-b.x)-2.5)<radius+.18)return 'rail';
   }
-  for(const m of route.movers||[]){
-   if(m.kind!=='slide'||Math.abs(u)>7+radius)continue;
-   const at=moverBlockX(m,S.t);
-   if(at!=null&&Math.abs(at-d)<m.w/2+radius&&y<m.g0+m.hTop&&y+2>m.g0-.25)return 'traffic';
-  }
+
  }
  return null;
 }
@@ -7240,7 +7361,7 @@ function update(dt){
   if(camPos.distanceTo(tv)<.3||CART.t>.46||CART.passenger)CART.lens.active=true;
   camPos.y=Math.max(camPos.y,H(camPos.x,camPos.z)+.85);
   camera.position.copy(camPos);camera.lookAt(camTgt);}
- else if(!grab?.moved||grab.mode==='map'){desiredCam(tv,tv2);const k=S.inspect?10.4:S.state==='aim'?12:S.camMode==='flight'?2.2:S.camMode==='heart'?2.6:2.8;const a=1-Math.exp(-k*dt),a2=1-Math.exp(-(S.inspect?10.4:S.state==='aim'?12:(S.camMode==='flight'||S.camMode==='heart')?7:4.5)*dt);camPos.lerp(tv,a);camTgt.lerp(tv2,a2);
+ else if(!grab?.moved||grab.mode==='map'){desiredCam(tv,tv2);const k=S.inspect?10.4:S.state==='aim'?12:S.camMode==='flight'?2.2*THREE.MathUtils.smoothstep(S.playT,.065,.29):S.camMode==='heart'?2.6:2.8;const a=1-Math.exp(-k*dt),a2=1-Math.exp(-(S.inspect?10.4:S.state==='aim'?12:(S.camMode==='flight'||S.camMode==='heart')?7:4.5)*dt);camPos.lerp(tv,a);camTgt.lerp(tv2,a2);
   const minY=Math.max(H(camPos.x,camPos.z),0)+(S.camMode==='heart'?0.4:1.0);if(camPos.y<minY)camPos.y=minY;camera.position.copy(camPos);camera.lookAt(camTgt);}
  if(golfer.parent===scene){
   dl.target.position.copy(golfer.position);
@@ -7575,7 +7696,7 @@ function shadowObjects(){
 // Reuse the local character's joints and equipment. Merge its fixed colored
 // blocks per joint once, so four players don't cost hundreds of draw calls.
 function batchOutfit(root,rig){
- const fixed=new Set([root,rig.torso,rig.arms,rig.gaze,rig.frontEyes,rig.sideEyes,...rig.shoes,...rig.legs]);
+ const fixed=new Set([root,rig.torso,rig.arms,rig.pelvis,rig.gaze,rig.frontEyes,rig.sideEyes,...rig.shoes,...rig.legs]);
  for(const limb of rig.limbs)for(const mesh of Object.values(limb))if(mesh?.isMesh)fixed.add(mesh);
  const bins=new Map(),discard=new Set(),v=new THREE.Vector3(),matrix=new THREE.Matrix4();
  root.updateMatrixWorld(true);
@@ -7633,6 +7754,7 @@ function makeCompanion(p){
  }
  rig.clubMesh.material=clubMetal.clone();
  batchOutfit(foot,rig);
+ playerLight(foot,rig);
  const materials=new Set();
  foot.traverse(o=>{if(o.isMesh){o.castShadow=true;materials.add(o.material);}});
  const cube=new THREE.BoxGeometry().toNonIndexed(),xyz=[],colors=[],black=0x181e21,gold=0xe3bd57,white=0xfcfbeb;
@@ -9202,17 +9324,19 @@ function initFittingRoom(){
 function dressStand(l){
  if(l.model)l.room.remove(l.model);
  const skip=new Set([arms]);
- for(const link of GP.limbs)for(const key of ['upper','cuff','bicep','fore','joint'])skip.add(link[key]);
+ for(const link of GP.limbs)for(const key of ['upper','cuff','bicep','fore','joint','wristband'])skip.add(link[key]);
  const clone=o=>{
   const c=o.clone(false);
   if(o===torso){c.rotation.set(0,0,0);c.position.set(0,.742,0);}
   if(o===GP.gaze)c.rotation.set(0,.025,0);
+  if(o===GP.pelvis){c.position.set(0,0,0);c.rotation.set(0,0,0);}
+  if(o===GP.frontEyes){c.scale.y=1;c.position.y=0;}
   if(o===GP.frontEyes)c.visible=true;
   if(o===GP.sideEyes)c.visible=false;
   if(o===GP.footG)c.position.y=0;
   const foot=GP.shoes.indexOf(o),leg=GP.legs.indexOf(o);
   if(foot>=0){c.position.set(.048,.04,foot?.158:-.158);c.rotation.set(0,foot?-.16:.16,0);}
-  if(leg>=0){const shin=leg%2;c.position.set(shin?.036:.021,shin?.261:.537,leg>=2?.158:-.158);c.rotation.z=shin?-.11:.17;}
+  if(leg>=0){c.rotation.set(0,0,0);const shin=leg%2;c.position.set(shin?.036:.021,shin?.261:.537,leg>=2?.158:-.158);c.rotation.z=shin?-.11:.17;}
   for(const child of o.children)if(!skip.has(child))c.add(clone(child));
   return c;
  };
