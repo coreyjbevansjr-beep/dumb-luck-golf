@@ -1163,6 +1163,8 @@ body:has(#menu:not(.hidden)) #tele.on,body:has(#spinPop:not(.hidden)) #tele.on{d
 #gList .skinGrid button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffda66,inset 0 0 0 4px #13291f}
 #gList .skinGrid button[aria-pressed=true]::after{content:'✓';width:20px;height:20px;border-radius:50%;background:#13291f;color:white;font:800 14px/20px var(--f)}
 #cartUI #cDrift{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 106px);min-width:73px;width:auto;height:44px;padding:0 10px;font:850 11px/1 var(--f);color:#ffdf78;letter-spacing:.08em;pointer-events:auto;touch-action:none;border-radius:13px;border:1px solid #f5d1657a;background:var(--pine);box-shadow:0 3px 9px #0003}
+#cartUI .cb.drifting{background:#ffd468;color:#152719;border-color:#ffe196}
+#cartUI .cb.drifting small{color:#152719}
 #cartUI #cDrift.armed{border-color:#ffe196;background:#453715ed}
 #cartUI #cDrift.sliding{background:#ffd468;color:#152719;box-shadow:0 1px 16px #ffd45b66}
 #cartUI.riding #cDrift{display:none}
@@ -1346,10 +1348,10 @@ body:has(#cartUI:not(.hidden) #spotBall:not([hidden])) #liveShots{top:calc(var(-
  <div id="wreckNote" role="status" hidden></div>
  <button id="cView" class="gp" aria-keyshortcuts="C" title="Switch camera (C)"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3Z" stroke-linejoin="round"/><circle cx="12" cy="13" r="4"/></svg><span></span></button>
  <button id="spotBall" type="button" class="gp" aria-keyshortcuts="F" hidden>SPOT BALL</button>
- <button class="cb gp" id="cDrift" type="button" aria-label="Hold to drift while steering" aria-keyshortcuts="Shift" title="Hold Shift and steer at speed">DRIFT</button>
+ <button class="cb gp" id="cDrift" type="button" aria-label="Drift while steering" aria-keyshortcuts="Shift" title="Double-tap a steering arrow or the Drift button, or hold Shift and steer">DRIFT</button>
  <button id="cAssist" type="button" title="Toggle steering assist (M)" aria-keyshortcuts="M" class="gp" aria-label="Steering assist" aria-pressed="true"><span id="cMode">ASSIST ON</span><span id="cSpeed" aria-hidden="true"><span id="cGear">P</span><i></i><b id="cMph">0</b> MPH</span></button>
  <button id="cSkip" class="gp">SKIP TO BALL<b>&#9656;&#xFE0E;</b></button>
- <div class="cdock"><div><button class="cb gp" id="cL" aria-label="Steer left"><b>&#9664;&#xFE0E;</b><small>STEER</small></button><button class="cb gp" id="cR" aria-label="Steer right"><b>&#9654;&#xFE0E;</b><small>STEER</small></button></div>
+ <div class="cdock"><div><button class="cb gp" id="cL" aria-label="Steer left" aria-description="Double-tap to drift" title="Steer left. Double-tap to drift. Hold the second tap for a longer drift." aria-keyshortcuts="ArrowLeft A"><b>&#9664;&#xFE0E;</b><small>STEER</small></button><button class="cb gp" id="cR" aria-label="Steer right" aria-description="Double-tap to drift" title="Steer right. Double-tap to drift. Hold the second tap for a longer drift." aria-keyshortcuts="ArrowRight D"><b>&#9654;&#xFE0E;</b><small>STEER</small></button></div>
  <div><button class="cb gp" id="cHonk" aria-label="Honk">HONK</button><button class="cb gp" id="cRev" aria-label="Brake or reverse">BRAKE<small>REV</small></button><button class="cb" id="cGas" aria-label="Gas">GAS<small>HOLD</small></button></div></div>
 </div>
 <div id="card"><div class="in glass"><svg class="ccrest"><use href="#dlgCrest" width="100%" height="100%"/></svg><h1 id="cardT">BIRDIE!</h1><p id="cardS">2 STROKES · -1</p><div id="sc" class="sc"></div><div id="pbb" class="hidden"></div><section id="cardGroup"><div id="cardResult"></div><div id="cardStand"></div></section><div class="cbtns"><button id="cardScore">SCORECARD</button><button id="cardWatch" hidden>WATCH LIVE</button><button id="next">NEXT HOLE</button><button id="replay">REPLAY HOLE</button><button id="again">RUN IT BACK</button><button id="ncourse">NEXT COURSE</button><button id="cardMenu">MENU</button></div><div id="cardBrand" class="hidden"><span class="tag">It&rsquo;s better to be lucky than good.</span></div></div></div>
@@ -5971,7 +5973,7 @@ for(const [id,label] of Object.entries({
  cL:'A',cR:'D',cGas:'W',cRev:'S',cDrift:'Shift',cHonk:'H',cSkip:'Space'
 })){
  const button=$(id);
- button.dataset.key=label;button.setAttribute('aria-keyshortcuts',label);
+ button.dataset.key=label;if(!button.hasAttribute('aria-keyshortcuts'))button.setAttribute('aria-keyshortcuts',label);
 }
 $('club').setAttribute('aria-keyshortcuts','B');
 $('club').title='Open bag (B)';
@@ -6694,7 +6696,7 @@ function cartArrive(){if(dropRider())return;CART.keep=!crew?.taxi;const b=ball.p
 function maySkipCart(){return crew?.allowSkip!==false;}
 function cartSkip(){if(maySkipCart())finishCartRide();}
 function finishCartRide(){if(S.state!=='cart'||CART.fall||CART.repair>0)return;snd.click();const b=ball.position;setupLie(b.x,b.z,false);}
-function cartClearIn(){const I=CART.in;for(const k in I)I[k]=0;for(const id of ['cL','cR','cGas','cRev','cDrift'])$(id).classList.remove('on');}
+function cartClearIn(){CART.tap=null;const I=CART.in;for(const k in I)I[k]=0;for(const id of ['cL','cR','cGas','cRev','cDrift'])$(id).classList.remove('on');}
 function cartUI(on){$('cartUI').classList.toggle('hidden',!on);const play=!menuView;$('hud').classList.toggle('hidden',on||!play);$('pill').classList.toggle('hidden',on||!play);$('fly').classList.toggle('hidden',on);}
 // A single terrain-following, broken ribbon. Reuse its buffers across drives.
 const searchZone=(()=>{
@@ -6816,7 +6818,15 @@ function cartReadout(){
  }
  CARTM.wheelTurn.rotation.y=-(c.wheel||0)*.77;
  const drift=$('cDrift');
- drift.classList.toggle('armed',!!(c.in.dl||c.in.dr||c.in.drift));
+ drift.classList.toggle('armed',!!(c.in.dl||c.in.dr||c.in.drift||c.in.tapDir));
+ const turn=c.in.tapDir||0;
+ if(drift._turn!==turn){
+  drift._turn=turn;
+  for(const [id,dir] of [['cL',-1],['cR',1]]){
+   const key=$(id);key.classList.toggle('drifting',turn===dir);
+   key.querySelector('small').textContent=turn===dir?'DRIFT':'STEER';
+  }
+ }
  drift.classList.toggle('sliding',!c.air&&Math.abs(c.slip||0)>.13);
  const display=$('cYdsV');
  if(display.dataset.range!=yards){
@@ -6991,8 +7001,15 @@ function cartStep(dt){
   return;
  }
  const rev=Math.max(I.rev,I.kr),gas=rev?0:Math.max(I.gas,I.kg);
- const st=(Math.max(I.r,I.kd)-Math.max(I.l,I.kl))||I.slideThumb||I.thumb||0;
- const handbrake=!!(I.drift||I.dl||I.dr)&&!rev;
+ const turnInput=Math.max(I.r,I.kd)-Math.max(I.l,I.kl);
+ if(I.tapDir){
+  I.tapTime=Math.max(0,I.tapTime-dt);
+  const held=I.tapDir===2?I.drift:turnInput===I.tapDir;
+  if(rev||C.passenger||C.v<=5||C.contact||bridgeAt(C.x,C.z)||
+     (I.tapDir!==2&&turnInput*I.tapDir<0)||(!I.tapTime&&!held))I.tapDir=I.tapTime=0;
+ }
+ const st=turnInput||(I.tapDir===2?0:I.tapDir)||I.slideThumb||I.thumb||0;
+ const handbrake=!!(I.drift||I.dl||I.dr||I.tapDir)&&!rev;
  const guide=gas&&!st&&!C.manual&&!handbrake&&Math.abs(C.slip||0)<.055;
  if(C.hunt?.park){
   if(!guide||C.stop||crew?.taxi)C.hunt.park=0;
@@ -7271,6 +7288,36 @@ function cartCam(p,t,dt){
  const anchor=Math.max(1.04,Math.min(2.03,normal-l.alt-.17))*(.34+.66*q);
  t.set(c.x+fx*aheadD,c.y+anchor+(c.y+anchor-l.height)*aheadD/l.room,c.z+fz*aheadD);
 }
+// Remember a completed, brief press. Key repeat, simultaneous fingers
+// and cancelled touches cannot supply a second tap.
+function cartPress(key,down,e){
+ const c=CART,i=c.in;
+ const side=key==='l'||key==='kl'?-1:key==='r'||key==='kd'?1:key==='drift'?2:0;
+ if(!side)return;
+ const now=e.timeStamp;
+ if(c.passenger||!c.on||c.repair||c.fall||e.type==='pointercancel'||e.type==='lostpointercapture'){
+  c.tap=null;i.tapDir=i.tapTime=0;return;
+ }
+ if(!down){
+  if(c.tap?.key===key){
+   if(now-c.tap.start>220)c.tap=null;
+   else c.tap.up=true;
+  }
+  return;
+ }
+ if(i[key]||e.repeat)return;
+ const first=c.tap;
+ if(side!==2&&i.tapDir!==side&&i.tapDir!==2)i.tapDir=i.tapTime=0;
+ if(first?.up&&first.key===key&&first.code===e.code&&now>=first.start&&now-first.start<=320){
+  c.tap=null;
+  if(c.v>5&&!i.kr&&!i.rev&&!c.air&&!bridgeAt(c.x,c.z)){
+   i.tapDir=side;
+   // A quick release still flicks the tail out. Holding the second tap
+   // feeds the original drift model until the player releases it.
+   i.tapTime=side===2?.54:.32;
+  }
+ }else c.tap={key,code:e.code,start:now,up:false};
+}
 function holdBtn(el,key){
  let origin=0,owner=null;
  // Slide the Gas thumb for fine corrections. Physical keys and the
@@ -7283,17 +7330,17 @@ function holdBtn(el,key){
   CART.in[analog]=Math.sign(dx)*f*(.35+.65*f);
  });
  const on=e=>{e.preventDefault();e.stopPropagation();audioUnlock();if(!CART.hum&&CART.on)cartHum(true);if(owner!==null)return;owner=e.pointerId;origin=e.clientX;
- CART.in[key]=1;el.classList.add('on');try{el.setPointerCapture(e.pointerId);}catch(_){}};
+ cartPress(key,true,e);CART.in[key]=1;el.classList.add('on');try{el.setPointerCapture(e.pointerId);}catch(_){}};
  const off=e=>{if(e.pointerId!==owner)return;owner=null;
  if(key==='gas'||key==='drift')CART.in[analog]=0;
- CART.in[key]=0;el.classList.remove('on');};window.addEventListener('blur',()=>{owner=null;});
+ cartPress(key,false,e);CART.in[key]=0;el.classList.remove('on');};window.addEventListener('blur',()=>{owner=null;});
  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);el.addEventListener('contextmenu',e=>e.preventDefault());}
 holdBtn($('cL'),'l');holdBtn($('cR'),'r');holdBtn($('cGas'),'gas');holdBtn($('cRev'),'rev');holdBtn($('cDrift'),'drift');
 $('cHonk').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cartHonk();});
 $('cSkip').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cartSkip();});
 {const CK={ShiftLeft:'dl',ShiftRight:'dr',KeyW:'kg',ArrowUp:'kg',KeyS:'kr',ArrowDown:'kr',KeyA:'kl',ArrowLeft:'kl',KeyD:'kd',ArrowRight:'kd'};
  window.addEventListener('keydown',e=>{if(S.state!=='cart'||keyBlocked(e))return;const k=CK[e.code];
-  if(k){CART.in[k]=1;e.preventDefault();e.stopImmediatePropagation();return;}
+  if(k){if(!e.repeat){cartPress(k,true,e);CART.in[k]=1;}e.preventDefault();e.stopImmediatePropagation();return;}
   if(e.code==='KeyC'||e.code==='KeyM'){
    e.preventDefault();e.stopImmediatePropagation();
    if(!e.repeat){if(e.code==='KeyC')changeView(true);else $('cAssist').click();}
@@ -7303,7 +7350,7 @@ $('cSkip').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagati
  if(e.code==='KeyH'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cartHonk();return;}
   if(e.code==='Space'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cartSkip();return;}
   if(e.code==='KeyF'||e.code==='KeyQ'||e.code==='KeyE'||e.code.startsWith('Bracket'))e.stopImmediatePropagation();},{capture:true});
- window.addEventListener('keyup',e=>{const k=CK[e.code];if(k)CART.in[k]=0;});window.addEventListener('blur',cartClearIn);}
+ window.addEventListener('keyup',e=>{const k=CK[e.code];if(k&&CART.in[k]){cartPress(k,false,e);CART.in[k]=0;}});window.addEventListener('blur',cartClearIn);}
 function updCartBtn(){
  const locked=!maySkipCart();
  $('pCart').disabled=locked;
