@@ -1912,12 +1912,13 @@ function compileRoute(course,h){
   if(t==='fair'&&ax>halfWidth(d,across))return 'rough';
   return enumSurf[t]||'rough';
  }
+ function cliffEdge(d){return 29+4*Math.sin(.08*d+seed)+2*Math.sin(.21*d);}
  function height(x,z){
   const d=Math.max(0,Math.min(base.len,12-z)),i=Math.min(base.len-1,Math.floor(d)),t=lies[i];
   const worldX=x;
   x-=center(d);const ax=Math.abs(x);
   let y=profile[i]+(profile[i+1]-profile[i])*(d-i);
-  if(coast&&ax>24)y-=Math.max(0,ax-29-4*Math.sin(.08*d+seed)-2*Math.sin(.21*d))*2.4;
+  if(coast&&ax>24)y-=Math.max(0,ax-cliffEdge(d))*2.4;
   if(coast&&ax>60)return -6;
   if(t==='water')return y;
   if(t==='green'){
@@ -2050,7 +2051,7 @@ function compileRoute(course,h){
  for(const m of base.movers||[]){
   if(m.kind==='windmill')detours.push({a:m.x-5,b:m.x+5,side:6});
  }
- Object.assign(surface,{greenEdge,sandWidth,center,bend,bounds,inside,solid,register,objects,oaks,wings,detours,narrow,traps,shoulders,cutDepth,features,zones,bridges,halfWidth});
+ Object.assign(surface,{cliffEdge,greenEdge,sandWidth,center,bend,bounds,inside,solid,register,objects,oaks,wings,detours,narrow,traps,shoulders,cutDepth,features,zones,bridges,halfWidth});
  const movers=(base.movers||[]).map(m=>({...m,g0:profile[m.x]}));
  return {course,base,seed,coast,city,casino,mag,profile,lies,intervals,surface,height,movers};
 }
@@ -6515,8 +6516,9 @@ function cartContact(c,x,z){
 function cartBlocked(x,z){
  if(route&&!route.surface.inside(x,z,1.48))return 'boundary';
  if(bridgeAt(x,z))return null;
+ if(route?.coast&&Math.abs(x-route.surface.center(12-z))>Math.max(24,route.surface.cliffEdge(12-z)))return 'cliff';
  if(route&&route.surface.bridges.some(b=>12-z>b.a+1.93&&12-z<b.b-1.97))return 'water';
- const s=surf(x,z);return s==='water'||s==='cliff'||s==='green'||H(x,z)<WLEVEL+0.05?s:null;}
+ const s=surf(x,z);return H(x,z)<WLEVEL+.05?'water':s==='water'||s==='cliff'||s==='green'?s:null;}
 function cartReach(ox,oz,bx,bz){const d=Math.hypot(bx-ox,bz-oz),n=Math.max(2,Math.ceil(d));let cl=0;
  for(let i=1;i<n;i++){const u=i/n,x=ox+(bx-ox)*u,z=oz+(bz-oz)*u,s=surf(x,z);if(s==='water'||H(x,z)<WLEVEL+0.05){
   if(!route||!route.surface.bridges.some(b=>12-z>=b.a&&12-z<=b.b))return false;
@@ -6562,11 +6564,56 @@ function chargeCartStroke(){
  S.strokes++;
  if(crew){crew.penalties++;sendPlay();}
 }
+// The front bumper is a warning probe. Only crossing with the axle center
+// commits a fall. Look back along the approach for a dry recovery spot.
+function leaveBank(c,kind,fx,fz){
+ if(c.passenger||c.repair||c.fall||!c.on)return false;
+ const heading=Math.atan2(-fx,fz);
+ let safe={x:c.x,z:c.z,h:heading};
+ const probe={h:heading,air:false};
+ for(let k=1;k<=10;k++){
+  const x=c.x-.45*k*fx,z=c.z-.45*k*fz;
+  if(cartBlocked(x,z)||cartContact(probe,x,z))break;
+  safe={x,z,h:heading};
+ }
+ if(kind==='water'){
+  // Prefer the nearby bridge approach if reversing out would face the bank.
+  const nav=crossing(c);
+  if(nav&&nav.gap>=0&&nav.gap<12)safe.h=Math.atan2(nav.b.x-safe.x,nav.sign*Math.max(2,nav.gap+3));
+ }
+ c.fall={kind,safe,x:c.x,z:c.z,y:c.y,t:0,fx,fz,pace:Math.max(3.1,Math.min(7,Math.abs(c.v)*.55))};
+ c.v=c.vy=c.throttle=c.steer=c.slip=c.bump=c.damageUntil=0;
+ c.contact='';c.air=false;c.lens=null;
+ if(c.hunt)c.hunt.park=0;
+ chargeCartStroke();
+ return true;
+}
+function bankRecovery(c,dt){
+ const f=c.fall,cliff=f.kind==='cliff';
+ f.t+=dt;
+ const t=Math.min(1.15,f.t),travel=f.pace*Math.min(.94,t);
+ c.x=f.x+f.fx*travel;c.z=f.z+f.fz*travel;
+ const surface=Math.max(WLEVEL,H(c.x,c.z));
+ c.y=Math.max(surface-.68,f.y-11.5*t*t);
+ c.pitch=(f.fx*Math.sin(c.h)-f.fz*Math.cos(c.h))*Math.min(.94,1.45*t);
+ c.roll=.21*Math.sin(t*3.5);
+ CARTM.root.position.set(c.x,c.y,c.z);
+ CARTM.root.rotation.set(c.roll,Math.PI/2-c.h,c.pitch);
+ if(!f.splash&&(c.y<=surface+.03||t>=1.15)){
+  f.splash=true;
+  if(!cliff||surface<=WLEVEL+.02){FXD.splash(c.x,surface,c.z);snd.splash();}
+  else{snd.thud();emit(14,c.x,surface+.1,c.z,{cols:CL.dirt,sp:2,up:2.4,g:8,life:.6,size:.19});}
+ }
+ if(f.t<1.65)return;
+ Object.assign(c,f.safe,{fall:null,air:false,lens:null,roll:0,pitch:0,lean:0,squat:0,v:0,steer:0,slip:0,assist:1,revDelay:0,bump:0,blockT:0,braking:false,throttle:0,damageUntil:0,damage:0,track:0});
+ cartClearIn();cartPlace(0,true);
+ if(crew)sendPlay();
+}
 function leaveBridge(c,b,dt){
  const d=12-c.z,side=Math.sign(c.x-b.x)||Math.sign(c.v*Math.sin(c.h));
  const outward=side*c.v*Math.sin(c.h-(c.slip||0));
  if(c.passenger||c.fall||d<b.a+2||d>b.b-2||outward<5.4)return false;
- c.fall={x:c.x,y:c.y,bridge:b,t:0,side,pace:Math.min(7,Math.max(4,outward)),heading:c.tz<c.z?0:Math.PI};
+ c.fall={kind:'bridge',x:c.x,y:c.y,bridge:b,t:0,side,pace:Math.min(7,Math.max(4,outward)),heading:c.tz<c.z?0:Math.PI};
  c.v=c.throttle=c.steer=c.vy=0;c.air=false;c.contact='';c.bump=0;c.damageUntil=0;
  chargeCartStroke();snd.thud();
  return true;
@@ -6757,7 +6804,9 @@ function cartReadout(){
  $('cSkip').disabled=!maySkipCart()||!!c.repair||!!c.fall;
  notice.hidden=!off&&!wreck&&(c.passenger||!(c.t<c.damageUntil));
  if(!notice.hidden){
-  const msg=off?(c.passenger?'DRIVER OFF BRIDGE':'OFF BRIDGE  ·  +1 STROKE'):wreck?(c.passenger?'DRIVER WRECKED':'WRECK  ·  +1 STROKE'):c.health===100?'CART REPAIRED':'CART  −'+c.damage+'%';
+  const kind=c.passenger?c.riderFallKind:c.fall?.kind;
+  const event=kind==='water'?'IN WATER':kind==='cliff'?'OFF CLIFF':'OFF BRIDGE';
+  const msg=off?(c.passenger?'DRIVER '+event:event+'  ·  +1 STROKE'):wreck?(c.passenger?'DRIVER WRECKED':'WRECK  ·  +1 STROKE'):c.health===100?'CART REPAIRED':'CART  −'+c.damage+'%';
   if(notice.textContent!==msg)notice.textContent=msg;
  }
  if(wreck&&!RM&&S.t>=(c.smokeAt||0)){
@@ -6931,7 +6980,7 @@ function searchTurn(c,desired,dist){
 }
 function cartStep(dt){
  const C=CART,I=C.in,yawBefore=C.h;C.t+=dt;
- if(C.fall){C.slip=0;bridgeRecovery(C,dt);return;}
+ if(C.fall){C.slip=0;if(C.fall.bridge)bridgeRecovery(C,dt);else bankRecovery(C,dt);return;}
  if(C.repair>0){
   C.repair=Math.max(0,C.repair-dt);
   C.slip=C.v=C.throttle=C.steer=0;
@@ -7069,7 +7118,14 @@ function cartStep(dt){
   const deck=bridgeAt(C.x,C.z);
   if(deck&&leaveBridge(C,deck,dt))return;
  }
- const bl=step!==0?(cartBlocked(px+fn[0]*1.25*sg,pz+fn[1]*1.25*sg)||cartBlocked(px,pz)):null;
+ let bl=step!==0?(cartBlocked(px+fn[0]*1.25*sg,pz+fn[1]*1.25*sg)||cartBlocked(px,pz)):null;
+ // Assisted routes keep the bridge guard. For driver input, a probe
+ // over the edge is safe until the center of the cart commits.
+ if(!hit&&step&&!guide&&!C.passenger){
+  const under=cartBlocked(nx,nz);
+  if((under==='water'||under==='cliff')&&leaveBank(C,under,fn[0]*sg,fn[1]*sg))return;
+  if(bl==='water'||bl==='cliff')bl=under;
+ }
  if(hit||bl&&nav){
   // Reject the move, including in midair. Allow a manual turn from rest.
   C.slip=0;C.v=0;C.throttle=0;
@@ -7157,6 +7213,11 @@ function cartCam(p,t,dt){
  if(!c.lens)c.lens={yaw:c.h,pace:0,alt:c.y,air:0,rev:0,slope:0};
  if(c.fall){
   const f=c.fall;
+  if(!f.bridge){
+   const x=f.x+f.fx*3.5+f.fz*6.6,z=f.z+f.fz*3.5-f.fx*6.6;
+   p.set(x,Math.max(H(x,z)+2.6,c.y+4.2,WLEVEL+4),z);
+   t.set(c.x,Math.max(c.y+.8,WLEVEL+.25),c.z);return;
+  }
   const x=f.bridge.x+f.side*5.7,z=c.z+(f.heading?-1:1)*7;
   p.set(x,Math.max(H(x,z)+2.6,f.y+4.6,WLEVEL+4.4),z);
   t.set(c.x,Math.max(c.y+.81,WLEVEL+.15),c.z);
@@ -7356,7 +7417,7 @@ function update(dt){
    const a=1-Math.exp(-1.2*dt);camPos.lerp(tv,a);camTgt.lerp(tv2,a);const minY=Math.max(H(camPos.x,camPos.z),WLEVEL)+2;if(camPos.y<minY)camPos.y=minY;camera.position.copy(camPos);camera.lookAt(camTgt);}
  }
  else if(S.state==='cart'||(S.state==='menu'&&menuView==='pause'&&CART.on)){cartCam(tv,tv2,dt);
-  const k=CART.lens.active||CART.switching?1:1-Math.exp(-14*dt);
+  const k=CART.lens.active||CART.switching||CART.fall?1:1-Math.exp(-14*dt);
   camPos.lerp(tv,k);camTgt.lerp(tv2,k);CART.switching=false;
   if(camPos.distanceTo(tv)<.3||CART.t>.46||CART.passenger)CART.lens.active=true;
   camPos.y=Math.max(camPos.y,H(camPos.x,camPos.z)+.85);
@@ -9485,7 +9546,7 @@ function cartPacket(state){
  const waiting=['swing','flight','done'].includes(state)||state==='settle'&&S.pending!=='rest';
  return {lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
   trip:travel?.n,drop:travel?.drop,boarding:CART.on?S.strokes:null,seated:CART.passenger?pair?.id:null,
-  bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,speed:CART.on?+CART.v.toFixed(2):0,slip:CART.on?+(CART.slip||0).toFixed(3):0,overboard:!!CART.fall,
+  bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,speed:CART.on?+CART.v.toFixed(2):0,slip:CART.on?+(CART.slip||0).toFixed(3):0,overboard:!!CART.fall,fallKind:CART.fall?.kind,
   health:CART.on&&!CART.passenger?CART.health:null,bank:CART.on?+CART.roll.toFixed(3):0};
 }
 function memberSeatUI(r,p,row){
@@ -9565,7 +9626,7 @@ function dropRider(){
  return true;
 }
 function followDriver(c,q,dt){
- c.riderFall=q.overboard===true;
+ c.riderFall=q.overboard===true;c.riderFallKind=q.fallKind;
  c.riderHealth=Number.isInteger(q.health)&&q.health>=0&&q.health<=100?q.health:null;
  paintRack(CARTM.rack,q.finish);
  const fresh=!c.passenger||Math.hypot(c.x-q.x,c.z-q.z)>25;
