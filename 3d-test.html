@@ -585,9 +585,16 @@ body.targeting #book.open{left:auto;right:10px;transform:none;width:min(24vw,cal
 #mGearP footer button:disabled{opacity:.44;cursor:default}
 #gList .gearSub{grid-column:1/-1;color:#ffdd86;font:780 10.5px var(--f);letter-spacing:.125em;display:flex;gap:10px;align-items:center;padding:5px 0 2px}
 #gList .gearSub::after{content:'';flex:1;height:1px;background:#ecfff21a}
+#gList .newGear{padding:0;gap:8px}
+#gList .newGear b{padding:5px 9px;border-radius:6px;background:var(--honey);color:#13291f;font:900 10px/1 var(--f);letter-spacing:.1em;white-space:nowrap}
+#gList .newGear span{order:1;color:#c5dfd3;font:650 11px/1.2 var(--f);letter-spacing:0}
 #gList .looks{display:grid;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #gList .looks button{display:grid;place-items:center;align-content:center;font:750 11px var(--f);gap:3px;border:1px solid #ddffea22;border-radius:12px;background:#ffffff08;padding:6px 0 9px}
 #gList .looks button svg{width:51px;height:49px;filter:drop-shadow(0 3px 2px #07151180)}
+#gList .featured button{position:relative;background:radial-gradient(ellipse at 50% 16%,var(--glow),transparent 85%),#ffffff09;border-color:#ddffea38;font-size:12px}
+#gList .featured .kit{display:grid;justify-items:center}
+#gList .featured .kit svg:first-child{width:32px;height:32px;margin:-3px 0 -6px;z-index:1}
+#gList .featured button[aria-pressed=true]::after{content:'✓';position:absolute;top:4px;right:4px;background:var(--honey);border-radius:50%;width:15px;color:#13291f;font:850 11px/15px var(--f)}
 #gList .looks button[aria-pressed=true]{border-color:var(--honey);color:var(--honey);background:#f6ce5611}
 #gList .lk{height:42px;background:transparent;border:0;border-bottom:1px solid #caffdb12;border-radius:0;gap:10px;padding:0 0 5px 2px;flex-wrap:nowrap}
 #gList .lk .gl{letter-spacing:0;text-transform:capitalize;color:#c3d8cd;font:680 13px var(--f);width:86px}
@@ -611,6 +618,8 @@ body.targeting #book.open{left:auto;right:10px;transform:none;width:min(24vw,cal
  #gList .gt i{width:38px}#gList .gt small{font-size:8px}
  #gList .looks button svg{width:42px;height:39px}
  #gList .looks button{font-size:10.5px;padding:2px 0 6px}
+ #gList .featured .kit svg:first-child{width:27px;height:27px;margin:0 0 -5px}
+ #gList .newGear span{font-size:10px}
  #gList .lk{gap:5px;height:41px}
  #gList .lk .gl{width:72px;font-size:12px}
  #gList .lk .gv{font-size:11px}
@@ -5191,7 +5200,8 @@ const SHOE_COLS=[['#fcfcfc','WHITE'],['#2c2c2c','BLACK'],['#8c5028','BROWN'],['#
 const GLOVE_COLS=[[null,'NONE'],['#fcfcfc','WHITE'],['#2c2c2c','BLACK'],['#f83800','RED']];
 const LOOK_N={skin:SKINS.length,hair:5,hairColor:6,hatStyle:3,hat:12,shirt:SHIRTS.length,pants:11,shoes:5,glove:4};
 const LOOK_DEF={skin:1,hair:1,hairColor:1,hatStyle:0,hat:0,shirt:0,pants:0,shoes:0,glove:1};
-const GEAR_ITEMS=[   // 3D additions, followed by the original 2D wardrobe.
+// Keep one list for the featured sets and their individual equipment tabs.
+const NEW_GEAR=[
  ["split_lime","SPLIT LIME","ball","exclusive","#f4fff0","#cbff17"],
  ["western_hat","HIGH NOON","head","exclusive","#ffdfa1","#612e21"],
  ["ski_beanie","SNOW DAY","head","exclusive","#162858","#ff531d"],
@@ -5217,6 +5227,8 @@ const GEAR_ITEMS=[   // 3D additions, followed by the original 2D wardrobe.
  ["trail_frost","FROST","trail","exclusive","#4368f1","#91fcff"],
  ["trail_turbo","TURBO","trail","exclusive","#fa239c","#2dfff0"],
  ["trail_surf","SEA SPRAY","trail","exclusive","#19e19c","#fffbd2"],
+];
+const GEAR_ITEMS=[...NEW_GEAR,
  ['rope_cap','ROPE CAP','head','exclusive','#142130','#fff3d6'],['coast_cap','COAST CAP','head','exclusive','#f7f0d7','#166479'],
  ['club_stripe','CLUB STRIPE','torso','exclusive','#153f3a','#fff3d3'],['dusk_polo','DUSK POLO','torso','exclusive','#b94335','#ffbf61'],['ice_zip','FROST ZIP','torso','exclusive','#aaccea','#202d50'],
  ['sand_bucket','SAND SAVE BUCKET','head','earned','#17181a','#D4AF37'],['underpar_visor','UNDER-PAR VISOR','head','rare','#fcfcfc','#14462d'],['pumpkin_head','PUMPKIN HEAD','head','rare','#f87800','#3c7c18'],['camo_hat','DLG CAMO HAT','head','rare','#5c6c2c','#fc7c18'],
@@ -5677,12 +5689,15 @@ function chooseSet(values){
  }
  GEAR3.src='3d';saveGear();applyGear();gearFocus='full';renderGear();
 }
-function gearSelection(parent){
- const sets=document.createElement('div');sets.className='looks';
+function gearSelection(parent,featured){
+ const sets=document.createElement('div');sets.className=featured?'looks featured':'looks';
  for(const entry of outfitSets){
+  if(NEW_GEAR.some(([id])=>id===entry[1])!==featured)continue;
   const b=document.createElement('button');
   if(entry[7])b.title=[entry[0],...entry.slice(6).map(id=>GEAR_BY[id].name)].join(' · ');
-  b.innerHTML=gearIcon(entry[1],'torso')+'<span>'+entry[0]+'</span>';
+  const shirt=gearIcon(entry[1],'torso');
+  if(featured)b.style.setProperty('--glow',GEAR_BY[entry[8]].a+'68');
+  b.innerHTML=(featured?'<span class="kit">'+gearIcon(entry[2],'head')+shirt+'</span>':shirt)+'<span>'+entry[0]+'</span>';
   b.setAttribute('aria-pressed',String(GEAR3.worn.torso===entry[1]&&GEAR3.worn.head===entry[2]&&
     (GEAR3.worn.face||null)===entry[3]&&GEAR3.look.pants===entry[4]&&GEAR3.look.shoes===entry[5]&&
     (!entry[7]||entry[7]===GEAR3.worn.ball&&entry[8]===GEAR3.worn.trail)&&!GEAR3.worn.feet&&GEAR3.look.shirt===0&&(GEAR3.worn.held||null)===entry[6]));
@@ -5691,7 +5706,12 @@ function gearSelection(parent){
  parent.append(sets);
 }
 function gearSection(box,title){
- const h=document.createElement('div');h.className='gearSub';h.textContent=title;box.append(h);
+ const h=document.createElement('div');h.className='gearSub';h.textContent=title;box.append(h);return h;
+}
+function newGearHeading(box,detail){
+ const h=gearSection(box,'');h.classList.add('newGear');
+ const badge=document.createElement('b');badge.textContent='NEW GEAR';h.append(badge);
+ if(detail){const note=document.createElement('span');note.textContent=detail;h.append(note);}
 }
 function gearView(tab,slot){
  if(tab==='head'||tab==='face'||tab==='held'&&GEAR3.worn.held?.includes('tee'))return 'head';
@@ -5745,7 +5765,10 @@ function skinPicker(box){
 function renderGear(){gStatus();const tabs=$('gTabs');tabs.innerHTML='';
  for(const t of GTABS){const b=document.createElement('button');b.textContent=t[1].toLowerCase();b.dataset.tab=t[0];b.setAttribute('aria-pressed',String(t[0]===gTab));if(t[0]===gTab)b.className='on';b.addEventListener('click',()=>{$('utoast').classList.remove('on');gTab=t[0];gearFocus=gearView(gTab);S.gearYaw=0;snd.click();renderGear();$('gList').scrollTop=0;});tabs.append(b);}
  const box=$('gList');box.innerHTML='';const tab=GTABS.find(t=>t[0]===gTab);
- if(gTab==='look'){skinPicker(box);gearSection(box,'OUTFITS');gearSelection(box);gearSection(box,'CUSTOMIZE');for(const [k,lab,fn] of LOOKROWS){const row=document.createElement('div');row.className='lk';const v=fn(GEAR3.look[k]);
+ if(gTab==='look'){
+  newGearHeading(box,'Outfit + clubs, ball & trail');gearSelection(box,true);
+  gearSection(box,'CLASSIC OUTFITS');gearSelection(box,false);
+  skinPicker(box);gearSection(box,'CUSTOMIZE');for(const [k,lab,fn] of LOOKROWS){const row=document.createElement('div');row.className='lk';const v=fn(GEAR3.look[k]);
    const l=document.createElement('span');l.className='gl';l.textContent=lab.toLowerCase();
    const b1=document.createElement('button');b1.textContent='\u2039';b1.setAttribute('aria-label','Previous '+lab);
    const vv=document.createElement('span');vv.className='gv';if(v[0]){const i=document.createElement('i');i.style.background=v[0];vv.append(i);}vv.append(document.createTextNode(v[1]));
@@ -5770,8 +5793,18 @@ function renderGear(){gStatus();const tabs=$('gTabs');tabs.innerHTML='';
   if(id&&SYNC.worn[slot]===id){const e=document.createElement('em');e.textContent='2D';b.append(e);}
   if(id&&EARN[id]){const lk=gearLocked(id);b.classList.add('earn');b.classList.toggle('locked',lk);sm.textContent=lk?EARN[id].how:'EARNED \u00b7 UNLOCKED';sm.className='earned';const ir=document.createElement('small');ir.className='irl';ir.textContent=EARN[id].irl;s.append(ir);if(lk){const e=document.createElement('em');e.className='lkb';e.textContent='LOCKED';b.append(e);}}
   b.addEventListener('click',()=>{snd.click();if(gearLocked(id)){uToast('LOCKED \u00b7 '+g.name,EARN[id].tip);return;}gearRemember();const scroll=box.scrollTop;equip(slot,id&&GEAR3.worn[slot]!==id?id:null);gearFocus=gearView(gTab,slot);renderGear();box.scrollTop=scroll;});return b;};
+ const fresh=NEW_GEAR.filter(r=>slots.includes(r[2]));
+ if(fresh.length){
+  newGearHeading(box);
+  for(const [i,[id,,slot]] of fresh.entries()){
+   const item=tile(slot,id);
+   if(i===0&&fresh.length%2)item.style.gridColumn='1 / -1';
+   box.append(item);
+  }
+  gearSection(box,'MORE OPTIONS');
+ }
  if(single)box.append(tile(slots[0],null));
- for(const sl of slots)for(const r of GEAR_ITEMS)if(r[2]===sl)box.append(tile(sl,r[0]));}
+ for(const sl of slots)for(const r of GEAR_ITEMS)if(r[2]===sl&&!fresh.includes(r))box.append(tile(sl,r[0]));}
 
 // ---------- menus ----------
 let menuView=null,menuReturn='aim',menuParent='main';
@@ -5786,7 +5819,10 @@ function showMenu(view){
  if(view==='main'||view==='pause')menuParent=view;
  $('card').style.display='none';
  if(view==='courses')renderCourses();
- const gh=$('gHint');if(view==='gear'){gearFocus=gearView(gTab);renderGear();S.gearSnap=true;S.gearYaw=0;gh.classList.remove('hidden','on');void gh.offsetWidth;gh.classList.add('on');}else gh.classList.add('hidden');
+ const gh=$('gHint');if(view==='gear'){
+  gTab='look';gearFocus=gearView(gTab);renderGear();$('gList').scrollTop=0;
+  S.gearSnap=true;S.gearYaw=0;gh.classList.remove('hidden','on');void gh.offsetWidth;gh.classList.add('on');
+ }else gh.classList.add('hidden');
  $('courseTag').textContent=(HOLE.name||COURSE.name)+' \u00b7 HOLE '+(holeIdx+1);
  $('pFly').classList.toggle('hidden',RANGE.on||menuReturn!=='aim'&&S.state!=='aim'||['cart','flight','swing','settle','done'].includes(S.state));
  document.body.classList.remove('targeting');$('targetData').classList.add('hidden');setPlayUI(false);dots.visible=false;
