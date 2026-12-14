@@ -5411,9 +5411,12 @@ function puttPace(p){
  const feet=3*levelRun(S.putVmax*p);
  return (feet<10?feet.toFixed(1):Math.round(feet))+' FT';
 }
+// The stance is about 0.3 yd wide and the golfer stands 0.85 yd behind the ball.
+// Use the highest ground under the shoes so a bunker bank or slope never buries the legs.
+function standY(x,z,bx,bz){let m=H(x,z);for(let i=0;i<6;i++){const a=i*1.0472;const v=H(x+Math.cos(a)*.3,z+Math.sin(a)*.3);if(v>m)m=v;}return bx===undefined?m:Math.min(m,H(bx,bz)+.6);}
 function placeGolfer(){
  if(S.state==='aim')ball.rotation.set(-.86,-S.yaw,ball.material.userData.skin==='split_lime'?0:Math.PI/2,'YXZ');
- const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,H(ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
+ const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,standY(gx,gz,ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
 function setupLie(x,z,cut){
  cartLieHook();S.inspect=false;S.shape=0;
  ball.position.set(x,seatBall(x,z,H(x,z)+BALL_R),z);ball.visible=true;S.yaw=addressYaw(x,z);S.club=autoClub(x,z);if(S.club===PUTTER)computePut();
@@ -5722,10 +5725,14 @@ function swingAction(){
 // Plan power first. The entire return stroke is independent of the lock,
 // including chips whose power reference lies left of the strike zone.
 const SWEET=20/112,SWEET_W=.058,PERF_W=.022;
+// A meter that finishes its single pass without a tap cancels the swing: no stroke,
+// no shot, no turn change. Tell the player and tell the room the windup is over.
 function cancelMeter(){
  S.state='aim';S.power=0;S.powerPhase=0;S.needle=0;S.lockP=0;S.maxTime=0;
  S.override=null;S.swingT=-1;S.swingArc=0;
  updateDots();updateHUD();
+ if(typeof flashLbl==='function')flashLbl('SWING CANCELLED');
+ if(typeof crew!=='undefined'&&crew)sendPlay();
 }
 function startAccuracy(){
  S.needle=1;
@@ -7241,7 +7248,7 @@ function celUpdate(dt){
  if(CEL.type==='fist')hop=.072*Math.sin(u*Math.PI)**2;
  else if(CEL.type==='tip'){const nod=Math.sin(Math.min(1,Math.max(0,(u-0.3)/0.45))*Math.PI),th=-0.45*nod,c=Math.cos(th),s=Math.sin(th),px=0.03,py=0.78;
   GP.hatG.rotation.z=th;GP.hatG.position.set(px-(c*px-s*py),py-(s*px+c*py)+0.06*nod,0);}
- golfer.position.y=H(S.prev.x,S.prev.z)+hop;
+ golfer.position.y=standY(golfer.position.x,golfer.position.z,S.prev.x,S.prev.z)+hop;
 }
 
 // ---------- boost: dumb luck badge ----------
@@ -9307,7 +9314,7 @@ function moveFriends(dt){
   const snap=first||Math.hypot(x-g.position.x,z-g.position.z)>(driving?24:6);
   const k=snap?1:1-Math.exp(-(driving?(d<14?19:12):pos.phase==='swing'?36:17)*dt);
   g.position.x+=(x-g.position.x)*k;g.position.z+=(z-g.position.z)*k;
-  const ground=driving?pos.y:spread?H(g.position.x,g.position.z):H(pos.x,pos.z);
+  const ground=driving?pos.y:standY(g.position.x,g.position.z,pos.x,pos.z);
   g.position.y+=(ground-g.position.y)*k;
   const target=driving?Math.PI/2-rot:-rot*(1-spread)+spread*((lane>0?-2.57:-.59)-S.yaw);
   const pitch=driving&&Number.isFinite(pos.pitch)?THREE.MathUtils.clamp(pos.pitch,-.6,.6):0;
