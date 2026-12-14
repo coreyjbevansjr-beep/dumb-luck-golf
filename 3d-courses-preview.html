@@ -1812,10 +1812,10 @@ function compileRoute(course,h){
   }else v+=a*(dry?.45:1)*slope(reach/70)*(.65+.7*n);
   const R=Math.hypot(ax,back);
   if(R>260){
-   const m=slope((R-260)/560),q=1-Math.abs(2*vf(wx*.0031+seed*.37,z*.0031)-1),p=1-Math.abs(2*vn(wx*.011+3,z*.011)-1);
-   v+=m*(dry?24+62*q*q*q+20*p*p*q:55+230*q*q*q+70*p*p*q);
+   const m=slope((R-260)/560),sm=(a,b)=>vn(a,b)*.72+vn(a*2.03+5.2,b*2.03+1.3)*.28;
+   const q=slope((sm(wx*.0027+seed*.37,z*.0027)-.3)/.45),p=slope((vn(wx*.0055+3,z*.0055)-.2)/.6);
+   v+=m*(dry?22+54*q*q+14*p*q:50+205*q*q+46*p*q);
   }
-  if(dry&&v>18){const t=v/30,f=t-Math.floor(t);v=30*(Math.floor(t)+slope((f-.35)/.6))*.5+v*.5;}
   return Math.max(-9,v);
  }
  const apron=new Float32Array(base.len+1);
@@ -2303,9 +2303,10 @@ function vistaColor(x,z,h,ny){
  tmp.copy(VC.f1).lerp(VC.f2,n);
  if(h<34&&ny>.8)tmp.lerp(VC.m1,Math.min(1,(34-h)/18)*.7*(1-n*.5));
  if(route.base.theme==='autumn'&&n>.46)tmp.lerp(n>.6?VC.a2:VC.a1,Math.min(1,(n-.46)*5)*.8);
- const rock=Math.max(1-Math.min(1,Math.max(0,(ny-.6)/.16)),Math.min(1,Math.max(0,(h-105-60*b)/60)));
- if(rock>0)tmp.lerp(VC.k1.clone().lerp(VC.k2,.5+.5*Math.sin(h*.09+n*4)),Math.min(1,rock));
- if(h>175+40*b&&ny>.45)tmp.lerp(VC.sn,Math.min(1,(h-175-40*b)/20)*Math.min(1,(ny-.45)*4));
+ const sst=(a,c,v)=>{const u=Math.min(1,Math.max(0,(v-a)/(c-a)));return u*u*(3-2*u);};
+ const rock=Math.max(1-sst(.5,.86,ny),sst(95+60*b,185+60*b,h));
+ if(rock>0)tmp.lerp(VC.k1,rock*(.6+.25*n)).lerp(VC.k2,rock*sst(150,270,h)*.55);
+ const sn=sst(165+40*b,235+40*b,h)*sst(.35,.8,ny);if(sn>0)tmp.lerp(VC.sn,sn);
  return tmp;
 }
 function colorAt(x,z,h,ny){
@@ -2376,7 +2377,7 @@ function buildTerrain(x0,x1,z0,z1,step,far){
  g.setAttribute('aMow',new THREE.BufferAttribute(mw,4));g.setAttribute('aEdges',new THREE.BufferAttribute(edges,4));
  const terrain=new THREE.Mesh(g,terrMat);terrain.receiveShadow=!far;return terrain;
 }
-const FARB=()=>route?.scenic?[-1200,1200,-2000,420,12]:[-1100,1100,-1400,400,10];
+const FARB=()=>route?.scenic?[-1050,1050,-1850,400,10]:[-1100,1100,-1400,400,10];
 let terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false),terrFar=buildTerrain(...FARB(),true);
 scene.add(terrNear);scene.add(terrFar);
 
@@ -5137,10 +5138,14 @@ function swingAction(){
 // Plan power first. The entire return stroke is independent of the lock,
 // including chips whose power reference lies left of the strike zone.
 const SWEET=20/112,SWEET_W=.058,PERF_W=.022;
+// A meter that finishes its single pass without a tap cancels the swing: no stroke,
+// no shot, no turn change. Tell the player and tell the room the windup is over.
 function cancelMeter(){
  S.state='aim';S.power=0;S.powerPhase=0;S.needle=0;S.lockP=0;S.maxTime=0;
  S.override=null;S.swingT=-1;S.swingArc=0;
  updateDots();updateHUD();
+ if(typeof flashLbl==='function')flashLbl('SWING CANCELLED');
+ if(typeof crew!=='undefined'&&crew)sendPlay();
 }
 function startAccuracy(){
  S.needle=1;
@@ -6634,7 +6639,7 @@ function applyLight(){
  else if(vis&&mode==='day'){sd=[-0.7,0.58,-0.42];}
  skyU.uBiome.value=CTHEME==="desert"?2:CTHEME==="park"?1:0;skyU.uTop.value.set(sky[0]);skyU.uMid.value.set(sky[1]);skyU.uHor.value.set(sky[2]);skyU.uNight.value=night;
  FOG.set(fog);scene.fog.color.copy(FOG);waterU.uFogC.value=FOG;grassU.uFogC.value=FOG;
- {const fn=vis?(night?80:170):FN,ff=vis?(night?1200:2700):FF;scene.fog.near=fn;scene.fog.far=ff;waterU.uFN.value=fn;waterU.uFF.value=ff;grassU.uFN.value=fn;grassU.uFF.value=ff;}
+ {const fn=vis?(night?80:170):FN,ff=vis?(night?1200:2100):FF;scene.fog.near=fn;scene.fog.far=ff;waterU.uFN.value=fn;waterU.uFF.value=ff;grassU.uFN.value=fn;grassU.uFF.value=ff;}
  SUN.set(sd[0],sd[1],sd[2]).normalize();skyU.uSunCol.value.set(sun);waterU.uSunCol.value.set(sun);dl.color.set(sun);dl.intensity=dli;dl.position.copy(SUN).multiplyScalar(200);
  hemi.color.set(hm[0]);hemi.groundColor.set(hm[1]);hemi.intensity=hm[2];renderer.toneMappingExposure=expo;
  waterU.uSky.value.set(sky[2]).lerp(FOG,0.4);
@@ -7248,7 +7253,7 @@ function bankRecovery(c,dt){
  if(f.t<1.65)return;
  Object.assign(c,f.safe,{fall:null,air:false,lens:null,roll:0,pitch:0,lean:0,squat:0,v:0,steer:0,slip:0,assist:1,revDelay:0,bump:0,blockT:0,braking:false,throttle:0,damageUntil:0,damage:0,track:0});
  cartClearIn();cartPlace(0,true);
- if(crew)sendPlay();
+ if(typeof crew!=='undefined'&&crew)sendPlay();
 }
 function leaveBridge(c,b,dt){
  const d=12-c.z,axis=deckX(b,d),heading=deckHeading(b,d);
@@ -7281,7 +7286,7 @@ function bridgeRecovery(c,dt){
  c.steer=0;c.assist=1;c.revDelay=0;c.bump=0;c.blockT=0;c.throttle=0;
  c.damageUntil=0;c.damage=0;c.track=0;
  cartClearIn();cartPlace(0,true);
- if(crew)sendPlay();
+ if(typeof crew!=='undefined'&&crew)sendPlay();
 }
 
 function cartDamage(c,kind,speed){
