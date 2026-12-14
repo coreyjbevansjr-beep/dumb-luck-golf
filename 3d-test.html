@@ -10399,7 +10399,10 @@ function peerCart(c,x,z){
  const now=Date.now(),f=Math.sin(c.h),g=-Math.cos(c.h);
  for(const p of crew.peers.values()){
   const q=p.pos;
-  if(!q?.driving||q.seated||q.overboard||!sameHole(p)||now-p.last>1200){
+  // Idle carts send a heartbeat every two seconds. Keep the parked
+  // hull between updates without extending the moving prediction window.
+  const stale=Math.abs(q?.speed)<.05?2450:1200;
+  if(!q?.driving||q.seated||q.overboard||!sameHole(p)||now-p.last>stale){
    p.contactReady=false;continue;
   }
   const separation=Math.hypot(q.x-c.x,q.z-c.z);
@@ -10422,6 +10425,7 @@ function peerCart(c,x,z){
    // The blocking plane is one-sided so reversing away always works.
    if((x-c.x)*rx+(z-c.z)*rz>=-1e-7)continue;
    const impulse=Math.max(0,((vx-Math.sin(c.h-(c.slip||0))*c.v)*rx+(vz+Math.cos(c.h-(c.slip||0))*c.v)*rz)/Math.max(.25,Math.hypot(rx,rz)));
+   if(!impulse)continue;
    const r=Math.hypot(rx,rz)||1;
    return {kind:'cart',speed:Math.min(38,impulse),id:p.id,nx:rx/r,nz:rz/r,shift:a};
   }
@@ -10576,6 +10580,76 @@ function slideCart(c,face,travel,sg,dt,first){
  c.track=(c.track||0)+c.v*dt;
  return true;
 }
+// Scrub the normal impulse to zero on the tires while carrying the
+// tangential part of the drive through a sideswipe. Use world coordinates
+// so the nose can swing without rotating the direction of the bounce.
+function kickCart(c,face,speed){
+ const {nx,nz,id}=face,across=nx*Math.cos(c.h)+nz*Math.sin(c.h);
+ const ahead=-(nx*Math.sin(c.h)-nz*Math.cos(c.h));
+ const side=Math.abs(across)>.025?Math.sign(across):1;
+ const end=Math.sign(face.shift||ahead||1);
+ const strength=Math.min(1,speed/38);
+ const a=c.h-(c.slip||0),vx=Math.sin(a)*c.v,vz=-Math.cos(a)*c.v;
+ const dot=vx*nx+vz*nz;
+ // A cart struck from behind keeps its forward travel, too.
+ const closing=Math.min(0,dot),keep=.96-.24*strength;
+ // Bumpers deflect a centered hit slightly. Corner hits have more leverage.
+ const turn=end*side*strength*(.36+.28*Math.min(1,Math.abs(across)*1.65));
+ c.spin={nx,nz,tx:(vx-nx*closing)*keep,tz:(vz-nz*closing)*keep,
+  push:Math.max(.8,11.8*strength),turn,
+  elapsed:0,duration:.15+.39*strength};
+ c.recoil=null;c.assist=0;c.throttle=0;c.slip=0;c.blockT=0;
+ c.lastBump=id;c.bumpUntil=c.t+.72;
+}
+// A stopped cart doesn't run the forward contact probe. Let a nearby
+// driver's confirmed hit nudge it once. Never apply damage or echo a hit.
+function receiveCartKick(c,p,q){
+ if(!c.on||c.passenger||c.air||c.repair||c.fall||c.spin||!p.contactReady||
+    !q.active||!q.driving||q.seated||q.overboard||Math.abs(q.y-c.y)>1.9||
+    c.t<c.bumpUntil||c.t-c.hitAt<.16)return;
+ const dx=c.x-q.x,dz=c.z-q.z,d=Math.hypot(dx,dz);
+ if(d<.1||d>4)return;
+ const nx=dx/d,nz=dz/d;
+ const front=nz*Math.cos(c.h)-nx*Math.sin(c.h),side=-nx*Math.cos(c.h)-nz*Math.sin(c.h);
+ const speed=Number.isFinite(q.bumpPower)?Math.min(32,q.bumpPower):14;
+ if(speed<2)return;
+ cartJolt(c,front,side,speed);
+ c.strike={kind:'cart',speed,end:Math.sign(front)||1,flank:Math.sign(side),glancing:Math.abs(side)>.65};
+ c.bump=1;c.hitAt=c.t;
+ kickCart(c,{nx,nz,id:p.id},speed);
+}
+function spinCart(c,dt,st,brake){
+ const b=c.spin;
+ const u=b.elapsed/b.duration;
+ b.elapsed=Math.min(b.duration,b.elapsed+dt);
+ const v=b.elapsed/b.duration;
+ // Integrate the easing curves over the actual simulation substep.
+ const scrub=((1-u)**3-(1-v)**3);
+ const roll=scrub*b.duration*b.push/3;
+ const turn=b.turn*((1-u)**2-(1-v)**2)+st*v*dt*.41;
+ const h=c.h+turn;
+ const x=c.x+b.tx*dt+b.nx*roll,z=c.z+b.tz*dt+b.nz*roll;
+ const probe={x:c.x,z:c.z,y:c.y,h,air:c.air,v:c.v};
+ // A rebound cannot push a player through a wall, across a guardrail
+ // or into a water penalty. Stop at the last clear chassis pose.
+ if(cartBlocked(x,z)||cartContact(probe,x,z)||peerCart(probe,x,z)){
+  c.spin=null;c.v=c.slip=0;c.contact='';return;
+ }
+ c.x=x;c.z=z;c.h=h;
+ const grip=Math.exp(-(brake?6:1.18)*dt);
+ b.tx*=grip;b.tz*=grip;
+ const f=Math.sin(h),g=-Math.cos(h);
+ const lateral=b.tx*(-g)+b.tz*f;
+ const forward=b.tx*f+b.tz*g;
+ c.v=forward+(b.nx*f+b.nz*g)*b.push*(1-v)**2;
+ c.slip=Math.max(-.62,Math.min(.62,-Math.atan(lateral/(Math.abs(forward)+1))*Math.sign(forward)));
+ c.track=(c.track||0)+c.v*dt;
+ c.steer+=(st-c.steer)*(1-Math.exp(-dt*14));
+ c.contact='';c.braking=!!brake;
+ if(v>=1||c.air)c.spin=null;
+}
+
+
 function reboundCart(c,dt){
  if(!c.recoil)return;
  const r=c.recoil,gain=1-Math.exp(-dt*26);
@@ -10923,7 +10997,7 @@ function cartPlace(dt,snap){
  const spring=cartVertical(c,y,Math.atan2(hf-hb,1.7),Math.atan2(hr-hl,1.2),dt,snap);
  cartFX(c);
  C.root.position.set(c.x,c.y,c.z);C.root.rotation.set(c.roll,Math.PI/2-c.h,c.pitch);
- if(snap)c.knock=c.recoil=null;
+ if(snap){c.knock=c.recoil=c.spin=null;c.lastBump=null;c.bumpTime=c.bumpUntil=0;}
  const j=suspensionImpact(c);
  c.dip=j*(c.knock?.front||0)*.165;c.rock=j*(c.knock?.side||0)*.18;
  C.body.rotation.x=c.lean+c.rock;C.body.rotation.z=c.squat-c.dip;
@@ -10992,6 +11066,12 @@ function cartStep(dt){
  const st=turnInput||(I.tapDir===2?0:I.tapDir)||I.slideThumb||I.thumb||0;
  if(C.fork&&Math.sign(-C.tz+C.z)!==C.forkDir)C.fork=null;
  const handbrake=!!(I.drift||I.dl||I.dr||I.tapDir)&&!rev;
+ if(C.spin){
+  const v0=C.v;
+  spinCart(C,dt,st,handbrake||rev);
+  cartMotion(C,dt,st,v0,yawBefore,bridgeAt(C.x,C.z)?'bridge':surf(C.x,C.z));
+  return;
+ }
  const guide=gas&&!st&&!C.manual&&!handbrake&&Math.abs(C.slip||0)<.055;
  if(C.hunt?.park){
   if(!guide||C.stop||crew?.taxi)C.hunt.park=0;
@@ -11150,16 +11230,24 @@ function cartStep(dt){
  if(hit||bl&&nav){
   const face=other||probeFace;
   const solid=hit&&hit!=='boundary';
-  const first=solid&&C.contact!==hit&&C.t-(C.hitAt??-1)>.16;
+  const repeat=other&&other.id===C.lastBump&&C.t<C.bumpUntil;
+  const first=solid&&!repeat&&C.contact!==hit&&C.t-(C.hitAt??-1)>.16;
   const closing=solid?Math.max(0,-C.v*(fn[0]*face.nx+fn[1]*face.nz)):0;
   const impact=other?other.speed:closing;
   // A crash that would wreck the vehicle must stop before any slide.
   const lethal=impact>=9&&Math.max(8,Math.round(impact*impact*.052))>=C.health;
-  const scrape=solid&&!guide&&!lethal&&slideCart(C,face,travel,sg,dt,first);
+  const bounce=first&&other&&impact>2&&!lethal&&!C.air;
+  const scrape=!bounce&&solid&&!guide&&!lethal&&slideCart(C,face,travel,sg,dt,first);
   if(first&&impact>1.4){
-   if(other&&impact>2){C.bumpPeer=other.id;C.bumpTime=C.t+.32;}
-   collideCart(C,face,hit,impact,scrape);
+   if(other&&impact>2){C.bumpPeer=other.id;C.bumpPower=impact;C.bumpTime=C.t+.32;}
+   collideCart(C,face,hit,impact,scrape||!!(bounce&&closing<av*.67));
    C.hitAt=C.t;
+  }
+  if(bounce){
+   kickCart(C,face,impact);
+   spinCart(C,dt,st,handbrake||rev);
+   cartMotion(C,dt,st,v0,yawBefore,s);
+   return;
   }
   if(!scrape){C.slip=0;C.v=0;C.throttle=0;}
   C.contact=hit||bl;C.blockT=scrape?0:C.blockT+dt;
@@ -11202,7 +11290,11 @@ function cartStep(dt){
   C.contact=bl;C.slip=0;C.v=0;C.throttle=0;C.blockT+=dt;
   if(st&&!C.air)C.h+=st*dt*1.45*(gas?1:-1);}
  else if(Number.isFinite(nx)&&Number.isFinite(nz)){C.x=nx;C.z=nz;C.track=(C.track||0)+step;if(step)C.contact='';C.blockT=Math.max(0,C.blockT-dt);}
- // juice: lean, squat, bump, wheels, dust, hum
+ cartMotion(C,dt,st,v0,yawBefore,s);
+ if(!C.air&&!C.repair&&dist<arriveR+0.05&&(!nav||nav.gap<=nav.b.a-nav.b.b+3.15)&&(Math.abs(C.v)<7||toward<0)){cartArrive();return;}
+}
+function cartMotion(C,dt,st,v0,yawBefore,s){
+ const av=Math.abs(C.v);
  // Use the actual turn to animate the steering wheel and weight transfer.
  const yaw=(C.h-yawBefore)/dt;
  const steering=C.air?C.steer:Math.abs(st)>.01?C.steer:Math.max(-1,Math.min(1,yaw*.64));
@@ -11240,13 +11332,12 @@ function cartStep(dt){
   }
  }
  const pul=0.75+0.25*Math.sin(S.t*4);beacon.userData.c1.material.opacity=0.24*pul+0.08;beacon.userData.rg.scale.setScalar(1+0.25*Math.sin(S.t*3));
- if(!C.air&&!C.repair&&dist<arriveR+0.05&&(!nav||nav.gap<=nav.b.a-nav.b.b+3.15)&&(Math.abs(C.v)<7||toward<0)){cartArrive();return;}
 }
 // Follow the axle in cart-local space. Damping absolute world coordinates
 // made a fast cart get very small and made the camera surge when braking.
 function cartCam(p,t,dt){
  const c=CART,pt=innerWidth/innerHeight<.8,v=c.passenger?c.rideSpeed||0:c.v;
- const speed=Math.min(1,Math.abs(v)/36),reverse=Math.max(0,Math.min(1,-v/7));
+ const speed=Math.min(1,Math.abs(v)/36),reverse=c.spin?0:Math.max(0,Math.min(1,-v/7));
  const air=Math.min(1,Math.max(0,c.y-c.groundY)/2);
  const lead=RM?0:(c.wheel||0)*(.094+.053*speed)*speed*(v<0?-1:1);
  const slip=c.passenger||RM?0:c.slip||0;
@@ -12651,13 +12742,8 @@ function handleMember(r,m){
  }
  if(m.seq<=p.seq)return;
  syncCartRule(r,m);
- // A nearby contact can shake a parked cart. A network message can
- // never directly remove health or add strokes to another player.
- if(m.pos.bumped===r.id&&p.pos?.bumped!==r.id&&CART.on&&!CART.passenger&&m.pos.driving&&!m.pos.seated&&
-    m.pos.course===COURSE.id&&m.pos.hole===holeIdx&&Math.hypot(CART.x-m.pos.x,CART.z-m.pos.z)<4){
-  const h=CART.h,dx=m.pos.x-CART.x,dz=m.pos.z-CART.z,d=Math.max(1,Math.hypot(dx,dz));
-  if(!CART.knock)cartJolt(CART,(dx*Math.sin(h)-dz*Math.cos(h))/d,(dx*Math.cos(h)+dz*Math.sin(h))/d,14);
-  CART.bump=1;
+ if(m.pos.bumped===r.id&&p.pos?.bumped!==r.id&&m.pos.course===COURSE.id&&m.pos.hole===holeIdx){
+  receiveCartKick(CART,p,m.pos);
  }
  p.seq=m.seq;p.pos=m.pos;p.last=Date.now();p.on=m.mic===true;memberUpdate(r,p,m);if(!r.practice)updatePair(r,p);
  if(r.practice&&(m.t==='hello'||m.t==='state'))hearParty(r,p,m);
@@ -13745,7 +13831,9 @@ function cartPacket(state){
  const waiting=['swing','flight','done'].includes(state)||state==='settle'&&S.pending!=='rest';
  return {lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
   trip:travel?.n,drop:travel?.drop,boarding:CART.on?S.strokes:null,seated:CART.passenger?pair?.id:null,
-  bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,speed:CART.on?+CART.v.toFixed(2):0,slip:CART.on?+(CART.slip||0).toFixed(3):0,overboard:!!CART.fall,fallKind:CART.fall?.kind,
+  bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,
+  bumpPower:CART.on&&CART.bumpTime>CART.t?Math.round(CART.bumpPower):undefined,
+  speed:CART.on?+CART.v.toFixed(2):0,slip:CART.on?+(CART.slip||0).toFixed(3):0,overboard:!!CART.fall,fallKind:CART.fall?.kind,
   health:CART.on&&!CART.passenger?CART.health:null,scars:CART.on&&!CART.passenger?CART.scars||0:0,
   bank:CART.on?+(CART.roll+(CART.rock||0)).toFixed(3):0};
 }
@@ -13842,7 +13930,7 @@ function followDriver(c,q,dt){
  c.groundY=roadH(c.x,c.z);c.y=Math.max(c.y,c.groundY-.06);
  c.air=c.y-c.groundY>.28;c.airT=c.air?c.airT+dt:0;c.airRead=0;
  if(fresh){
-  c.lens=null;c.rideSpeed=c.dip=c.rock=c.lean=c.squat=0;c.knock=c.recoil=null;
+  c.lens=null;c.rideSpeed=c.dip=c.rock=c.lean=c.squat=0;c.knock=c.recoil=c.spin=null;c.bumpTime=c.bumpUntil=0;
   CARTM.body.rotation.set(0,0,0);CARTM.body.position.y=0;
  }
  else c.rideSpeed+=(((c.x-oldX)*Math.sin(c.h)-(c.z-oldZ)*Math.cos(c.h))/Math.max(dt,.001)-c.rideSpeed)*(1-Math.exp(-7*dt));
