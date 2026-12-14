@@ -1200,7 +1200,86 @@ body:has(#cartUI:not(.hidden)) #liveShots{top:calc(var(--shotTop) + 150px)}
 body:has(#cartUI:not(.hidden) #spotBall:not([hidden])) #liveShots{top:calc(var(--shotTop) + 196px)}
 @media(max-width:625px){#cartUI #airTime:not([hidden]){top:calc(var(--shotTop) + 123px);left:auto;right:var(--shotRight);transform:none}}
 
-</style></head><body>
+</style><style>
+/* Range games share the existing station bar, leaving the sight line clear. */
+#stationBar #rangeGames{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;letter-spacing:.045em;padding:0 11px;color:#102718;background:var(--honey)}
+#stationBar:not([hidden]){width:min(485px,100% - var(--shotLeft) - var(--shotRight))}
+#stationBar #targetRow button[aria-pressed=true]{background:#ceffe2;color:#0f3024}
+#stationBar.playing :is(#rangeBook,#targetRow){display:none}
+#gameStrip:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1;min-width:0;line-height:1.2;padding:0 8px;font-family:var(--f);font-variant-numeric:tabular-nums}
+#gameStrip strong,#gameStrip small{display:block;text-align:left;font-weight:800;letter-spacing:.04em;font-size:13px}
+#gameStrip small{font-size:10px;color:#bce1cd;margin-top:2px}
+#gameStrip b{color:var(--honey);font-size:16px;white-space:nowrap}
+body.rangeGame #windDir:after{content:none}
+body.rangeGame #windC{cursor:default}
+#arcade{margin:auto;box-sizing:border-box;border:1px solid #719382;width:min(442px,96vw);max-height:92dvh;padding:0;border-radius:23px;color:#f9fffa;background:linear-gradient(140deg,#103d32,#09241e 66%);box-shadow:0 18px 60px #00161270;touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;font:700 14px/1.3 var(--f);font-variant-numeric:tabular-nums}
+#arcade::backdrop{background:#01161099;backdrop-filter:blur(4px)}
+#arcade button{color:inherit;font:inherit;cursor:pointer;border:none;touch-action:manipulation;border-radius:14px;background:#ffffff10}
+#arcade button:focus-visible,#stationBar button:focus-visible{outline:3px solid #ffce55;outline-offset:2px}
+#arcade header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:20px 20px 16px}
+#arcade small{color:var(--honey);font:850 10px var(--f);letter-spacing:.14em}
+#arcade h2{font:850 clamp(23px,6.5vw,30px)/1.1 var(--f);letter-spacing:-.025em;margin:4px 0 0}
+#arcade #arcClose{font:400 26px/1 Arial;width:40px;height:40px;border-radius:50%;background:#001d1766;border:1px solid #ffffff2e}
+#arcade section{padding:0 16px}
+#arcChoices{display:grid;gap:9px}
+#arcChoices button{padding:12px 11px;display:grid;width:100%;grid-template-columns:68px 1fr 12px;gap:11px;align-items:center;text-align:left;box-shadow:inset 0 0 0 1px #ddffe920}
+#arcade button:hover{background-color:#ffffff1f}
+#arcChoices button:after{content:'';width:7px;height:7px;border-right:2px solid #ffdf83;border-top:2px solid #ffdf83;transform:rotate(45deg)}
+#arcChoices b{display:block;font-size:17px;line-height:1.15;letter-spacing:-.01em}
+#arcChoices span span{display:block;font-weight:550;font-size:12px;line-height:1.32;color:#d0e5da;margin:4px 0 6px}
+#arcChoices small{letter-spacing:.05em;font-size:10px;display:block}
+#arcade svg{display:block;width:100%;border-radius:10px;shape-rendering:crispEdges}
+#arcade #arcNote{margin:12px 3px 0;font-size:12px;line-height:1.4;font-weight:550;color:#b7d5c8}
+#arcade footer{display:flex;gap:8px;padding:14px 16px 16px}
+#arcade footer button,#arcade #arcAgain{flex:1;padding:14px 4px;font-size:12px;letter-spacing:.06em;font-weight:850}
+#arcade [hidden]{display:none!important}
+#arcResult{text-align:center}
+#arcMedal svg{width:74px;margin:0 auto}
+#arcScore{font-size:clamp(29px,8vw,40px);line-height:1.2;letter-spacing:-.03em;font-weight:900;margin:7px auto 0}
+#arcBest{display:block;margin:4px auto 16px}
+#arcAttempts{display:flex;gap:4px;margin-bottom:15px}
+#arcAttempts div{display:grid;gap:4px;flex:1;padding:9px 0;background:#001c1666;border-radius:10px}
+#arcAttempts small{font-size:10px;letter-spacing:0;color:#a5cabb}
+#arcAttempts b{font-size:12px;color:white}
+#arcade #arcAgain{width:100%;color:#152b1d;background:linear-gradient(#ffdf80,#efb742)}
+#arcade #arcAgain:hover{filter:brightness(1.09)}
+#arcBoard{margin:12px auto 16px;text-align:left}
+#arcBoard div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff21;padding:7px 0;gap:8px}
+#arcBoard span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arcBoard b{white-space:nowrap;color:#ffdf84}
+@media(max-width:1000px),(max-height:540px){
+ #stationBar:not([hidden]){width:min(394px,100% - var(--shotLeft) - var(--shotRight));gap:3px}
+ #stationBar #rangeBook,#stationBar #rangeGames{font-size:10px;letter-spacing:.015em;padding:0 8px;gap:3px}
+ #stationBar #targetRow button{padding:0 3px}
+}
+@media(max-width:355px),(max-height:540px){
+ #stationBar #rangeGames svg{display:none}
+ #stationBar #rangeGames,#stationBar #rangeBook{padding:0 5px;font-size:9px}
+ #gameStrip{padding-inline:4px!important}
+ #gameStrip strong,#gameStrip b{font-size:11px}
+ #gameStrip small{font-size:9px}
+ #arcade section{padding:0 10px}
+ #arcChoices button{padding:9px;grid-template-columns:53px 1fr 9px;gap:8px}
+ #arcAttempts b{font-size:10px}
+}
+@media(max-height:540px){#stationBar:not([hidden]){width:298px}#arcMedal{display:none}#arcade header{padding-block:10px}#arcChoices{gap:5px}#arcChoices button{padding-block:6px}#arcChoices span span{margin:2px 0;font-size:11px}#arcade #arcNote{margin-top:6px}#arcade footer{padding-block:8px}}
+@media(max-height:540px) and (max-width:735px){#stationBar:not([hidden]){top:auto;bottom:calc(var(--dockPad) + var(--meterHeight,126px) + 5px)}}
+
+@media(max-width:1000px) and (min-height:541px){
+ .rangeRoom.rangeGame #liveShots:not([hidden]){flex-direction:column;width:min(29vw,116px);top:calc(var(--shotTop) + var(--readout) + 67px);left:auto;right:var(--shotRight);gap:4px}
+ .rangeRoom.rangeGame #liveShots button{min-height:37px;padding:4px 5px}
+ .rangeRoom.rangeGame #liveShots small{letter-spacing:0;font-size:clamp(8px,2.2vw,10px)}
+}
+@media(max-height:540px) and (max-width:735px){
+ #stationBar:not([hidden]){top:var(--shotTop);bottom:auto;left:calc(var(--shotLeft) + 210px);transform:none;width:calc(100% - 355px);min-width:210px}
+ #stationBar #rangeBook{font-size:0}
+ #stationBar #rangeBook:before{content:'LOG';font-size:10px}
+ #stationBar #targetRow button{font-size:10px}
+}
+.rangeGame #gameStrip small{letter-spacing:.015em}
+.rangeGame #arcChoices small{white-space:normal}
+</style>
+</head><body>
 <div id="liveShots" hidden></div>
 <button id="miniBoard" hidden aria-label="Open live scorecard"></button>
 <dialog id="bag" aria-labelledby="bagTitle">
@@ -1329,7 +1408,24 @@ body:has(#cartUI:not(.hidden) #spotBall:not([hidden])) #liveShots{top:calc(var(-
 <div id="stationBar" hidden>
  <div id="targetRow" role="group" aria-label="Select a practice target in yards"></div>
  <button id="rangeBook" aria-haspopup="dialog">SHOTS <b id="logCount">0</b></button>
+ <div id="gameStrip" hidden role="status"><span><strong id="gameMode"></strong><small id="gameBall"></small></span><b id="gameValue"></b></div>
+ <button id="rangeGames" type="button" aria-haspopup="dialog" aria-label="Range games"><svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4 1h8v2h3v4h-1v1h-2v1h-2v1H9v2h3v2H4v-2h3v-2H6V9H4V8H2V7H1V3h3zM2.5 4.5v1.7l1.5.6V4.5zm11 0H12v2.3l1.5-.6z"/></svg>GAMES</button>
 </div>
+<dialog id="arcade" aria-labelledby="arcTitle">
+ <header><div><small id="arcEyebrow">DUMB LUCK GOLF</small><h2 id="arcTitle">Range games</h2></div><button id="arcClose" aria-label="Close games" autofocus>×</button></header>
+ <section id="arcResult" hidden>
+  <div id="arcMedal"></div>
+  <div id="arcScore"></div><small id="arcBest"></small>
+  <div id="arcAttempts"></div>
+  <div id="arcBoard" hidden></div>
+  <button id="arcAgain">PLAY AGAIN</button>
+ </section>
+ <section id="arcList">
+  <div id="arcChoices"></div>
+  <p id="arcNote"></p>
+ </section>
+ <footer><button id="arcOther">ALL GAMES</button><button id="arcFree">FREE PRACTICE</button></footer>
+</dialog>
 <dialog id="practiceLog" aria-labelledby="logTitle">
  <header><div><small>DRIVING RANGE</small><h2 id="logTitle"></h2></div><button id="closeLog" autofocus>DONE</button></header>
  <p id="rangeSummary"></p>
@@ -3471,6 +3567,268 @@ const RANGE_C={id:'range',name:'DRIVING RANGE',sub:'PRACTICE',theme:'park',water
  bunkers:[],greens:stations.map(s=>s.green),tees:[{x:0,z:0,rx:16,rz:5}],fws:[{x0:0,z0:-6,x1:0,z1:-285,w:44}],ponds:[]};
 const RANGE={on:false,ret:'countryclub',decor:null,index:2,wind:0,shots:[],last:null};
 const practiceWinds=[['CALM',0,0],['HEAD',10,Math.PI],['TAIL',10,0],['LEFT',12,-Math.PI/2],['RIGHT',12,Math.PI/2]];
+// Range games. A score changes only on a settled shot, never on a replay,
+// an expired meter, or a club change. Distances in the model are yards.
+const rangeModes=[
+ {name:'Target Ladder',rule:'One ball per pin, 50 to 250 yd. Finish inside the rings for 30, 60 or 100 points.',targets:[0,1,2,3,4],winds:[0,0,0,0,0]},
+ {name:'Long Drive',rule:'Carry it as far as you can. The first bounce must land inside the 30-yard gold lane.',targets:[4,4,4],winds:[0,0,0]},
+ {name:'Pin Hunter',rule:'Get closest to the 150-yard pin. The wind changes on every ball. Best finish wins.',targets:[2,2,2,2],winds:[3,4,1,2]}
+];
+const laneHalf=15;
+function rangeAttempt(mode,t,shot){
+ if(!Number.isFinite(shot.miss))return null;
+ if(mode===0)return shot.miss<=t.r*.22?100:shot.miss<=t.r*.56?60:shot.miss<=t.r*.95?30:0;
+ if(mode===1){
+  const side=(-shot.lx*t.z+shot.lz*t.x)/t.yd,along=(shot.lx*t.x+shot.lz*t.z)/t.yd;
+  return shot.carry>0&&Number.isFinite(shot.carry)&&along>0&&Math.abs(side)<=laneHalf?Math.round(shot.carry*10)/10:null;
+ }
+ return shot.miss===0?0:Math.max(.001,Math.round(shot.miss*1000)/1000);
+}
+function rangeScore(mode,attempts){
+ const nums=attempts.filter(Number.isFinite);
+ if(!nums.length)return null;
+ return mode===0?nums.reduce((a,b)=>a+b,0):mode===1?Math.max(...nums):Math.min(...nums);
+}
+function newRecord(mode,value,best){
+ return Number.isFinite(value)&&(!Number.isFinite(best)||(mode===2?value<best:value>best));
+}
+function gameMark(mode,n,compact=false){
+ if(n===null||!Number.isFinite(n))return '—';
+ if(mode===0)return n+(compact?'':' PTS');
+ if(mode===2&&n===0)return 'ACE';
+ if(mode===2&&n<3)return (n*3).toFixed(1)+(compact?'′':' FT');
+ return n.toFixed(1)+(compact?'Y':' YD');
+}
+function validGameValue(i,x){
+ return x===null||Number.isFinite(x)&&x>=0&&x<=(i===2?800:500)&&(i!==0||Number.isInteger(x)&&x%10===0);
+}
+function validGameState(a){
+ return !!a&&Array.isArray(a.best)&&a.best.length===3&&a.best.every((v,i)=>validGameValue(i,v))&&
+  (a.mode===-1||Number.isInteger(a.mode)&&a.mode>=0&&a.mode<3&&Number.isInteger(a.n)&&a.n>=0&&a.n<=rangeModes[a.mode].targets.length&&validGameValue(a.mode,a.score));
+}
+let gameRound=null,rangeBests=[null,null,null],gameReturn=null,driveLane=null;
+function gamePacket(){
+ if(!gameRound&&!rangeBests.some(Number.isFinite))return;
+ return {best:rangeBests,mode:gameRound?.id??-1,n:gameRound?.attempts.length||0,score:gameRound?.value??null};
+}
+function localRangeBest(i,value){
+ try{
+  const key='dlg3d_range_v1_'+i;
+  let best=JSON.parse(localStorage.getItem(key));
+  if(!validGameValue(i,best))best=null;
+  if(newRecord(i,value,best)){localStorage.setItem(key,JSON.stringify(value));return value;}
+  return best;
+ }catch{return value??null;}
+}
+// Pixel scenes for the game picker, using the same five flags as practice.
+function gameArt(i){
+ const sky=['#79ceff','#ffac64','#84c9e9'][i],greens=['#94d338','#ddbb48','#70cd79'][i];
+ const motif=[
+  '<path fill="#192d29" d="M16 33h4v10h-4zm14 0h4v10h-4z"/><circle cx="25" cy="23" r="18" fill="#fff6d5"/><circle cx="25" cy="23" r="14" fill="#d04636"/><circle cx="25" cy="23" r="10" fill="#fff6d5"/><circle cx="25" cy="23" r="6" fill="#d04636"/><path d="M25 23L41 7" stroke="#20332e" stroke-width="2"/><path fill="#ffcb3e" d="M36 10V5l6-4v5h5l-5 5h-6z"/>',
+  '<path fill="#fff5ac" d="M0 23l32-11-5 12L5 33l10-9z"/><path fill="#ff7138" d="M9 23l18-7-5 6-9 5 3-4z"/><circle cx="33" cy="16" r="10" fill="#bdced4"/><circle cx="32" cy="14" r="9" fill="white"/><path stroke="#b4d1d7" stroke-width="2" d="M34 18h2m1-4h2m-10 6h2M35 11h2"/>',
+  '<ellipse cx="22" cy="40" rx="8" ry="2" fill="#205339"/><path fill="#fff9ce" d="M21 8h2v32h-2z"/><path fill="#f14031" d="M23 8h5v2h6v2h5v2h5v2h-5v2h-5v2h-6v2h-5z"/><path stroke="white" stroke-width="2" d="M1 12h14m-8 5h11m-18 5h10"/><circle cx="32" cy="37" r="3" fill="white"/>'
+ ][i];
+ return '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="'+sky+'" d="M0 0h48v48H0z"/><path fill="#fffade" d="M0 6h6V4h7v2h4v3H0zm36 14h8v-3h4v6H36z"/><path fill="#286b54" d="M0 23h5v3h4v-4h5v5h8v-3h11v3h5v-5h6v-4h4v30H0z"/><path fill="'+greens+'" d="M0 32h15v-2h15v-2h18v20H0z"/><path fill="#174432" opacity=".18" d="M0 36h12v2h17v2H7v-2H0zm48 7H20v2h28z"/>'+motif+'</svg>';
+}
+function buildDriveLane(){
+ // Orient both painted edges and scoring in the 250-yard target's frame.
+ const t=stations[4],points=[],u=t.x/t.yd,v=-t.z/t.yd;
+ const at=(d,x)=>{const a=d*u+x*v,b=-d*v+x*u;return [a,surfaceContact(a,b)+.055,b];};
+ for(const side of [-1,1])for(let d=1;d<345;d++){
+  const w=d%25<2?1.7:.42,edge=side*laneHalf,outer=edge+side*w;
+  const a=at(d,edge),b=at(d,outer),c=at(d+1,outer),e=at(d+1,edge);
+  points.push(...a,...b,...c,...a,...c,...e);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ const lane=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffce43,side:THREE.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+ RANGE.decor.add(lane);return lane;
+}
+// Scoring zones hug the existing green. Reuse one mesh per yardage.
+// The narrow practice outlines stay visible between the three colors.
+function buildScoringRings(t){
+ const vertices=[],colors=[];
+ function put(angle,d,c){
+  const x=t.x+Math.cos(angle)*d,z=t.z+Math.sin(angle)*d;
+  vertices.push(x,surfaceContact(x,z)+.018,z);colors.push(c.r,c.g,c.b);
+ }
+ for(const [lo,hi,color] of [[.20,t.r*.22,0xff462e],[t.r*.22,t.r*.56,0xffc734],[t.r*.56,t.r*.95,0x17c5bd]]){
+  const c=new THREE.Color(color),steps=Math.ceil((hi-lo)/.7);
+  for(let i=0;i<steps;i++){
+   const a=lo+(hi-lo)*i/steps,b=lo+(hi-lo)*(i+1)/steps;
+   for(let j=0;j<80;j++){
+    const p=j*Math.PI/40,q=(j+1)*Math.PI/40;
+    put(p,a,c);put(q,a,c);put(q,b,c);put(p,a,c);put(q,b,c);put(p,b,c);
+   }
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true,toneMapped:false,transparent:true,opacity:.76,depthWrite:false}));
+ RANGE.decor.add(mesh);return mesh;
+}
+function showScoringRings(){
+ for(const t of stations){
+  const on=gameRound?.id===0&&t===stations[RANGE.index];
+  if(on&&!t.zones)t.zones=buildScoringRings(t);
+  if(t.zones)t.zones.visible=on;
+ }
+}
+function gameHud(){
+ const r=gameRound,active=!!r;
+ $('stationBar').classList.toggle('playing',active);
+ $('gameStrip').hidden=!active;
+ if(!active)return;
+ const m=rangeModes[r.id],n=r.attempts.length,count=m.targets.length;
+ const last=r.attempts[n-1];
+ const label=last===null?'MISS':(r.id===0?'+':'')+gameMark(r.id,last,true);
+ $('gameMode').textContent=m.name.toUpperCase();
+ $('gameBall').textContent='BALL '+Math.min(n+1,count)+'/'+count+'  ·  '+(n?'LAST '+label:r.id===1?'30Y LANE':stations[RANGE.index].yd+'Y PIN');
+ $('gameValue').textContent=gameMark(r.id,r.value);
+ $('par').textContent=r.id===0?'30 / 60 / 100':r.id===1?'CARRY':'CLOSEST';
+}
+function gameLayout(){
+ document.body.classList.toggle('rangeGame',!!gameRound);
+ const drive=gameRound?.id===1;
+ if(drive&&!driveLane)driveLane=buildDriveLane();
+ if(driveLane)driveLane.visible=drive;
+ if(gameRound?.id!==0)showScoringRings();
+ const w=$('windC');
+ w.setAttribute('aria-disabled',String(!!gameRound));w.tabIndex=gameRound?-1:0;
+ if(!gameRound)w.removeAttribute('aria-disabled');
+ gameHud();
+}
+function resetRangeGames(){
+ gameRound=gameReturn=null;rangeBests=[null,null,null];
+ if($('arcade').open)$('arcade').close();
+ gameLayout();
+}
+function setGameBall(){
+ const r=gameRound,m=rangeModes[r.id],n=r.attempts.length;
+ RANGE.wind=m.winds[n];rangeTarget(m.targets[n]);
+ showScoringRings();practiceWeather();desiredCam(camPos,camTgt);
+}
+function beginRangeGame(id){
+ if(!RANGE.on||menuView||S.state!=='aim'||!rangeModes[id])return;
+ gameReturn??={index:RANGE.index,wind:RANGE.wind};
+ gameRound={id,attempts:[],value:null,done:false};
+ $('arcade').close();gameLayout();setGameBall();snd.click();
+}
+function freeRange(){
+ $('arcade').close();
+ if(!gameRound)return;
+ const ret=gameReturn;gameRound=gameReturn=null;
+ gameLayout();RANGE.wind=ret.wind;rangeTarget(ret.index);practiceWeather();desiredCam(camPos,camTgt);
+}
+function scoreRangeBall(shot){
+ const r=gameRound;
+ if(!r||r.done||r.pending)return;
+ const id=r.id,m=rangeModes[id],n=r.attempts.length;
+ const result=rangeAttempt(id,stations[shot.index],shot);
+ r.attempts.push(result);r.pending=true;r.value=rangeScore(id,r.attempts);
+ $('resultText').textContent=result===null?(Number.isFinite(shot.miss)?'OUTSIDE LANE':'OUT OF PLAY'):
+  id===0?(result===100?'BULLSEYE':result?'+'+result+' PTS':'MISSED RINGS'):id===1?'IN LANE':'TO PIN';
+ $('resultDistance').textContent=result===null?'NO SCORE':id===0?formatMiss(shot.miss):gameMark(id,result);
+ if(n+1===m.targets.length){
+  r.done=true;
+  if(newRecord(id,r.value,rangeBests[id]))rangeBests[id]=r.value;
+  r.record=newRecord(id,r.value,localRangeBest(id))&&(id!==0||r.value>0);
+  r.best=localRangeBest(id,r.value);
+ }
+}
+function gamePlayers(i){
+ const rows=[];
+ function add(name,p){
+  if(!validGameState(p))return;
+  const live=p.mode===i&&p.n<rangeModes[i].targets.length;
+  if(p.mode!==i&&p.best[i]===null)return;
+  rows.push({name,score:p.best[i],live,now:p.score,n:p.n});
+ }
+ if(crew?.practice){
+  add('You',gamePacket());
+  for(const p of crew.peers.values())add(p.name,p.pos?.games);
+ }
+ return rows.sort((a,b)=>a.score===b.score?0:a.score===null?1:b.score===null?-1:i===2?a.score-b.score:b.score-a.score);
+}
+function refreshGameBoard(){
+ const dialog=$('arcade');
+ if(!dialog.open||!crew?.practice)return;
+ if(!$('arcList').hidden){
+  for(const [i,el] of [...$('arcChoices').children].entries()){
+   const players=gamePlayers(i),top=players.find(a=>a.score!==null);
+   const label=top?'ROOM BEST  ·  '+gameMark(i,top.score):players.length?players.length+' PLAYING':'';
+   if(el.dataset.room!==label){
+    el.dataset.room=label;el.querySelector('small').textContent=label||el.dataset.label;
+   }
+  }
+  return;
+ }
+ const id=gameRound?.id;if(id==null)return;
+ const rows=gamePlayers(id);
+ const panel=$('arcBoard'),key=JSON.stringify(rows);
+ if(panel.dataset.key===key)return;
+ panel.dataset.key=key;panel.hidden=rows.length<2;
+ const head=document.createElement('small');head.textContent='ROOM BESTS';panel.replaceChildren(head);
+ for(const row of rows){
+  const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');
+  name.textContent=row.name+(row.live?'  ·  '+row.n+'/'+rangeModes[id].targets.length:'');
+  value.textContent=row.score!==null?gameMark(id,row.score):row.live?gameMark(id,row.now)+' live':'No score';
+  item.append(name,value);panel.append(item);
+ }
+}
+function openGamePicker(){
+ if(!RANGE.on||menuView||S.state!=='aim'||SP.open||spectator)return;
+ endKeyHold();drag=null;
+ const dialog=$('arcade'),r=gameRound;
+ $('arcEyebrow').textContent='DRIVING RANGE';
+ $('arcTitle').textContent='Range games';
+ $('arcList').hidden=false;$('arcResult').hidden=$('arcOther').hidden=true;
+ $('arcClose').setAttribute('aria-label',r&&!r.done?'Resume game':'Close games');
+ $('arcClose').textContent='×';
+ $('arcFree').textContent=r&&!r.done?'END GAME  ·  FREE PRACTICE':'FREE PRACTICE';
+ $('arcChoices').replaceChildren();
+ rangeModes.forEach((m,i)=>{
+  const el=document.createElement('button'),best=localRangeBest(i);
+  el.dataset.label=m.targets.length+' BALLS'+(best===null?'':'   ·   BEST '+gameMark(i,best));
+  el.innerHTML=gameArt(i)+'<span><b>'+m.name+'</b><span>'+m.rule+'</span><small>'+el.dataset.label+'</small></span>';
+  el.onclick=()=>beginRangeGame(i);$('arcChoices').append(el);
+ });
+ $('arcNote').textContent=r&&!r.done?'Close to resume. Picking a game starts a new round.':crew?.practice?'Pick the same game to compare your best rounds in this room.':'Play solo or invite friends to compare scores. Personal bests save on this device.';
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;refreshGameBoard();
+}
+function gameRecap(){
+ const r=gameRound,i=r.id,m=rangeModes[i],dialog=$('arcade');
+ $('arcResult').hidden=$('arcOther').hidden=false;$('arcList').hidden=true;
+ $('arcClose').setAttribute('aria-label','Return to free practice');
+ $('arcEyebrow').textContent='ROUND COMPLETE';
+ $('arcTitle').textContent=m.name;
+ $('arcScore').textContent=r.value===null?'No score':gameMark(i,r.value);
+ $('arcBest').textContent=r.record?'NEW PERSONAL BEST':r.best===null?'TRY AGAIN':'PERSONAL BEST  ·  '+gameMark(i,r.best);
+ $('arcMedal').innerHTML=gameArt(i);
+ $('arcAttempts').replaceChildren();
+ r.attempts.forEach((score,n)=>{
+  const el=document.createElement('div');
+  const title=i===0?stations[n].yd+'Y':i===1?'#'+(n+1):practiceWinds[m.winds[n]][0];
+  el.innerHTML='<small>'+title+'</small><b>'+(score===null?'MISS':gameMark(i,score,true))+'</b>';
+  $('arcAttempts').append(el);
+ });
+ $('arcBoard').hidden=true;delete $('arcBoard').dataset.key;
+ $('arcFree').textContent='FREE PRACTICE';
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;refreshGameBoard();
+}
+function initRangeGames(){
+ $('rangeGames').onclick=openGamePicker;
+ $('arcAgain').onclick=()=>beginRangeGame(gameRound.id);
+ $('arcOther').onclick=openGamePicker;
+ $('arcFree').onclick=freeRange;
+ const dismiss=()=>gameRound?.done?freeRange():$('arcade').close();
+ $('arcClose').onclick=dismiss;
+ $('arcade').oncancel=e=>{e.preventDefault();dismiss();};
+}
+
 function markerTexture(yd,active){
  const c=document.createElement('canvas');c.width=288;c.height=144;const ctx=c.getContext('2d');
  ctx.fillStyle=active?'#ffdc70':'#10372d';ctx.strokeStyle=active?'#674315':'#d7f2d8';ctx.lineWidth=6;
@@ -3562,6 +3920,7 @@ function rangePin(i){
  }
 }
 function rangeSync(){
+ if(!RANGE.on&&RANGE.decor)resetRangeGames();
  if(RANGE.on&&!RANGE.decor)RANGE.decor=buildRangeDecor();
  if(RANGE.decor)RANGE.decor.visible=RANGE.on;
  document.body.classList.toggle('practicing',RANGE.on);teeMk.visible=!RANGE.on;
@@ -3576,7 +3935,7 @@ function practiceWeather(){
  setWind(mph,angle);
  waterU.uWind.value=grassU.uWind.value=mph;
  waterU.uWD.value.set(W.x,W.z);grassU.uWD.value.set(W.x,W.z);
- const w=$('windC');w.setAttribute('aria-label',practiceWinds[RANGE.wind][0]+' '+mph+' mph. Change practice wind');
+ const w=$('windC');w.setAttribute('aria-label',practiceWinds[RANGE.wind][0]+' '+mph+(gameRound?' mph. Game wind locked':' mph. Change practice wind'));
  updateHUD();updateWindView();
 }
 function rangeTarget(i){
@@ -3595,11 +3954,12 @@ function practiceUI(){
  $('logCount').textContent=shots.length;
  const best=shots.reduce((d,a)=>Math.min(d,a.miss),Infinity);
  $('par').textContent=Number.isFinite(best)?'BEST '+formatMiss(best):'TARGET';
+ gameHud();
 }
 function formatMiss(v){
  return v===0?'HOLED':!Number.isFinite(v)?'OUT':v<3?(v*3).toFixed(1)+' FT':v.toFixed(1)+' YD';
 }
-function logPractice(ex,ez,carry,total){
+function logPractice(ex,ez,carry,total,lx,lz){
  const t=stations[RANGE.index],dist=Math.hypot(t.x-TEE.x,t.z),u=(t.x-TEE.x)/dist,v=-t.z/dist;
  const dx=ex-t.x,dz=ez-t.z,out=['out','water'].includes(S.sim.outcome);
  const side=dx*v+dz*u,depth=dx*u-dz*v;
@@ -3611,6 +3971,7 @@ function logPractice(ex,ez,carry,total){
  if(Math.abs(depth)>=.5)line.push(Math.round(Math.abs(depth))+'Y '+(depth<0?'SHORT':'LONG'));
  $('resultText').textContent=out?'OUT OF PLAY':shot.miss===0?'HOLE IN ONE':line.join('  ·  ')||'ON TARGET';
  $('resultDistance').textContent=out?'':formatMiss(shot.miss)+(shot.miss?' TO PIN':'');
+ scoreRangeBall({...shot,lx,lz});
  practiceUI();
 }
 function openRangeLog(){
@@ -3649,6 +4010,7 @@ function openRangeLog(){
  $('practiceLog').showModal();$('practiceLog').scrollTop=0;
 }
 function initPractice(){
+ initRangeGames();
  const meter=new ResizeObserver(()=>{
   const h=$('hud').offsetHeight;
   if(h>0)$('tele').style.setProperty('--meterHeight',h+'px');
@@ -3656,11 +4018,12 @@ function initPractice(){
  meter.observe($('hud'));
  for(const [i,t] of stations.entries()){
   const b=document.createElement('button');b.textContent=t.yd;b.setAttribute('aria-label',t.yd+' yard target');
-  b.onclick=()=>{snd.click();rangeTarget(i);b.blur();};$('targetRow').append(b);
+  b.onclick=()=>{if(gameRound)return;snd.click();rangeTarget(i);b.blur();};$('targetRow').append(b);
  }
  const w=$('windC');
  w.onclick=()=>{
   if(!RANGE.on||S.state!=='aim'||menuView||SP.open)return;
+  if(gameRound)return;
   RANGE.wind=(RANGE.wind+1)%practiceWinds.length;practiceWeather();snd.click();w.blur();
  };
  w.onkeydown=e=>{if(RANGE.on&&['Enter',' '].includes(e.key)){e.preventDefault();w.click();}};
@@ -3680,12 +4043,18 @@ function rangeTele(){const sm=S.sim;if(!sm)return;const P=sm.pts,n=sm.n,ox=P[0],
  $('tCurve').innerHTML=sm.fault==='SHANK'?'SHANK':cv<2?'STRAIGHT':cv+'Y<i>'+shape+'</i>';
  const tr=$('tRoll');tr.innerHTML=(roll<0?'\u2212':'+')+Math.abs(roll).toFixed(1)+'Y<i>'+(roll<0?'BACK':'ROLL')+'</i>';tr.classList.toggle('bk',roll<0);
  if(sm.land<1){$('tCarry').textContent=$('tRoll').textContent='—';$('tCurve').textContent=sm.fault||'—';}
- logPractice(ex,ez,carry,total);
+ logPractice(ex,ez,carry,total,lx,lz);
  const e=$('tele');e.classList.remove('on');void e.offsetWidth;e.classList.add('on');
  RANGE.last={carry:+carry.toFixed(1),total:+total.toFixed(1),lat:+lat.toFixed(1),roll:+roll.toFixed(1)};}
 function rangeRetee(){const c=S.club,shape=S.shape,sx=S.spinX,sb=S.spinB,ap=S.aimP,yw=S.yaw;RUN.cur=[];S.strokes=0;setupLie(TEE.x,TEE.z,true);
+ if(gameRound?.pending){
+  const r=gameRound;r.pending=false;trPts=[];teleHide();
+  if(r.done){gameRecap();return;}
+  if(r.id!==1){setGameBall();return;}
+ }
  {S.shape=shape;S.club=c;S.camMode=c===PUTTER?'putt':'aim';if(c===PUTTER)computePut();S.spinX=sx;S.spinB=sb;S.aimP=ap;S.yaw=yw;placeGolfer();}desiredCam(camPos,camTgt);trPts=[];updateDots();updateHUD();}
 function enterRange(index=2,wind=0){if(crew)return;if(!RANGE.on)RANGE.ret=COURSE.id;
+ resetRangeGames();
  RANGE_C.holes[0].tee=[0,0];RANGE.shots=[];RANGE.last=null;RANGE.wind=wind;rangePin(index);
  cartEnd();loadCourse('range',0);S.inRound=true;startPlay();practiceWeather();practiceUI();}
 function exitRange(){if(!RANGE.on)return;if(crew){askLeave();return;}teleHide();loadCourse(RANGE.ret||'countryclub',0);S.inRound=false;resetHole(true);showMenu('main');}
@@ -5030,7 +5399,7 @@ function swingAction(){
  if(SP.open)openSpin(false);
  if(spectator)return;
  if(S.state==='flyover'){endFly();return;}
- if($('pinPanel').open)return;
+ if($('pinPanel').open||$('arcade').open)return;
  if(daily&&S.state==='aim'&&daily.day!==easternDate()){startDailyPin();return;}
  if(crew&&S.state==='aim'){
   const next=nextGolfer(crew);
@@ -8718,7 +9087,7 @@ function golferLoc(){
  const p=CART.on?CART:S.prev&&['swing','flight','settle'].includes(state)?S.prev:ball.position;
  const round=n=>Math.round(n*1000)/1000;
  const range=crew?.practice;
- return {...(range?{bay:crew.bay,target:RANGE.index,wind:RANGE.wind,lie:[TEE.x,0]}:cartPacket(state)),busy:['power','accuracy','swing','flight','settle'].includes(state),
+ return {...(range?{games:gamePacket(),bay:crew.bay,target:RANGE.index,wind:RANGE.wind,lie:[TEE.x,0]}:cartPacket(state)),busy:['power','accuracy','swing','flight','settle'].includes(state),
   phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch):0,
   kit:[GP.skin.color.getHex(),GP.shirt.color.getHex(),GP.pants.color.getHex(),GEAR3.worn.head==='camo_hat'?0x5c6c2c:GP.hatG.children[0]?.material?.color?.getHex()??0x174e38],active:!document.hidden&&(!RANGE.on||!!range)};
 }
@@ -8798,6 +9167,7 @@ function flightButton(p){
 }
 function preparing(p){return ['power','accuracy','swing'].includes(p.pos.phase);}
 function practiceRoster(r){
+ refreshGameBoard();
  for(const p of r.peers.values()){
   if(!p.pos||!p.pcColor)continue;
   const b=flightButton(p),f=p.flight;
@@ -8810,6 +9180,11 @@ function practiceRoster(r){
    const path=f.path,n=path.length;
    const yards=Math.round(Math.hypot(path[n-3]-path[0],path[n-1]-path[2])/1000);
    label='▶ REPLAY · '+yards+'Y';
+  }
+  const game=p.pos.games;
+  if(!away&&validGameState(game)&&game.mode>=0){
+   const tag=['LADDER','DRIVE','PIN'][game.mode];
+   label='▶ '+tag+' · '+gameMark(game.mode,game.score,true);
   }
   b.disabled=!!(ready&&away);
   b.classList.toggle('shooting',!!f&&!f.end);
@@ -8826,6 +9201,7 @@ function separateRangeSigns(){
  const occupied=[];
  for(let n=0;n<stations.length;n++){
   const m=stations[(RANGE.index+n)%stations.length].marker;
+  if(gameRound&&n>0){m.visible=false;continue;}
   const depth=-signPoint.copy(m.position).applyMatrix4(camera.matrixWorldInverse).z;
   if(depth<=0){m.visible=false;continue;}
   const x=signPoint.applyMatrix4(camera.projectionMatrix).x;
@@ -9338,7 +9714,11 @@ function startMatch(r){
  r.start=holeIdx;r.course=COURSE.id;r.penalties=0;r.records=new Map();r.lastShot=null;
  document.body.classList.add('inMatch');$('matchList').replaceChildren();$('matchDetail').replaceChildren();
  $('cardStand').replaceChildren();$('cardResult').textContent='';$('liveShots').replaceChildren();
- if(r.practice)setPracticeRoom(true);else paintMatch();
+ if(r.practice){
+  rangeBests=[null,null,null];
+  if(gameRound?.attempts.length)beginRangeGame(gameRound.id);
+  setPracticeRoom(true);
+ }else paintMatch();
 }
 function dropMatch(r){
  if(r.practice)setPracticeRoom(false);
@@ -10127,14 +10507,18 @@ function renderCourse(){
   else (driver?.g||w.model).visible=true;
  }
  const signs=RANGE.signs;
- const restore=signs?.visible;
+ const restore=signs?.visible,wasLane=driveLane?.visible;
  if(crew.practice){
   const target=stations[w.waiting?w.peer.pos.target:w.f.target];
   for(const s of stations)s.ink.color.setHex(s===target?0xffdf65:0xe4f1ca);
+  const zone=stations[RANGE.index].zones;if(zone)zone.visible=false;
+  if(driveLane)driveLane.visible=false;
   signs.visible=false;flagG.position.set(target.x,H(target.x,target.z),target.z);
  }
  try{renderer.render(scene,w.cam);}finally{
   if(crew.practice){
+   if(gameRound?.id===0)showScoringRings();
+   if(driveLane)driveLane.visible=wasLane;
    signs.visible=restore;flagG.position.set(CUP.x,CUPH,CUP.z);
    for(const s of stations)s.ink.color.setHex(s===stations[RANGE.index]?0xffdf65:0xe4f1ca);
   }
