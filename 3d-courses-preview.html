@@ -1362,7 +1362,7 @@ body:has(#cartUI:not(.hidden) #spotBall:not([hidden])) #liveShots{top:calc(var(-
  <button id="cView" class="gp" aria-keyshortcuts="C" title="Switch camera (C)"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3Z" stroke-linejoin="round"/><circle cx="12" cy="13" r="4"/></svg><span></span></button>
  <button id="spotBall" type="button" class="gp" aria-keyshortcuts="F" hidden>SPOT BALL</button>
  <button class="cb gp" id="cDrift" type="button" aria-label="Drift while steering" aria-keyshortcuts="Shift" title="Double-tap a steering arrow or the Drift button, or hold Shift and steer">DRIFT</button>
- <button id="cAssist" type="button" title="Toggle steering assist (M)" aria-keyshortcuts="M" class="gp" aria-label="Steering assist" aria-pressed="true"><span id="cMode">ASSIST ON</span><span id="cSpeed" aria-hidden="true"><span id="cGear">P</span><i></i><b id="cMph">0</b> MPH</span></button>
+ <button id="cAssist" type="button" title="Toggle steering assist (M)" aria-keyshortcuts="M" class="gp" aria-label="Steering assist" aria-pressed="false"><span id="cMode">MANUAL</span><span id="cSpeed" aria-hidden="true"><span id="cGear">P</span><i></i><b id="cMph">0</b> MPH</span></button>
  <button id="cSkip" class="gp">SKIP TO BALL<b>&#9656;&#xFE0E;</b></button>
  <div class="cdock"><div><button class="cb gp" id="cL" aria-label="Steer left" aria-description="Double-tap to drift" title="Steer left. Double-tap to drift. Hold the second tap for a longer drift." aria-keyshortcuts="ArrowLeft A"><b>&#9664;&#xFE0E;</b><small>STEER</small></button><button class="cb gp" id="cR" aria-label="Steer right" aria-description="Double-tap to drift" title="Steer right. Double-tap to drift. Hold the second tap for a longer drift." aria-keyshortcuts="ArrowRight D"><b>&#9654;&#xFE0E;</b><small>STEER</small></button></div>
  <div><button class="cb gp" id="cHonk" aria-label="Honk">HONK</button><button class="cb gp" id="cRev" aria-label="Brake or reverse">BRAKE<small>REV</small></button><button class="cb" id="cGas" aria-label="Gas">GAS<small>HOLD</small></button></div></div>
@@ -1809,13 +1809,13 @@ function compileRoute(course,h){
    if(wk>.4)v=Math.max(v,pool[i]+.7*slope((reach-50-8*n)/7));
    const lake=v+(-7.5-v)*slope((reach-shore)/22);
    v+=(lake-v)*Math.min(1,-a);
-  }else v+=a*slope(reach/70)*(.65+.7*n);
+  }else v+=a*(dry?.45:1)*slope(reach/70)*(.65+.7*n);
   const R=Math.hypot(ax,back);
   if(R>260){
    const m=slope((R-260)/560),q=1-Math.abs(2*vf(wx*.0031+seed*.37,z*.0031)-1),p=1-Math.abs(2*vn(wx*.011+3,z*.011)-1);
-   v+=m*(55+230*q*q*q+70*p*p*q);
+   v+=m*(dry?24+62*q*q*q+20*p*p*q:55+230*q*q*q+70*p*p*q);
   }
-  if(dry&&v>18){const t=v/26,f=t-Math.floor(t);v=26*(Math.floor(t)+slope((f-.62)/.3));}
+  if(dry&&v>18){const t=v/30,f=t-Math.floor(t);v=30*(Math.floor(t)+slope((f-.35)/.6))*.5+v*.5;}
   return Math.max(-9,v);
  }
  const apron=new Float32Array(base.len+1);
@@ -2291,6 +2291,13 @@ const PAL={coast:{sky:[0x21467c,0x8e89b1,0xffb278],fog:0xf0b99d,sun:0xffc180,wat
  desert:{sky:[0x3d78b8,0x9cc3dd,0xf6d3a6],fog:0xecc9a0,sun:0xffd9a0,water:[0x6e3a24,0x8a4a2c]}};
 const tmp=new THREE.Color();
 const VC={f1:C(0x1d4a2c),f2:C(0x2c6036),m1:C(0x4f7a3f),a1:C(0xa0512a),a2:C(0xc98a33),k1:C(0x55606b),k2:C(0x96989a),sn:C(0xf4f7fa)};
+function desertVista(x,z,h,ny){
+ const n=fbm(x*.03,z*.03),k=Math.min(1,Math.max(0,(h-8)/50));
+ tmp.copy(COL.d1).lerp(COL.d2,n).lerp(COL.dk2,k*.55);
+ tmp.lerp(COL.dk1,Math.min(1,Math.max(0,(.85-ny)*2.2))*.35*(.6+.4*n));
+ tmp.multiplyScalar(.93+.07*Math.sin(h*.18+n*3));
+ return tmp;
+}
 function vistaColor(x,z,h,ny){
  const n=fbm(x*.05,z*.05),b=fbm(x*.011+7,z*.011+3);
  tmp.copy(VC.f1).lerp(VC.f2,n);
@@ -2302,9 +2309,9 @@ function vistaColor(x,z,h,ny){
  return tmp;
 }
 function colorAt(x,z,h,ny){
- if(route?.scenic&&h>14&&CTHEME!=='desert'){
+ if(route?.scenic&&h>(CTHEME==='desert'?9:14)){
   const d=12-z;
-  if(Math.abs(x-route.surface.center(d))>47||d>route.base.len+40||d<-40)return vistaColor(x,z,h,ny);
+  if(Math.abs(x-route.surface.center(d))>47||d>route.base.len+40||d<-40)return CTHEME==='desert'?desertVista(x,z,h,ny):vistaColor(x,z,h,ny);
  }
  if(route?.city){
   const t=route.surface(x,z);
@@ -4820,9 +4827,12 @@ function puttPace(p){
  const feet=3*levelRun(S.putVmax*p);
  return (feet<10?feet.toFixed(1):Math.round(feet))+' FT';
 }
+// The stance is about 0.3 yd wide and the golfer stands 0.85 yd behind the ball.
+// Use the highest ground under the shoes so a bunker bank or slope never buries the legs.
+function standY(x,z,bx,bz){let m=H(x,z);for(let i=0;i<6;i++){const a=i*1.0472;const v=H(x+Math.cos(a)*.3,z+Math.sin(a)*.3);if(v>m)m=v;}return bx===undefined?m:Math.min(m,H(bx,bz)+.6);}
 function placeGolfer(){
  if(S.state==='aim')ball.rotation.set(-.86,-S.yaw,ball.material.userData.skin==='split_lime'?0:Math.PI/2,'YXZ');
- const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,H(ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
+ const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,standY(gx,gz,ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
 function setupLie(x,z,cut){
  cartLieHook();S.inspect=false;S.shape=0;
  ball.position.set(x,seatBall(x,z,H(x,z)+BALL_R),z);ball.visible=true;S.yaw=addressYaw(x,z);S.club=autoClub(x,z);if(S.club===PUTTER)computePut();
@@ -6650,7 +6660,7 @@ function celUpdate(dt){
  if(CEL.type==='fist')hop=.072*Math.sin(u*Math.PI)**2;
  else if(CEL.type==='tip'){const nod=Math.sin(Math.min(1,Math.max(0,(u-0.3)/0.45))*Math.PI),th=-0.45*nod,c=Math.cos(th),s=Math.sin(th),px=0.03,py=0.78;
   GP.hatG.rotation.z=th;GP.hatG.position.set(px-(c*px-s*py),py-(s*px+c*py)+0.06*nod,0);}
- golfer.position.y=H(S.prev.x,S.prev.z)+hop;
+ golfer.position.y=standY(golfer.position.x,golfer.position.z,S.prev.x,S.prev.z)+hop;
 }
 
 // ---------- boost: dumb luck badge ----------
@@ -6838,7 +6848,7 @@ function changeView(advance){
 }
 $('cView').onclick=()=>changeView(true);changeView(false);
 const CART_WRAPS={dlg_classic:{name:'DLG CLASSIC',body:0x14462D,dark:0x101211,trim:0xD4AF37,seat:0x1a1c1b,roof:0x0f1110,bag:0x14462D,bagTrim:0xD4AF37,crest:'#D4AF37',glass:0xcfe8ff,under:null}};
-const CART={on:false,health:100,repair:0,wrap:'dlg_classic',x:0,z:0,y:0,h:0,v:0,steer:0,pitch:0,roll:0,lean:0,squat:0,bump:0,dustT:0,t:0,tx:0,tz:0,green:false,keep:false,pose:null,hum:null,blockT:0,
+const CART={on:false,manual:true,health:100,repair:0,wrap:'dlg_classic',x:0,z:0,y:0,h:0,v:0,steer:0,pitch:0,roll:0,lean:0,squat:0,bump:0,dustT:0,t:0,tx:0,tz:0,green:false,keep:false,pose:null,hum:null,blockT:0,
  in:{gas:0,rev:0,l:0,r:0,kg:0,kr:0,kl:0,kd:0}};
 let CART_AUTOSKIP=false;try{CART_AUTOSKIP=localStorage.getItem('dlg3d_cartskip')==='1';}catch(e){}
 function crestCanvasTex(col){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');crestPath(x,64,64,0.19,col);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
@@ -8716,7 +8726,7 @@ function moveFriends(dt){
   const snap=first||Math.hypot(x-g.position.x,z-g.position.z)>(driving?24:6);
   const k=snap?1:1-Math.exp(-(driving?(d<14?19:12):pos.phase==='swing'?36:17)*dt);
   g.position.x+=(x-g.position.x)*k;g.position.z+=(z-g.position.z)*k;
-  const ground=driving?pos.y:spread?H(g.position.x,g.position.z):H(pos.x,pos.z);
+  const ground=driving?pos.y:standY(g.position.x,g.position.z,pos.x,pos.z);
   g.position.y+=(ground-g.position.y)*k;
   const target=driving?Math.PI/2-rot:-rot*(1-spread)+spread*((lane>0?-2.57:-.59)-S.yaw);
   const pitch=driving&&Number.isFinite(pos.pitch)?THREE.MathUtils.clamp(pos.pitch,-.6,.6):0;
