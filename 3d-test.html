@@ -1450,8 +1450,17 @@ body.rangeGame #windC{cursor:default}
  #menu #guideTee:after{top:-10px}
 }
 #ballPointer{opacity:.79}#ballPointer:before{border-right-width:5px;border-left-width:5px}
+/* The module awaits Three.js. Do not expose controls before the game can handle input. */
+#openingScreen{display:none}
+.openingCourse #openingScreen{
+ position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ background:radial-gradient(ellipse at 50% 38%,#194539,#081d1b 76%);gap:26px;
+ font:730 14px/1.3 var(--f);color:#ffda82;letter-spacing:.055em}
+#openingScreen svg{width:min(48vw,30dvh,222px);height:auto;aspect-ratio:624/438;color:#fffdf6}
+.openingCourse :is(#menu,#hud,#tr,#pill){visibility:hidden}
+#err{background:#0b1118;z-index:100}
 </style>
-</head><body>
+</head><body class="openingCourse">
 <div id="liveShots" hidden></div>
 <button id="miniBoard" hidden aria-label="Open live scorecard"></button>
 <dialog id="bag" aria-labelledby="bagTitle">
@@ -1646,6 +1655,10 @@ body.rangeGame #windC{cursor:default}
  <div><button class="cb gp" id="cHonk" aria-label="Honk">HONK</button><button class="cb gp" id="cRev" aria-label="Brake or reverse">BRAKE<small>REV</small></button><button class="cb" id="cGas" aria-label="Gas">GAS<small>HOLD</small></button></div></div>
 </div>
 <div id="card"><div class="in glass"><svg class="ccrest"><use href="#dlgCrest" width="100%" height="100%"/></svg><h1 id="cardT">BIRDIE!</h1><p id="cardS">2 STROKES · -1</p><div id="sc" class="sc"></div><div id="pbb" class="hidden"></div><section id="cardGroup"><div id="cardResult"></div><div id="cardStand"></div></section><div class="cbtns"><button id="cardScore">SCORECARD</button><button id="cardWatch" hidden>WATCH LIVE</button><button id="next">NEXT HOLE</button><button id="replay">REPLAY HOLE</button><button id="again">RUN IT BACK</button><button id="ncourse">NEXT COURSE</button><button id="cardMenu">MENU</button></div><div id="cardBrand" class="hidden"><span class="tag">It&rsquo;s better to be lucky than good.</span></div></div></div>
+<div id="openingScreen" role="status" aria-live="polite">
+ <svg aria-hidden="true" viewBox="0 0 624 438"><use href="#dlgScript" width="100%" height="100%"/></svg>
+ <span>Loading course…</span>
+</div>
 <div id="menu">
 <div class="panel" id="mMain">
  <div id="welcome">
@@ -11667,6 +11680,7 @@ applyGear();updateMuteBtn();applyLight();placeFlood();let savedCourse;try{savedC
 loadCourse(savedCourse||'countryclub',0);
 placeTeeMk();resetHole(false);showMenu('main');
 initFriends();initMatch();initDaily();
+document.body.classList.remove('openingCourse');
 requestAnimationFrame(frame);
 
 </script>
