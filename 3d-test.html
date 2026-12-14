@@ -1279,6 +1279,39 @@ body.rangeGame #windC{cursor:default}
 .rangeGame #gameStrip small{letter-spacing:.015em}
 .rangeGame #arcChoices small{white-space:normal}
 </style>
+<style>
+#rangeStart{box-sizing:border-box;margin:auto;overflow-y:auto;max-height:92dvh;width:min(352px,92vw);text-align:center;border-radius:24px;border:1px solid #94c6aa7a;padding:24px 20px 18px;box-shadow:0 16px 64px #04160e68;background:radial-gradient(ellipse at top,#1a503e,#09291f 74%);color:white;font:800 14px/1.3 var(--f)}
+#rangeStart::backdrop{background:#00180e66;backdrop-filter:blur(3px)}
+#raceHost,#arcParty small{color:var(--honey);font:850 10px var(--f);text-transform:uppercase;letter-spacing:.11em}
+#raceHost{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#raceTitle:focus{outline:none}
+#raceTitle{font:900 28px/1.12 var(--f);letter-spacing:-.02em;margin:7px auto 20px}
+#raceDial{background:conic-gradient(var(--honey) var(--elapsed,0%),#ffffff1d 0);padding:5px;box-shadow:0 0 0 6px #ffffff08;width:112px;height:112px;margin:0 auto 19px;box-sizing:border-box;border-radius:50%}
+#raceTick{display:grid;place-items:center;background:#08251e;border-radius:50%;height:100%;font:900 64px/1 var(--f);font-variant-numeric:tabular-nums}
+#raceTick svg{width:68%;height:68%;border-radius:14px;shape-rendering:crispEdges}
+#raceHint{display:block;color:#e3ffed;font-size:13px}
+#raceBays{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:12px 0 14px}
+#raceBays span{max-width:47%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:5px 9px;border-radius:8px;background:#ffffff0e;color:#d1e0d8;font-size:11px}
+#raceBays span.ready{background:#68ee9c1c;color:#acffcb}
+#raceCancel{min-height:38px;border:1px solid #ffffff21;color:#e5efea;border-radius:12px;cursor:pointer;background:#00191147;padding:0 18px;font:800 11px var(--f);letter-spacing:.07em}
+#rangeGo:not([hidden]){pointer-events:none;position:fixed;inset:42% auto auto 50%;transform:translate(-50%,-50%);color:var(--honey);font:950 72px var(--f);text-shadow:0 4px #07281f,0 8px 18px #02130da8;z-index:15}
+#arcParty:not([hidden]){margin:0 0 12px;border-radius:13px;background:#001d1785;border:1px solid #9ee7ad3d;padding:11px 13px;text-align:left;line-height:1.35}
+#arcParty span{display:block;color:#daeee3;margin-top:4px;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#arcChoices button:disabled{cursor:default;background:#ffffff09;box-shadow:inset 0 0 0 1px #ffffff0e}
+#arcChoices button:disabled:after{display:none}
+#arcChoices button:disabled svg{opacity:.8}
+#arcade #arcFree.partyExit{color:#ffe397}
+#arcade #arcBoard div.first b{color:#a0f8c2}
+#arcade #arcBoard div.first span{color:#a0f8c2}
+#arcade #arcBoard small{overflow-wrap:anywhere}
+#arcade #arcBoard div span{max-width:66%}
+#arcade #arcAgain:disabled{filter:grayscale(1);opacity:.65;cursor:default}
+@media(max-height:470px){
+ #rangeStart{padding:13px 16px}#raceTitle{font-size:22px;margin:3px 0 12px}
+ #raceDial{height:74px;width:74px;margin-bottom:10px}#raceTick{font-size:43px}
+ #raceBays{margin:6px 0 9px}#arcParty:not([hidden]){padding:7px 12px;margin-bottom:6px}
+}
+</style>
 </head><body>
 <div id="liveShots" hidden></div>
 <button id="miniBoard" hidden aria-label="Open live scorecard"></button>
@@ -1344,7 +1377,7 @@ body.rangeGame #windC{cursor:default}
   <label for="nick">YOUR DISPLAY NAME</label>
   <input id="nick" maxlength="14" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Golfer">
   <p id="courseHelp">Up to 4 players. Farthest from the pin plays first. Wrecking your cart costs one stroke.</p>
-  <p id="rangeHelp" hidden>Hit together from separate bays. Tap a friend’s name to watch live or replay their last shot. You can each change targets and wind. Your mic starts off.</p>
+  <p id="rangeHelp" hidden>Hit together from separate bays. Tap a friend’s name to watch live or replay their last shot. The host can start a mini-game for everyone from Games. Your mic starts off.</p>
   <p id="courseVoice">Mic starts off. Voice fades out at 80 yards.</p>
   <p class="fine">Anyone with the link can join. Share only with people you trust. Direct voice connections can reveal your IP address to other players.</p>
   <button class="mbtn pri" id="joinRoom">CREATE ROOM</button>
@@ -1411,6 +1444,15 @@ body.rangeGame #windC{cursor:default}
  <div id="gameStrip" hidden role="status"><span><strong id="gameMode"></strong><small id="gameBall"></small></span><b id="gameValue"></b></div>
  <button id="rangeGames" type="button" aria-haspopup="dialog" aria-label="Range games"><svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4 1h8v2h3v4h-1v1h-2v1h-2v1H9v2h3v2H4v-2h3v-2H6V9H4V8H2V7H1V3h3zM2.5 4.5v1.7l1.5.6V4.5zm11 0H12v2.3l1.5-.6z"/></svg>GAMES</button>
 </div>
+<dialog id="rangeStart" aria-labelledby="raceTitle" aria-describedby="raceHint">
+ <small id="raceHost"></small>
+ <h2 id="raceTitle" tabindex="-1" autofocus></h2>
+ <div id="raceDial"><div id="raceTick" role="status" aria-live="polite"></div></div>
+ <b id="raceHint"></b>
+ <div id="raceBays"></div>
+ <button id="raceCancel" type="button">CANCEL START</button>
+</dialog>
+<div id="rangeGo" role="status" hidden>GO!</div>
 <dialog id="arcade" aria-labelledby="arcTitle">
  <header><div><small id="arcEyebrow">DUMB LUCK GOLF</small><h2 id="arcTitle">Range games</h2></div><button id="arcClose" aria-label="Close games" autofocus>×</button></header>
  <section id="arcResult" hidden>
@@ -1421,6 +1463,7 @@ body.rangeGame #windC{cursor:default}
   <button id="arcAgain">PLAY AGAIN</button>
  </section>
  <section id="arcList">
+  <div id="arcParty" hidden><small></small><span></span></div>
   <div id="arcChoices"></div>
   <p id="arcNote"></p>
  </section>
@@ -3609,7 +3652,7 @@ function validGameState(a){
 let gameRound=null,rangeBests=[null,null,null],gameReturn=null,driveLane=null;
 function gamePacket(){
  if(!gameRound&&!rangeBests.some(Number.isFinite))return;
- return {best:rangeBests,mode:gameRound?.id??-1,n:gameRound?.attempts.length||0,score:gameRound?.value??null};
+ return {round:gameRound?.shared,best:rangeBests,mode:gameRound?.id??-1,n:gameRound?.attempts.length||0,score:gameRound?.value??null};
 }
 function localRangeBest(i,value){
  try{
@@ -3709,10 +3752,11 @@ function setGameBall(){
  RANGE.wind=m.winds[n];rangeTarget(m.targets[n]);
  showScoringRings();practiceWeather();desiredCam(camPos,camTgt);
 }
-function beginRangeGame(id){
+function beginRangeGame(id,shared){
+ if(crew?.party&&(!shared||crew.party.round?.id!==shared))return;
  if(!RANGE.on||menuView||S.state!=='aim'||!rangeModes[id])return;
  gameReturn??={index:RANGE.index,wind:RANGE.wind};
- gameRound={id,attempts:[],value:null,done:false};
+ gameRound={id,shared,attempts:[],value:null,done:false};
  $('arcade').close();gameLayout();setGameBall();snd.click();
 }
 function freeRange(){
@@ -3737,13 +3781,13 @@ function scoreRangeBall(shot){
   r.best=localRangeBest(id,r.value);
  }
 }
-function gamePlayers(i){
+function gamePlayers(i,current){
  const rows=[];
  function add(name,p){
-  if(!validGameState(p))return;
+  if(!validGameState(p)||current&&(p.round!==current||p.mode!==i))return;
   const live=p.mode===i&&p.n<rangeModes[i].targets.length;
   if(p.mode!==i&&p.best[i]===null)return;
-  rows.push({name,score:p.best[i],live,now:p.score,n:p.n});
+  rows.push({name,score:current?p.score:p.best[i],live,now:p.score,n:p.n});
  }
  if(crew?.practice){
   add('You',gamePacket());
@@ -3753,7 +3797,8 @@ function gamePlayers(i){
 }
 function refreshGameBoard(){
  const dialog=$('arcade');
- if(!dialog.open||!crew?.practice)return;
+ if(!dialog.open)return;
+ updatePartyControls();if(!crew?.practice)return;
  if(!$('arcList').hidden){
   for(const [i,el] of [...$('arcChoices').children].entries()){
    const players=gamePlayers(i),top=players.find(a=>a.score!==null);
@@ -3765,13 +3810,22 @@ function refreshGameBoard(){
   return;
  }
  const id=gameRound?.id;if(id==null)return;
- const rows=gamePlayers(id);
+ const current=gameRound.shared,rows=gamePlayers(id,current);
+ if(current){
+  for(const p of crew.peers.values()){
+   if(crew.party.round?.players.includes(p.id)&&p.pos?.games?.round!==current)rows.push({name:p.name,score:null,live:true,n:0,now:null});
+  }
+ }
  const panel=$('arcBoard'),key=JSON.stringify(rows);
  if(panel.dataset.key===key)return;
  panel.dataset.key=key;panel.hidden=rows.length<2;
- const head=document.createElement('small');head.textContent='ROOM BESTS';panel.replaceChildren(head);
+ const head=document.createElement('small'),complete=current&&rows.every(row=>!row.live);
+ const winners=complete?rows.filter(row=>row.score!==null&&row.score===rows[0].score):[];
+ head.textContent=!current?'ROOM BESTS':!complete?'LIVE STANDINGS':winners.length>1?'FINAL  ·  TIE':winners.length===1?'FINAL  ·  '+(rows[0].name==='You'?'YOU WIN':rows[0].name+' WINS'):'FINAL  ·  NO SCORE';
+ panel.replaceChildren(head);
  for(const row of rows){
   const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');
+  if(winners.includes(row))item.className='first';
   name.textContent=row.name+(row.live?'  ·  '+row.n+'/'+rangeModes[id].targets.length:'');
   value.textContent=row.score!==null?gameMark(id,row.score):row.live?gameMark(id,row.now)+' live':'No score';
   item.append(name,value);panel.append(item);
@@ -3792,11 +3846,11 @@ function openGamePicker(){
   const el=document.createElement('button'),best=localRangeBest(i);
   el.dataset.label=m.targets.length+' BALLS'+(best===null?'':'   ·   BEST '+gameMark(i,best));
   el.innerHTML=gameArt(i)+'<span><b>'+m.name+'</b><span>'+m.rule+'</span><small>'+el.dataset.label+'</small></span>';
-  el.onclick=()=>beginRangeGame(i);$('arcChoices').append(el);
+  el.onclick=()=>choosePartyGame(i);$('arcChoices').append(el);
  });
- $('arcNote').textContent=r&&!r.done?'Close to resume. Picking a game starts a new round.':crew?.practice?'Pick the same game to compare your best rounds in this room.':'Play solo or invite friends to compare scores. Personal bests save on this device.';
+ $('arcNote').textContent=r&&!r.done?'Close to resume. Picking a game starts a new round.':crew?.practice?'The host starts each game.':'Play solo or invite friends to compare scores. Personal bests save on this device.';
  if(!dialog.open)dialog.showModal();
- dialog.scrollTop=0;refreshGameBoard();
+ dialog.scrollTop=0;delete dialog.dataset.party;refreshGameBoard();
 }
 function gameRecap(){
  const r=gameRound,i=r.id,m=rangeModes[i],dialog=$('arcade');
@@ -3817,17 +3871,266 @@ function gameRecap(){
  $('arcBoard').hidden=true;delete $('arcBoard').dataset.key;
  $('arcFree').textContent='FREE PRACTICE';
  if(!dialog.open)dialog.showModal();
- dialog.scrollTop=0;refreshGameBoard();
+ dialog.scrollTop=0;delete dialog.dataset.party;refreshGameBoard();
 }
 function initRangeGames(){
- $('rangeGames').onclick=openGamePicker;
- $('arcAgain').onclick=()=>beginRangeGame(gameRound.id);
+ initPartyUI();
+ $('rangeGames').onclick=()=>crew?.party&&gameRound?.done?gameRecap():openGamePicker();
+ $('arcAgain').onclick=()=>choosePartyGame(gameRound.id);
  $('arcOther').onclick=openGamePicker;
- $('arcFree').onclick=freeRange;
- const dismiss=()=>gameRound?.done?freeRange():$('arcade').close();
- $('arcClose').onclick=dismiss;
- $('arcade').oncancel=e=>{e.preventDefault();dismiss();};
+ $('arcFree').onclick=()=>{
+  if(!crew?.party)freeRange();
+  else if(partyLead(crew)&&crew.party.round)endPartyGame(crew);
+  else dismissRangeGames();
+ };
+ $('arcClose').onclick=dismissRangeGames;
+ $('arcade').oncancel=e=>{e.preventDefault();dismissRangeGames();};
 }
+
+// Shared range rounds use existing encrypted presence packets. A room has
+// one coordinator. Only that peer announces a game, rematch or cancellation.
+// No invite changes. Old range links elect their first connected player.
+function partyFirst(seats){
+ return seats.filter(x=>x.order>0).sort((a,b)=>a.order-b.order||a.since-b.since||a.id.localeCompare(b.id))[0]?.id;
+}
+function validPartyOrder(n){return Number.isSafeInteger(n)&&n>=0&&n<=1000000;}
+function validPartyRound(c,at){
+ return !!c&&typeof c.id==='string'&&/^[a-f0-9]{24}$/.test(c.id)&&Number.isInteger(c.mode)&&c.mode>=0&&c.mode<rangeModes.length&&
+  Number.isSafeInteger(c.go)&&c.go>=0&&c.go<=at+5000&&Array.isArray(c.players)&&c.players.length>0&&c.players.length<=4&&
+  c.players.every(id=>typeof id==='string'&&/^[a-f0-9]{24}$/.test(id))&&new Set(c.players).size===c.players.length;
+}
+function partyOffset(sent,heard,reply,arrival){
+ // Subtract host processing time from a round trip before estimating clock skew.
+ const trip=(arrival-sent)-(reply-heard);
+ if(![sent,heard,reply,arrival].every(Number.isSafeInteger)||reply<heard||trip<0||trip>3000)return null;
+ const skew=((heard-sent)+(reply-arrival))*.5;
+ return Math.abs(skew)<90000?skew:null;
+}
+function initRangeParty(r,invite){
+ r.party={order:invite?0:1,host:invite?null:r.id,round:null,ready:null,played:null,deadline:0,discovery:0,wait:0,notice:'',lastPush:0};
+}
+function partyLead(r){return !!r?.party&&r.id===r.party.host;}
+function partyName(r){return partyLead(r)?'You':r.peers.get(r.party.host)?.name||'Host';}
+function partyLocked(r){
+ const a=r?.party,c=a?.round;
+ return !!(c&&c.players.includes(r.id)&&a.played!==c.id);
+}
+function partySeats(r){
+ return [r,...r.peers.values()].map(p=>({id:p.id,since:p.since,order:p.party?.order||0}));
+}
+function partyBlocked(r){
+ if(!r.online||!r.party.host)return 'Connecting to your group…';
+ for(const p of r.peers.values()){
+  if(!p.party)return p.name+' needs to reload the game to join.';
+  if(!p.party.order)return 'Connecting '+p.name+'…';
+  if(!p.pos.active||Date.now()-p.last>6500)return 'Waiting for '+p.name+' to return to the range.';
+ }
+ return '';
+}
+function partyWire(r){
+ const a=r.party;
+ const wire={v:1,order:a.order,ready:a.ready};
+ if(partyLead(r)){
+  wire.round=a.round?{...a.round,players:[...a.round.players]}:null;
+  if(a.round?.go&&a.played!==a.round.id){
+   wire.echo=[];
+   for(const p of r.peers.values())if(p.party?.ready===a.round.id&&p.receipt)wire.echo.push([p.id,...p.receipt]);
+  }
+ }
+ return wire;
+}
+function partyPush(r){
+ r.party.lastPush=Date.now();roomSend(r,'state');
+}
+function updatePartyHost(r){
+ const a=r.party;
+ if(!r.online||!a.discovery)return;
+ const seats=partySeats(r);
+ if(!a.order){
+  if(performance.now()<a.discovery)return;
+  a.order=1+Math.max(0,...seats.map(s=>s.order));seats[0].order=a.order;
+ }
+ const id=partyFirst(seats);
+ if(!id||id===a.host)return;
+ const previous=a.host;
+ a.host=id;a.notice='';
+ // Keep scores when leadership transfers. Convert the old leader's
+ // deadline to this clock before repeating it to the rest of the room.
+ if(id===r.id){
+  if(a.round?.go)a.round={...a.round,go:a.deadline||Date.now()};
+  if(a.round&&!a.round.go)a.wait=Date.now();
+ }else if(previous&&r.peers.has(previous)&&a.round&&!a.round.go){
+  receivePartyRound(r,null);
+ }
+ partyPush(r);
+}
+function hearParty(r,p,m){
+ const packet=m.party;
+ if(!packet||packet.v!==1||!validPartyOrder(packet.order))return;
+ const now=Date.now();
+ p.party={order:packet.order,ready:typeof packet.ready==='string'?packet.ready:null};
+ p.receipt=[m.at,now];
+ updatePartyHost(r);
+ const a=r.party;
+ if(p.id!==a.host||!Object.hasOwn(packet,'round'))return;
+ const c=packet.round;
+ if(c!==null&&!validPartyRound(c,m.at))return;
+ if(c?.go&&a.round?.id===c.id&&!a.deadline){
+  const echo=Array.isArray(packet.echo)&&packet.echo.find(t=>Array.isArray(t)&&t[0]===r.id);
+  const skew=echo?partyOffset(echo[1],echo[2],m.at,now):null;
+  a.deadline=c.go-(skew??0);
+ }
+ receivePartyRound(r,c);
+}
+function closePartyCountdown(){
+ $('rangeStart').close();$('rangeGo').hidden=true;
+}
+function receivePartyRound(r,c){
+ const a=r.party,old=a.round;
+ if(!c&&!old)return;
+ if(c&&c.id===old?.id){
+  if(c.mode!==old.mode||old.go&&!c.go)return;
+  if(old.go&&(old.players.length!==c.players.length||old.players.some(id=>!c.players.includes(id))))return;
+  a.round=c;return;
+ }
+ a.round=c;a.deadline=c?.go||0;a.ready=a.played=null;a.wait=Date.now();a.notice='';
+ closePartyCountdown();
+ if(!c||!c.players.includes(r.id)){
+  if(gameRound?.shared)a.restore=true;
+  return;
+ }
+ a.restore=false;
+}
+function choosePartyGame(id){
+ const r=crew;
+ if(!r?.practice){beginRangeGame(id);return;}
+ if(!partyLead(r)||partyBlocked(r)||partyLocked(r)||!rangeModes[id])return;
+ const c={id:hexBytes(nonce(12)),mode:id,go:0,players:[r.id,...r.peers.keys()]};
+ receivePartyRound(r,c);
+ stepRangeParty(r);partyPush(r);
+}
+function endPartyGame(r,reason=''){
+ if(!partyLead(r)||!r.online)return;
+ receivePartyRound(r,null);r.party.notice=reason;
+ stepRangeParty(r);partyPush(r);
+ if(reason&&S.state==='aim')openGamePicker();
+}
+function clearForParty(){
+ if($('leavePrompt').open||document.hidden)return false;
+ stopWatching();
+ if(menuView)startPlay(true);
+ if(['swing','flight','settle'].includes(S.state))return false;
+ if(S.state==='power'||S.state==='accuracy')cancelMeter();
+ if(S.state!=='aim')return false;
+ for(const id of ['friends','practiceLog','arcade','bag'])if($(id).open)$(id).close();
+ if(SP.open)openSpin(false);
+ endKeyHold();drag=null;if(grab)endGrab(null,true);
+ if(fineInput){fineInput.el.classList.remove('adjusting');fineInput=null;}
+ return true;
+}
+function partyCountdown(r){
+ const a=r.party,c=a.round,box=$('rangeStart');
+ if(!c||!partyLocked(r)||a.ready!==c.id)return;
+ const remaining=a.deadline-Date.now();
+ // Use the shared deadline even between room updates. The periodic check
+ // still releases a tab after sleep or a throttled browser timer.
+ if(c.go&&remaining>0&&a.alarm!==c.id){
+  a.alarm=c.id;
+  setTimeout(()=>{
+   if(crew===r&&r.online&&a.round?.id===c.id)partyCountdown(r);
+  },Math.ceil(remaining));
+ }
+ if(c.go&&remaining<=0){
+  a.played=c.id;
+  closePartyCountdown();$('rangeGo').hidden=false;
+  setTimeout(()=>{if(crew===r&&a.played===c.id)$('rangeGo').hidden=true;},620);
+  snd.click();partyPush(r);return;
+ }
+ if(!box.open&&!$('leavePrompt').open)box.showModal();
+ const members=[r,...r.peers.values()].filter(p=>c.players.includes(p.id));
+ const tick=c.go?String(Math.max(1,Math.min(3,Math.ceil(remaining/1000)))):'';
+ const key=[c.id,a.host,tick,...members.map(p=>p.id+Number(p.party?.ready===c.id))].join('|');
+ if(box.dataset.key!==key){
+  box.dataset.key=key;
+  $('raceHost').textContent=partyLead(r)?'YOU ARE THE HOST':'HOST  ·  '+partyName(r);
+  $('raceTitle').textContent=rangeModes[c.mode].name;
+  if(tick)$('raceTick').textContent=tick;else $('raceTick').innerHTML=gameArt(c.mode);
+  $('raceHint').textContent=tick?'Get ready to swing':'Waiting for the group…';
+  $('raceCancel').textContent=partyLead(r)?'CANCEL START':'LEAVE RANGE';
+  $('raceBays').replaceChildren();
+  for(const p of members){
+   const el=document.createElement('span'),ready=!!c.go||p.party?.ready===c.id;
+   el.classList.toggle('ready',ready);el.textContent=(ready?'✓  ':'')+(p===r?'You':p.name);
+   $('raceBays').append(el);
+  }
+ }
+ $('raceDial').style.setProperty('--elapsed',c.go?Math.min(100,remaining/30)+'%':'0%');
+}
+function stepRangeParty(r){
+ if(!r.online||!r.party)return;
+ updatePartyHost(r);
+ const a=r.party,now=Date.now();
+ if(a.restore&&clearForParty()){a.restore=false;freeRange();}
+ const c=a.round;
+ if(!c||c.go&&(a.played===c.id||!c.players.includes(r.id)))return;
+ if(partyLead(r)&&!c.go){
+  // Include arrivals during warmup, freeze the lineup once the clock starts.
+  c.players=[r.id,...r.peers.keys()];
+  if(now-a.wait>20000){endPartyGame(r,'The group wasn’t ready. Check who’s online and try again.');return;}
+ }
+ if(c.players.includes(r.id)&&a.ready!==c.id&&clearForParty()){
+  claimBay(r);
+  beginRangeGame(c.mode,c.id);a.ready=c.id;
+  partyPush(r);
+ }
+ if(partyLead(r)&&!c.go&&a.ready===c.id&&[...r.peers.values()].every(p=>p.party?.ready===c.id&&p.pos.active)){
+  a.deadline=c.go=Date.now()+3300;
+  partyPush(r);
+ }
+ if((!c.go||now<a.deadline)&&now-a.lastPush>360)partyPush(r);
+ partyCountdown(r);
+}
+function updatePartyControls(){
+ const r=crew,d=$('arcade');
+ if(!d.open)return;
+ const shared=!!r?.party,leader=shared&&partyLead(r),recap=$('arcList').hidden;
+ const banner=$('arcParty');
+ banner.hidden=!shared;
+ if(!shared){
+  $('arcAgain').hidden=!recap;$('arcAgain').disabled=false;$('arcAgain').textContent='PLAY AGAIN';
+  $('arcOther').hidden=!recap;$('arcFree').hidden=false;$('arcFree').classList.remove('partyExit');return;
+ }
+ const a=r.party,blocked=partyBlocked(r),late=a.round&&!a.round.players.includes(r.id);
+ const title=leader?'YOU ARE THE HOST':a.host?'HOST  ·  '+partyName(r):'RANGE PARTY';
+ const msg=blocked||a.notice||(leader?'Choose a game to start a countdown for everyone.':
+  late?'Game in progress. You’ll join the next countdown.':'The host picks the game. You’ll join automatically.');
+ const key=[title,msg,recap,leader,!!a.round,!!blocked,gameRound?.done].join('|');
+ if(d.dataset.party===key)return;
+ d.dataset.party=key;
+ banner.firstElementChild.textContent=title;banner.lastElementChild.textContent=msg;
+ for(const el of $('arcChoices').children)el.disabled=!leader||!!blocked;
+ $('arcNote').textContent=leader&&a.round?'Selecting another game restarts the whole group.':'';
+ $('arcAgain').hidden=!leader||!recap;$('arcAgain').disabled=!!blocked;
+ $('arcAgain').textContent='REMATCH FOR EVERYONE';
+ $('arcOther').hidden=!leader||!recap;
+ $('arcFree').hidden=false;
+ $('arcFree').classList.toggle('partyExit',!!(leader&&a.round));
+ $('arcFree').textContent=leader&&a.round?'END FOR ALL':gameRound?.done?'BACK TO RANGE':gameRound?'RESUME':'BACK TO RANGE';
+ $('arcClose').setAttribute('aria-label','Back to range');
+}
+function dismissRangeGames(){
+ if(crew?.party){$('arcade').close();return;}
+ if(gameRound?.done)freeRange();else $('arcade').close();
+}
+function initPartyUI(){
+ $('rangeStart').oncancel=e=>e.preventDefault();
+ $('raceCancel').onclick=()=>{
+  if(!crew?.party)return;
+  if(partyLead(crew))endPartyGame(crew);
+  else askLeave();
+ };
+}
+
 
 function markerTexture(yd,active){
  const c=document.createElement('canvas');c.width=288;c.height=144;const ctx=c.getContext('2d');
@@ -5339,7 +5642,7 @@ function updateHUD(){
  if(pt&&S.state==='aim')showGrades();
  ui.swing.dataset.turn='';ui.swing.classList.remove('watchTurn');ui.swing.removeAttribute('aria-label');
  const lab={aim:S.inspect?'BACK TO BALL':'SWING',power:'SET POWER',accuracy:'STRIKE'}[S.state];
- ui.swing.textContent=lab||(['swing','flight','settle'].includes(S.state)?(pt?puttPace(S.lockP):Math.round(S.lockP*100)+'% POWER'):'SWING');
+ ui.swing.textContent=gameRound?.shared&&gameRound.done&&S.state==='aim'?'RESULTS':lab||(['swing','flight','settle'].includes(S.state)?(pt?puttPace(S.lockP):Math.round(S.lockP*100)+'% POWER'):'SWING');
  updateMeter();
  ui.swing.classList.toggle('off',!lab);ui.swing.setAttribute('aria-disabled',String(!lab));ui.swing.classList.toggle('act',S.state==='power'||S.state==='accuracy');
  updatePin();
@@ -5392,6 +5695,10 @@ function stepSwing(dt){
 }
 
 function swingAction(){
+ if(crew?.party){
+  if(partyLocked(crew)||crew.party.restore)return;
+  if(gameRound?.done&&S.state==='aim'){gameRecap();return;}
+ }
  if(grab)return;
  if(drag){flushPan();drag=null;}
  if(book.classList.contains('open')&&!S.inspect){expandChart(false);return;}
@@ -9323,7 +9630,7 @@ function roomUI(){
   $(id).disabled=!r.online||r.busy;
  }
  if(!box.open)return;
- $('connection').textContent=!r.online?'Connecting to room…':!r.peers.size?'Send the invite to up to three friends. Your mic starts off.':r.practice?'Tap a name on the range to follow their ball. Everyone can swing at once.':'Full volume within 12 yards. Quiet beyond 80 yards or on another hole.';
+ $('connection').textContent=!r.online?'Connecting to room…':!r.peers.size?'Send the invite to up to three friends. Your mic starts off.':r.practice?(partyLead(r)?'You’re the host. Choose Games on the range to start everyone together.':partyName(r)+' picks the mini-game. You’ll join automatically.'):'Full volume within 12 yards. Quiet beyond 80 yards or on another hole.';
  const players=$('players'),keep=new Set();
  function line(id,name,about,player){
   keep.add(id);
@@ -9341,12 +9648,13 @@ function roomUI(){
   row.querySelector('small').textContent=about;
   if(player)row.querySelector('button').textContent=player.muted?'UNMUTE':'MUTE';
  }
- line(r.id,r.name+(r.leader===r.id?'  ·  YOU  ·  HOST':'  ·  YOU'),r.mic?'Mic on':'Mic off');
+ const host=r.practice?r.party?.host:r.leader;
+ line(r.id,r.name+(host===r.id?'  ·  YOU  ·  HOST':'  ·  YOU'),r.mic?'Mic on':'Mic off');
  for(const p of r.peers.values()){
   const d=voiceDistance(me,p.pos),where=!p.pos.active?'Away':!Number.isFinite(d)?(p.pos.course===COURSE.id?'Hole '+(p.pos.hole+1):'Other course'):Math.round(d)+' yd'+(d>=80?' · Out of range':'');
   const state=p.pc?.connectionState,voice=p.muted?'Muted':p.failed||state==='failed'?'Voice unavailable':state!=='connected'?'Connecting voice…':p.on?'Mic on':'Mic off';
   const about=r.practice&&p.pos.active?stations[p.pos.target].yd+' yd · '+practiceWinds[p.pos.wind][0].toLowerCase():where;
-  line(p.id,p.name+(p.id===r.leader?'  ·  HOST':''),about+' · '+voice,p);
+  line(p.id,p.name+(p.id===host?'  ·  HOST':''),about+' · '+voice,p);
   if(!r.practice)memberSeatUI(r,p,$('member-'+p.id));
  }
  for(const row of Array.from(players.children))if(!keep.has(row.id.slice(7)))row.remove();
@@ -9355,7 +9663,7 @@ function roomSend(r,type,fields={},to){
  if(!r.online)return Promise.resolve();
  const socket=r.socket;
  const data={from:r.id,n:r.name,t:type,to,at:Date.now(),since:r.since,seq:++r.seq,pos:golferLoc(),mic:!!r.mic,...fields};
- if(type==='state'||type==='hello'){if(!r.practice)data.sheet=mySheet(r);
+ if(type==='state'||type==='hello'){if(!r.practice)data.sheet=mySheet(r);else data.party=partyWire(r);
   if(r.id===r.leader)data.allowSkip=r.allowSkip;
   data.shot=playedShot(r);}
  // Serialize sends so candidates cannot overtake their offer.
@@ -9489,6 +9797,7 @@ function handleMember(r,m){
   CART.bump=1;
  }
  p.seq=m.seq;p.pos=m.pos;p.last=Date.now();p.on=m.mic===true;memberUpdate(r,p,m);if(!r.practice)updatePair(r,p);
+ if(r.practice&&(m.t==='hello'||m.t==='state'))hearParty(r,p,m);
  drawKey='';updateVoice(r,p);
  const offer=r.id<p.id&&(!p.pc||['failed','closed'].includes(p.pc.connectionState)||p.pc.connectionState!=='connected'&&Date.now()-p.attempt>25000)&&Date.now()-p.attempt>10000;
  if(offer||['offer','answer','ice'].includes(m.t)){
@@ -9521,6 +9830,7 @@ function roomConnect(r){
   if(m.event==='phx_reply'&&m.ref==='1'){
    if(m.payload?.status!=='ok'){ws.close();return;}
    clearTimeout(timer);r.online=true;r.retries=0;r.ping=r.pong=Date.now();r.last=Date.now();
+   if(r.practice)r.party.discovery=performance.now()+(r.party.order?0:750);
    roomSend(r,'hello');roomUI();return;
   }
   if(m.event!=='broadcast'||m.payload?.event!=='crew'||!r.online)return;
@@ -9532,6 +9842,10 @@ function roomConnect(r){
  ws.onclose=()=>{
   clearTimeout(timer);if(crew!==r||ws!==r.socket)return;
   r.online=false;micOff(r);
+  if(r.practice){
+   r.party.host=null;r.party.discovery=0;r.party.order=0;
+   if(partyLocked(r)){receivePartyRound(r,null);r.party.notice='Reconnecting to your group…';}
+  }
   for(const id of r.peers.keys())removeMember(r,id);
   roomUI();r.retry=setTimeout(()=>roomConnect(r),Math.min(12000,1000*2**r.retries++));
  };
@@ -9544,7 +9858,7 @@ function roomTick(r){
   if(now-r.ping>20000&&r.socket.readyState===1){
    r.ping=now;r.socket.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++r.ref)}));
   }
-  if(r.practice)claimBay(r);
+  if(r.practice){claimBay(r);stepRangeParty(r);}
   const pos=golferLoc(),key=JSON.stringify(pos);
   if(key!==r.previous||now-r.last>2000||S.state==='flight'){r.last=now;r.previous=key;roomSend(r,'state');}
   for(const [id,p] of r.peers){
@@ -9579,7 +9893,8 @@ async function enterRoom(){
    else {S.inRound=true;resetHole(false);}
   }
   const r=crew={...keys,token,practice,bay:0,shotNumber:0,id:hexBytes(nonce(12)),name:cleanNick($('nick').value),since:Date.now(),seq:0,request:0,peers:new Map(),online:false,busy:false,mic:null,out:Promise.resolve(),inbox:Promise.resolve(),retries:0};
-  initCartRule(r,invite);startMatch(r);$('copyRoom').textContent='COPY INVITE LINK';$('roomLink').hidden=true;
+  if(practice)initRangeParty(r,invite);else initCartRule(r,invite);
+  startMatch(r);$('copyRoom').textContent='COPY INVITE LINK';$('roomLink').hidden=true;
   try{history.replaceState(null,'',shareURL(r));}catch{}
   roomUI();roomConnect(r);r.timer=setInterval(()=>{
    if(r.online&&r.peers.size&&!r.practice&&((CART.on&&!CART.passenger)||S.state==='aim'||S.state==='swing')){
@@ -9590,6 +9905,7 @@ async function enterRoom(){
      if(r.previous!==key){r.last=Date.now();r.previous=key;roomSend(r,'state');}
     }
    }
+   if(r.practice&&r.online&&partyLocked(r))partyCountdown(r);
    if(!r.uiTime||Date.now()-r.uiTime>=165){r.uiTime=Date.now();roomTick(r);}
   },60);
  }catch(e){roomError('The room could not open. Reload the game and try again.');}
@@ -9598,6 +9914,7 @@ async function enterRoom(){
 function leaveRoom(keepSeat=false){
  const r=crew;if(!r)return;
  if($('leavePrompt').open)$('leavePrompt').close();
+ if(r.practice)closePartyCountdown();
  clearInterval(r.timer);clearTimeout(r.retry);
  micOff(r,true);roomSend(r,'bye').finally(()=>r.socket?.close());r.online=false;
  for(const id of r.peers.keys())removeMember(r,id);
@@ -9716,7 +10033,7 @@ function startMatch(r){
  $('cardStand').replaceChildren();$('cardResult').textContent='';$('liveShots').replaceChildren();
  if(r.practice){
   rangeBests=[null,null,null];
-  if(gameRound?.attempts.length)beginRangeGame(gameRound.id);
+  if(gameRound)freeRange();
   setPracticeRoom(true);
  }else paintMatch();
 }
