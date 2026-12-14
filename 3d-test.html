@@ -3563,7 +3563,7 @@ function buildNativeScenery(){
 
  // White stakes mark the playable edge. Keep the gap open across water.
  function stake(x,z){
-  if(surf(x,z)==='water')return;
+  if(surf(x,z)==='water'||coast&&Math.abs(x-center(12-z))>r.surface.cliffEdge(12-z))return;
   const y=H(x,z);
   block(0xf8f8ed,x,y+.51,z,.17,1.2,.17);
   block(0x27352d,x,y+.86,z,.18,.11,.18);
@@ -6568,7 +6568,7 @@ function chargeCartStroke(){
 // commits a fall. Look back along the approach for a dry recovery spot.
 function leaveBank(c,kind,fx,fz){
  if(c.passenger||c.repair||c.fall||!c.on)return false;
- const heading=Math.atan2(-fx,fz);
+ const heading=Math.atan2(-fx,fz),cliffPace=kind==='cliff'?7:3.1;
  let safe={x:c.x,z:c.z,h:heading};
  const probe={h:heading,air:false};
  for(let k=1;k<=10;k++){
@@ -6581,7 +6581,7 @@ function leaveBank(c,kind,fx,fz){
   const nav=crossing(c);
   if(nav&&nav.gap>=0&&nav.gap<12)safe.h=Math.atan2(nav.b.x-safe.x,nav.sign*Math.max(2,nav.gap+3));
  }
- c.fall={kind,safe,x:c.x,z:c.z,y:c.y,t:0,fx,fz,pace:Math.max(3.1,Math.min(7,Math.abs(c.v)*.55))};
+ c.fall={kind,safe,x:c.x,z:c.z,y:c.y,t:0,fx,fz,pace:Math.max(cliffPace,Math.min(kind==='cliff'?12.5:7,Math.abs(c.v)*.55))};
  c.v=c.vy=c.throttle=c.steer=c.slip=c.bump=c.damageUntil=0;
  c.contact='';c.air=false;c.lens=null;
  if(c.hunt)c.hunt.park=0;
@@ -6594,12 +6594,13 @@ function bankRecovery(c,dt){
  const t=Math.min(1.15,f.t),travel=f.pace*Math.min(.94,t);
  c.x=f.x+f.fx*travel;c.z=f.z+f.fz*travel;
  const surface=Math.max(WLEVEL,H(c.x,c.z));
- c.y=Math.max(surface-.68,f.y-11.5*t*t);
+ const stop=cliff&&surface>WLEVEL+.02?surface+.32:surface-.68;
+ c.y=Math.max(stop,f.y-13*t*t);
  c.pitch=(f.fx*Math.sin(c.h)-f.fz*Math.cos(c.h))*Math.min(.94,1.45*t);
  c.roll=.21*Math.sin(t*3.5);
  CARTM.root.position.set(c.x,c.y,c.z);
  CARTM.root.rotation.set(c.roll,Math.PI/2-c.h,c.pitch);
- if(!f.splash&&(c.y<=surface+.03||t>=1.15)){
+ if(!f.splash&&(c.y<=Math.max(stop,surface)+.03||t>=1.15)){
   f.splash=true;
   if(!cliff||surface<=WLEVEL+.02){FXD.splash(c.x,surface,c.z);snd.splash();}
   else{snd.thud();emit(14,c.x,surface+.1,c.z,{cols:CL.dirt,sp:2,up:2.4,g:8,life:.6,size:.19});}
