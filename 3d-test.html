@@ -664,8 +664,7 @@ body.targeting #book.open{left:auto;right:10px;transform:none;width:min(24vw,cal
 .peerBall b{max-width:95px;overflow:hidden;text-overflow:ellipsis;font-weight:800}
 .peerBall small{color:var(--pc);font:900 15px/10px system-ui}
 .peerBall small:empty,.peerBall[data-mode=edge] i,.peerBall[data-mode=aside] i,.peerBall[data-mode=guard] i{display:none}
-.peerBall[data-mode=flying] i{width:18px;height:18px;left:-9px;top:-9px}
-.peerBall[data-mode=flying] i:before{inset:4px}
+.peerBall[data-mode=flying] i{display:none}
 .peerBall[data-mode=edge] span{opacity:.88}
 body.watching .peerBall,body.showChart .peerBall{display:none}
 
@@ -12791,7 +12790,8 @@ function poseFriend(p,dt,playing,watching){
   }
   state.swingT=Math.min(state.motion.hit,Math.max(info[2],state.swingT+dt));
  }else if(q.phase==='flight'&&state.motion&&!drive){
-  state.swingT=Math.min(state.motion.hit+state.motion.follow+1.5,Math.max(state.motion.hit,state.swingT+dt));
+  const phase=watching&&spectator?.f?state.motion.hit+spectator.time:Math.max(state.motion.hit,state.swingT+dt);
+  state.swingT=Math.min(state.motion.hit+state.motion.follow+1.5,phase);
  }else{state.motion=null;state.swingT=-1;}
  a.phase=windup?'swing':q.phase;
  state.swingArc=state.motion?swingValue(state.motion,state.swingT):0;
@@ -12867,7 +12867,7 @@ function moveFriends(dt){
  const placed=[];
  for(const p of crew.peers.values()){
   const pos=p.pos,d=voiceDistance(me,pos),driving=pos.driving===true;
-  const watching=spectator?.waiting&&spectator.peer===p;
+  const watching=atImpact(spectator)&&spectator.peer===p;
   const playing=turn?.peer===p||pos.busy===true||crew.practice;
   if(p.proxy)p.proxy.seated.visible=false;
   const shown=watching||Number.isFinite(d)&&!menuView&&S.state!=='flyover'&&S.state!=='done'&&now-p.last<6000;
@@ -14077,13 +14077,15 @@ function settledShared(out){
 function createTrace(tint){
  const fallback=new THREE.MeshBasicMaterial({color:0xffffff,fog:false,toneMapped:false});
  const sphere=new THREE.Mesh(new THREE.SphereGeometry(BALL_VISUAL,32,24),fallback);
- const halo=new THREE.Mesh(new THREE.SphereGeometry(.097,12,9),new THREE.MeshBasicMaterial({color:tint,side:THREE.BackSide,toneMapped:false,fog:false}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(BALL_VISUAL,32,20),new THREE.MeshBasicMaterial({color:0x132635,side:THREE.BackSide,toneMapped:false,fog:false}));
  sphere.add(halo);
+ const shade=shadow.clone(false);shade.material=shadow.material.clone();
+ shade.visible=false;scene.add(shade);
  const geom=new THREE.BufferGeometry(),c=new THREE.Color(tint);
  const line=rangeTrace(geom,c);
  line.frustumCulled=false;
  scene.add(line,sphere);sphere.visible=line.visible=false;
- return {sphere,halo,line,fallback,dispose(){scene.remove(line,sphere);sphere.material=fallback;for(const m of [sphere,halo,line]){m.geometry.dispose();m.material.dispose();}}};
+ return {sphere,halo,line,shade,fallback,dispose(){scene.remove(line,sphere,shade);shade.material.dispose();sphere.material=fallback;for(const m of [sphere,halo,line]){m.geometry.dispose();m.material.dispose();}}};
 }
 function dropFlight(p){
  if(spectator?.peer===p)stopWatching();
@@ -14216,11 +14218,15 @@ function watchSetup(w,dt){
  w.lie=b;
  const rot=Number.isFinite(q.rot)?q.rot:0,dx=Math.sin(rot),dz=-Math.cos(rot);
  const cam=w.cam,drive=q.driving,x=drive?q.x:b.x,z=drive?q.z:b.z;
- const y=drive?q.y:surfaceContact(x,z),back=drive?7.8:5.2;
- const cx=x-dx*back+dz*1.95,cz=z-dz*back-dx*1.95;
+ const portrait=!drive&&q.clubId!==PUTTER&&camera.aspect<.75;
+ const y=drive?q.y:surfaceContact(x,z),back=drive?7.8:portrait?6:5.2;
+ // Keep the launch corridor clear of the golfer’s follow-through.
+ const offset=drive||q.clubId===PUTTER?1.95:-.95;
+ const cx=x-dx*back+dz*offset,cz=z-dz*back-dx*offset;
  cam.aspect=camera.aspect;cam.fov=49;cam.updateProjectionMatrix();
  w.goal??=new THREE.Vector3();w.goal.set(cx,Math.max(y+(drive?3.8:2.28),H(cx,cz)+1.7),cz);
- spectatorView(w,dt,x+(drive?0:dz*.42),y+.89,z-(drive?0:dx*.42),x+dx*1.9,y+.89,z+dz*1.9,9);
+ const side=drive?0:portrait?.71:.42;
+ spectatorView(w,dt,x+dz*side,y+.89,z-dx*side,x+dx*1.9,y+.89,z+dz*1.9,9);
  if(crew.practice)$('tvMode').textContent='LIVE  /  '+practiceCaption(q);
  const target=crew.practice?stations[q.target]:CUP;
  const distance=Math.hypot(target.x-b.x,target.z-b.z);
@@ -14247,22 +14253,90 @@ function stopWatching(){
  resetViewer();$('follow').classList.remove('orbiting');spectator=null;document.body.classList.remove('watching');if($('follow').open)$('follow').close();
  drawKey='';
 }
+// Sweep the sightline after camera smoothing. Sliding toward the ball along
+// that ray keeps its screen position stable when we pass a tree or tower.
+function clearFlightLens(w,pt,dt){
+ const eye=w.cam.position,dx=eye.x-pt.x,dy=eye.y-pt.y,dz=eye.z-pt.z;
+ const length=Math.hypot(dx,dy,dz);
+ w.freeEye??=new THREE.Vector3();
+ w.freeEye.copy(eye);
+ const n=Math.min(38,Math.ceil(length/.75));
+ let limit=1;
+ for(let i=1;i<=n;i++){
+  const k=i/n,d=length*k;
+  if(d<1.45)continue;
+  const x=pt.x+k*dx,y=pt.y+k*dy,z=pt.z+k*dz;
+  if(y<H(x,z)+.28||route?.surface.solid(x,z,y-.5,y+.5,.48)){
+   limit=Math.max(1.25,d-1.15)/length;break;
+  }
+ }
+ w.clearance=Math.min(limit,(w.clearance??1)+dt*1.6);
+ if(w.clearance<1)eye.lerpVectors(pt,w.freeEye,w.clearance);
+}
+// Delay the live camera by one small buffer instead of repeatedly reaching
+// the latest sample and freezing there. Never draw an unplayed part of a shot.
+function liveShotTime(f,t,dt){
+ if(f.end)return Math.min(f.duration,t+dt*(1+Math.min(1.1,Math.max(0,f.duration-t-.25)*.56)));
+ const ahead=f.duration-t;
+ if(!t&&ahead<.16&&performance.now()-f.received<310)return 0;
+ const rate=THREE.MathUtils.clamp(1+(ahead-.21)*1.45,.68,1.85);
+ return Math.min(f.duration,t+dt*rate);
+}
+function atImpact(w){
+ return w?.waiting||!!(w?.f&&!w.replay&&w.f.club!==PUTTER&&w.time<.85&&w.peer.pos?.phase==='flight');
+}
+// Start in the same position as the setup lens. Let the ball travel away
+// from the club, then ease out to show the arc against the fairway.
+function liveFlightLens(w,dt,pt,base,dir){
+ const cam=w.cam,t=w.time,smooth=THREE.MathUtils.smoothstep;
+ const air=Math.max(0,pt.y-surfaceContact(pt.x,pt.z)-BALL_VISUAL);
+ const travel=Math.hypot(pt.x-base.x,pt.z-base.z);
+ const launch=smooth(t,0,.56),chase=RM?1:smooth(t,.12,.88);
+ const lift=RM?0:smooth(air,.35,12);
+ const low=1-smooth(air,.04,2.6);
+ if(air>.5)w.airborne=true;
+ const land=w.airborne||t>1.15?low:0;
+ w.roll=THREE.MathUtils.lerp(w.roll||0,land,1-Math.exp(-5*dt));
+ const settle=w.roll,wide=Math.min(1,cam.aspect*1.25);
+ const back=(cam.aspect<.75?6:5.2)+(7.4+lift*4.2-settle*6.2)*launch;
+ const side=-.95-(3.4+lift*6.2-settle*2.6)*launch*wide*smooth(t,.48,1.65);
+ const height=2.26+launch*(2.7+lift*(3.8-6.2*(1-smooth(t,.85,2.1)))-settle*2.7);
+ const x=THREE.MathUtils.lerp(base.x,pt.x,chase)-dir.x*back+dir.z*side;
+ const z=THREE.MathUtils.lerp(base.z,pt.z,chase)-dir.z*back-dir.x*side;
+ const y=THREE.MathUtils.lerp(base.y,pt.y,chase)+height;
+ w.goal??=new THREE.Vector3();
+ w.goal.set(x,Math.max(H(x,z)+1.25,y),z);
+ const lead=1.9+launch*(2.7+lift*2.1-settle*3.6);
+ const lateral=(cam.aspect<.75?.71:.42)*(1-launch);
+ const rise=smooth(travel,0,9);
+ const lookY=pt.y+.86*(1-rise)-4.1*lift+.18*settle;
+ cam.fov=49+launch*(7-settle*5);cam.updateProjectionMatrix();
+ if(w.freeEye)cam.position.copy(w.freeEye);
+ spectatorView(w,dt,pt.x,pt.y+.12,pt.z,pt.x+dir.x*lead+dir.z*lateral,lookY,pt.z+dir.z*lead-dir.x*lateral,RM?16:9);
+ clearFlightLens(w,pt,dt);
+}
+
 function followView(w,dt){
  const f=w.f,cam=w.cam,putt=f.club===PUTTER;
- w.time=Math.min(f.duration,w.time+dt*(w.replay?1:Math.min(1.6,1+Math.max(0,f.duration-w.time-.25)*.45)));
+ w.time=w.replay?Math.min(f.duration,w.time+dt):liveShotTime(f,w.time,dt);
  const t=w.time,pt=sampleXYZ(f,t,tracePoint),base=sampleXYZ(f,0,traceStart);
  if(!w.dir){
   const d=sampleXYZ(f,Math.min(.35,f.duration),traceDir).sub(base);d.y=0;
   if(d.length()>.001)w.dir=d.clone().normalize();
  }
- const dir=w.dir||traceDir.set(0,0,-1);
- const near=putt&&!RM?1-THREE.MathUtils.smoothstep(distTo(pt.x,pt.z),.18,2.95):0;
- const up=Math.max(0,pt.y-surfaceContact(pt.x,pt.z)),back=putt?3.55-2.35*near:Math.min(16,6+up*.32),side=back*(putt?.38:.24);
- cam.aspect=camera.aspect;cam.fov=putt?48:56;cam.updateProjectionMatrix();
- const xx=pt.x-dir.x*back-dir.z*side,zz=pt.z-dir.z*back+dir.x*side;
- const yy=Math.max(H(xx,zz)+1.1,pt.y+(putt?1.85-.76*near:3.2+up*.18));
- w.goal??=new THREE.Vector3();w.goal.set(xx,yy,zz);
- spectatorView(w,dt,pt.x,pt.y+.12,pt.z,pt.x+dir.x*(putt?.4-.36*near:1.2),pt.y+.12*(1-near)+near*(Math.max(pt.y,CUPH)-pt.y),pt.z+dir.z*(putt?.4-.36*near:1.2),12);
+ const yaw=w.peer.pos.rot||0;
+ const dir=w.dir||traceDir.set(Math.sin(yaw),0,-Math.cos(yaw));
+ cam.aspect=camera.aspect;
+ if(!putt)liveFlightLens(w,dt,pt,base,dir);
+ else{
+  const near=RM?0:1-THREE.MathUtils.smoothstep(distTo(pt.x,pt.z),.18,2.95);
+  const back=3.55-2.35*near,side=back*(.38-.24*near);
+  cam.fov=48;cam.updateProjectionMatrix();
+  const xx=pt.x-dir.x*back-dir.z*side,zz=pt.z-dir.z*back+dir.x*side;
+  const yy=Math.max(H(xx,zz)+1.1,pt.y+1.85-.76*near);
+  w.goal??=new THREE.Vector3();w.goal.set(xx,yy,zz);
+  spectatorView(w,dt,pt.x,pt.y+.12,pt.z,pt.x+dir.x*(.4-.36*near),pt.y+.12*(1-near)+near*(Math.max(pt.y,CUPH)-pt.y),pt.z+dir.z*(.4-.36*near),12);
+ }
  const dist=Math.hypot(pt.x-base.x,pt.z-base.z);
  let info=putt?(dist*3).toFixed(1)+' FT':Math.round(dist)+' YD';
  if(f.end&&w.time>=f.duration){
@@ -14479,6 +14553,33 @@ function directGroupView(r){
  if($('tvMode').textContent!==mode)$('tvMode').textContent=mode;
 }
 
+// Scale only the rendered mesh. The trace, collisions and reported lie all
+// keep using the transmitted coordinates. The thin rim separates it from clouds.
+function sizeFriendBall(trace,cam,selected,putt,nearHole,below,t){
+ const {sphere,halo,shade}=trace,v=sphere.position;
+ const radius=BALL_VISUAL,px=v.distanceTo(cam.position)*2*Math.tan(cam.fov*Math.PI/360)/innerHeight;
+ const ground=surfaceContact(v.x,v.z);
+ const air=Math.max(0,v.y-ground-radius);
+ const clear=THREE.MathUtils.smoothstep(air,.015,.8);
+ const launch=THREE.MathUtils.smoothstep(t,0,.21);
+ const size=selected?9+launch*clear*6:crew.practice?9:10;
+ const minPixels=putt?3.75:nearHole?4:size;
+ const scale=Math.max(sphere.userData.rollScale,px*minPixels/(2*radius));
+ sphere.scale.setScalar(scale);
+ // Preserve contact at the bounce without raising a distant ball off the turf.
+ const lift=putt?(PUTT_SCALE-1)*radius:below||nearHole?0:Math.min(.07,Math.max(0,ground+radius*scale-v.y));
+ v.y+=lift;sphere.userData.lift=lift;
+ halo.visible=!putt&&!nearHole;
+ halo.scale.setScalar(1+px*(selected?1.2:.95)/(radius*scale));
+ shade.visible=sphere.visible&&!below&&!nearHole&&air<9&&ground>WLEVEL&&surf(v.x,v.z)!=='water';
+ if(shade.visible){
+  shade.position.set(v.x,ground+.003,v.z);
+  shade.quaternion.setFromUnitVectors(surfaceUp,surfaceNormal);
+  shade.scale.setScalar(Math.min(3.4,scale+Math.min(1.5,air*.4)));
+  shade.material.opacity=.57/(1+air*.7);
+ }
+}
+
 function displayShots(dt){
  if(!crew)return;
  if(crew.followGroup)directGroupView(crew);
@@ -14499,6 +14600,7 @@ function displayShots(dt){
   const live=f.end?f.tail<(crew.practice?2.5:.34):now-f.received<45000;
   const show=selected||(!view&&!menuView&&S.state!=='done'&&S.state!=='flyover'&&live&&sameHole(p)&&Date.now()-p.last<6000);
   if(!crew.practice)p.chip.hidden=!sameHole(p)||(f.end?f.tail>7:!live);
+  p.trace.shade.visible=false;
   sphere.visible=line.visible=show;
   if(!show)continue;
   // Borrow the proxy's cover. A shot trace owns only its fallback material.
@@ -14511,7 +14613,7 @@ function displayShots(dt){
   const v=sampleXYZ(motion,t,sphere.position);
   const putt=motion.club===PUTTER;
   const nearHole=distTo(v.x,v.z)<.125,below=nearHole&&v.y<CUPH+BALL_VISUAL-.001;
-  p.trace.halo.visible=!putt&&!nearHole;
+
   prev.rollScale=putt?PUTT_SCALE:1;
   if(below)v.y+=cupM.position.y;
   else if((!motion.end||t<motion.duration-.08)&&surf(v.x,v.z)!=='water')v.y=seatBall(v.x,v.z,v.y);
@@ -14522,16 +14624,15 @@ function displayShots(dt){
   if(selected&&motion.end==='holed'&&!view.cupSound&&t>=motion.duration-.32){
    view.cupSound=true;snd.cup();
   }
-  if(putt)ballBefore.y-=(PUTT_SCALE-1)*BALL_VISUAL;
+  ballBefore.y-=prev.lift||0;
   if(prev.shot===motion&&t>prev.time&&t-prev.time<.16)spinRollingBall(ballBefore,v,sphere,t-prev.time);
   prev.shot=motion;prev.time=t;
-  const distance=v.distanceTo(cam.position);
-  if(putt)v.y+=(PUTT_SCALE-1)*BALL_VISUAL;
-  sphere.scale.setScalar(Math.max(prev.rollScale,distance*(crew.practice&&!view?5:3.75)*Math.tan(cam.fov*Math.PI/360)*2/(innerHeight*2*BALL_VISUAL)));
   if(t>=motion.duration&&['holed','water','out'].includes(motion.end))sphere.visible=false;
+  sizeFriendBall(p.trace,cam,selected,putt,nearHole,below,t);
   if(putt)line.visible=false;
   if(line.visible)drawRangeTrace(line,motion,t,cam);
-  if(!crew.practice&&!selected&&f.end)line.material.opacity=Math.max(0,1-f.tail/.34);
+  if(selected)line.material.opacity=.77*(1-THREE.MathUtils.smoothstep(view.tail,.04,.55));
+  else if(!crew.practice&&f.end)line.material.opacity=Math.max(0,1-f.tail/.34);
   else line.material.opacity=1;
   if(!selected&&f.tail<.2)drawKey='';
  }
@@ -14709,6 +14810,10 @@ function renderCourse(){
  if(w.f){
   const showPin=w.f.club!==PUTTER;
   flag.visible=pole.visible=showPin;pinGlow.visible=showPin&&curMode()==='night';cupRim.visible=!showPin;
+ }
+ if(!w.waiting&&atImpact(w)&&w.peer.proxy){
+  const actor=w.peer.proxy;
+  actor.g.visible=actor.shade.visible=true;
  }
  if(w.waiting&&w.model){
   // When a passenger is riding in another cart, show that cart as well.
