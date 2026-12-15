@@ -7303,15 +7303,6 @@ function playFX(peak,layers){
  const src=c.createBufferSource();src.buffer=soundBuffer(c,layers,peak);
  src.connect(SFX.master);src.onended=()=>src.disconnect();src.start();
 }
-// Small overlapping patches of turf noise soften as the ball slows.
-// No looping nodes to keep running after a pause or when leaving a match.
-function rollOnGreen(shot,t,speed){
- if(!SFX.ctx||SFX.muted||document.hidden||t<(shot.nextGrain??.06)||speed<.23)return;
- shot.nextGrain=t+.081;
- const k=Math.min(1,speed/3.4);
- playFX(.006+.039*k,[[0,.19,260+155*k,1.6,1,.044],[0,.166,820+340*k,1.35,.32,.032],
-  [.022,.084,1670,1.18,.062,.018]]);
-}
 const snd={
  heartbeat(){
   const c=SFX.ctx;if(!c||SFX.muted)return;
@@ -11807,7 +11798,6 @@ function update(dt){
    spinRollingBall(ballBefore,bp,ball,dt);
   }else if(!(s.outcome==='water'&&i>=s.n-2)){
    bp.y=seatBall(bp.x,bp.z,bp.y);spinRollingBall(ballBefore,bp,ball,dt);
-   if(S.club===PUTTER&&dt>0&&!spectator)rollOnGreen(s,S.playT,ballBefore.distanceTo(bp)/dt);
   if(!done)closeShotPulse(bp);
   }
   if(S.club!==PUTTER&&!s.heardLanding){const last=trPts[trPts.length-1];if(!last||Math.hypot(last.x-ball.position.x,last.y-ball.position.y,last.z-ball.position.z)>0.5){trPts.push({x:ball.position.x,y:ball.position.y,z:ball.position.z,age:0});if(trPts.length>TRN)trPts.shift();}}
@@ -13938,9 +13928,6 @@ function displayShots(dt){
   prev.rollScale=putt?PUTT_SCALE:1;
   if(below)v.y+=cupM.position.y;
   else if((!motion.end||t<motion.duration-.08)&&surf(v.x,v.z)!=='water')v.y=seatBall(v.x,v.z,v.y);
-  if(selected&&putt&&!below&&prev.shot===motion&&t>prev.time){
-   rollOnGreen(view,t,Math.hypot(v.x-ballBefore.x,v.z-ballBefore.z)/(t-prev.time));
-  }
   if(selected&&motion.end==='holed'&&!view.cupSound&&t>=motion.duration-.32){
    view.cupSound=true;snd.cup();
   }
