@@ -988,6 +988,14 @@ body:not(.inMatch) #pauseLeave{display:none!important}
 #match #matchLeave,#follow #tvLeave{flex:none;margin-left:auto;font-size:10px;letter-spacing:.04em;padding:0 10px}
 #tvTop>div,#matchStatus{flex:1;min-width:0}
 #tvName,#tvMode{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:430px){
+ #tvTop{padding:8px 9px 8px 12px;gap:6px}
+ #follow #tvLeave{padding:0 7px;letter-spacing:0}
+ #tvTop small{letter-spacing:.05em}
+ #tvMode{white-space:normal;line-height:1.2}
+ #tvTop b{font-size:15px}
+ #tvName{white-space:normal;overflow-wrap:anywhere;line-height:1.12}
+}
 #leavePrompt{color:#fff;background:linear-gradient(160deg,#173d30,#091c16);width:min(360px,calc(100vw - 32px));box-sizing:border-box;margin:auto;border:1px solid #a7d1be50;box-shadow:0 22px 55px #0006;border-radius:21px;padding:23px;text-align:left;max-height:92dvh;overflow:auto}
 #leavePrompt::backdrop{background:#020f0bc2}
 #leavePrompt small{font:800 10px var(--f);letter-spacing:.17em;color:#ffdb81}
@@ -7541,6 +7549,7 @@ function updateMeter(){
 }
 function showToast(on){$('toast').style.display=on?'block':'none';}
 function resetHole(randomWind){
+ if(crew)crew.followGroup=null;
  hideHonor();
  S.lastPower=null;
  CART.health=100;CART.scars=0;CART.fall=null;CART.repair=0;CART.damageUntil=0;CART.riderHealth=null;
@@ -12214,7 +12223,9 @@ function update(dt){
  }else if(S.state==='settle'){S.timer-=dt;if(S.timer<=0){const o=S.pending;showToast(false);if(daily)pinResult();else if(RANGE.on)rangeRetee();else if(o==='out')setupLie(S.prev.x,S.prev.z,false);else if(o==='water'){
     const drop=route?.base.drop,dropX=drop?route.surface.center(drop):0,canDrop=drop&&12-S.prev.z<drop&&12-ball.position.z>=drop&&surf(dropX,12-drop)!=='water';
     setupLie(canDrop?dropX:S.prev.x,canDrop?12-drop:S.prev.z,false);
-   }else if(o==='holed')showCard();else if(!cartTry())setupLie(ball.position.x,ball.position.z,false);}}
+   }else if(o==='holed')showCard();else if(!cartTry())setupLie(ball.position.x,ball.position.z,false);
+   if(!daily&&!RANGE.on)followAfterShot();
+  }}
  else if(S.state==='regroup')checkDeparture();
  else if(S.state==='cart'&&!sharedStep(dt))cartUpdate(dt);
  cartLights();
@@ -13871,9 +13882,7 @@ function checkDeparture(){
  sendPlay();
 }
 function watchNextDrive(){
- if(S.state!=='regroup'||spectator)return;
- const p=nextGolfer(crew)?.peer;
- if(p)watchTurn(p);
+ if(S.state==='regroup'&&!spectator)followAfterShot();
 }
 
 function nextGolfer(r){
@@ -13896,7 +13905,7 @@ function nextGolfer(r){
  // Finish the pending set of shots before giving them another turn.
  const target=Math.max(0,...candidates.filter(c=>c.waiting).map(c=>c.hits));
  if(target){
-  const due=candidates.filter(c=>!c.waiting&&(c.lock||c.hits<target));
+  const due=candidates.filter(c=>!c.waiting&&c.hits<target);
   if(due.length)return due.sort(awayOrder)[0];
  }
  return candidates.sort(awayOrder)[0]||null;
@@ -13997,8 +14006,11 @@ function initMatch(){
   const shooters=[...crew.peers.values()].filter(p=>p.flight?.hole===holeIdx);
   if(shooters.length>1)showMatch();else if(shooters.length)watchShot(shooters[0]);
  };
- installViewer();$('follow').onclose=stopWatching;
- $('tvClose').onclick=$('tvDone').onclick=stopWatching;
+ installViewer();
+ // A close event is queued by the browser and may arrive after a handoff.
+ $('follow').onclose=()=>{if(!$('follow').open&&spectator)exitViewer();};
+ $('follow').oncancel=e=>{e.preventDefault();exitViewer();};
+ $('tvClose').onclick=$('tvDone').onclick=exitViewer;
 }
 
 // Send only samples the shooter has actually played. Milliyard integers
@@ -14194,7 +14206,7 @@ function watchTurn(p,locate=false){
  $('tvMode').textContent=crew.practice?'LIVE  /  '+practiceCaption(p.pos):'LIVE  /  HOLE '+(holeIdx+1);
  $('tvName').textContent=p.name;
  $('tvLine').style.width='0%';$('tvData').textContent='Setting up';
- $('follow').showModal();document.body.classList.add('watching');
+ if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');
 }
 function watchSetup(w,dt){
  const p=w.peer,q=p.pos;
@@ -14217,13 +14229,13 @@ function watchSetup(w,dt){
 }
 
 function watchShot(p){
- if(!p.flight||p.flight.hole!==holeIdx||!['aim','done','cart','menu'].includes(S.state)||grab)return;
+ if(!p.flight||p.flight.hole!==holeIdx||!['aim','done','cart','menu','regroup'].includes(S.state)||grab)return;
  if($('match').open)$('match').close();
  if($('friends').open)$('friends').close();
  cartClearIn();
  const f=p.flight;
  const prior=spectator?.waiting&&spectator.peer===p?spectator.cam:null;
- spectator={peer:p,f,orbit:prior?spectator.orbit:null,cam:prior||camera.clone(),init:!!prior,time:0,tail:0,replay:!!f.end};
+ spectator={peer:p,f,groupView:!!(prior&&spectator.groupView),orbit:prior?spectator.orbit:null,cam:prior||camera.clone(),init:!!prior,time:0,tail:0,replay:!!f.end};
  $('follow').style.setProperty('--pc',p.pcColor);
  $('tvMode').textContent=(f.end?'REPLAY':'LIVE')+'  /  '+(crew.practice?practiceCaption(f):'HOLE '+(holeIdx+1)+'  ·  SHOT '+f.no);
  $('tvName').textContent=p.name+'  ·  '+CLUBS[f.club].name;
@@ -14231,6 +14243,7 @@ function watchShot(p){
 }
 function stopWatching(){
  if(!spectator)return;
+ $('tvDone').textContent='BACK TO PLAY';
  resetViewer();$('follow').classList.remove('orbiting');spectator=null;document.body.classList.remove('watching');if($('follow').open)$('follow').close();
  drawKey='';
 }
@@ -14408,8 +14421,67 @@ function displayFriendBalls(){
  }
 }
 
+// Follow only the remaining swings in this group. Never start on room join,
+// after a replay, while driving, or when a player has just closed the viewer.
+function followAfterShot(){
+ if(!crew||crew.practice||daily||RANGE.on)return;
+ crew.followGroup=driveGroup(crew)?{hole:holeIdx,turn:completedSwings(mySheet(crew))}:null;
+}
+function exitViewer(){
+ if(crew)crew.followGroup=null;
+ stopWatching();
+}
+function directGroupView(r){
+ const pass=r.followGroup;
+ if(!pass)return;
+ const w=spectator;
+ if(menuView||S.paused||grab||$('friends').open||$('match').open||$('leavePrompt').open)return;
+ if(pass.hole!==holeIdx||!['regroup','aim','done'].includes(S.state)||!r.online){
+  if(w?.groupView)stopWatching();
+  if(r.online||!r.recoverDrive)r.followGroup=null;
+  return;
+ }
+ if(w&&!w.groupView)return;
+ const group=driveGroup(r);
+ if(group?.rejoining){if(w)stopWatching();return;}
+ const p=w?.peer,live=p&&r.peers.get(p.id)===p&&sameHole(p)&&Date.now()-p.last<=6500;
+ // Let the actual bounce and roll finish on screen. If the final packet
+ // never arrived, a fresh score or a departure still releases the camera.
+ if(live&&w.f&&w.f===p.flight){
+  const f=w.f;
+  if(f.end?w.tail<.42&&performance.now()-f.endedAt<2000:p.sheet.playing)return;
+ }
+ if(!group){
+  r.followGroup=null;
+  if(w)stopWatching();
+  return;
+ }
+ const next=nextGolfer(r);
+ if(!next?.peer){
+  if(w)stopWatching();
+  if(next||S.state!=='regroup')r.followGroup=null;
+  return;
+ }
+ const golfer=next.peer;
+ // The preceding golfer can still own the turn briefly during the result toast.
+ if(completedSwings(golfer.sheet)>=pass.turn){
+  if(w)stopWatching();
+  return;
+ }
+ if(!live||p!==golfer||w.f&&w.f!==golfer.flight){
+  if(w){resetViewer();$('follow').classList.remove('orbiting');}
+  watchTurn(golfer);
+  if(!spectator||spectator.peer!==golfer)return;
+  spectator.groupView=true;
+  $('tvDone').textContent='EXIT VIEW';
+ }
+ const mode='LIVE · '+group.ready+'/'+group.total+' READY';
+ if($('tvMode').textContent!==mode)$('tvMode').textContent=mode;
+}
+
 function displayShots(dt){
  if(!crew)return;
+ if(crew.followGroup)directGroupView(crew);
  const now=performance.now();
  if(spectator?.waiting)watchSetup(spectator,dt);
  else if(spectator)followView(spectator,dt);
