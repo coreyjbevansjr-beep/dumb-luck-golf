@@ -1634,8 +1634,32 @@ body:not(.inMatch):has(#cartUI:not(.hidden)) #tr #menuBtn{width:96px;height:39px
  #spinWrap{height:clamp(92px,calc(100dvh - 235px),150px)}
  #bigBall{width:auto;height:calc(100% - 24px);aspect-ratio:1}
 }
+body.regroup #hud,body.regroup #fly,body.watching #driveWait,body.showChart #driveWait{display:none!important}
+#driveWait:not([hidden]){
+ position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);
+ width:min(480px,100vw - 24px);box-sizing:border-box;z-index:9;display:flex;gap:10px;align-items:center;
+ background:linear-gradient(120deg,#0a3027f7,#071e1bf7);border:1px solid #ffe08c5c;border-radius:18px;
+ box-shadow:0 7px 28px #001a1744;color:#fff8ec;text-align:left;font-family:var(--f);padding:10px 10px 10px 16px
+}
+#driveWait div{flex:1;min-width:0}
+#driveCount{display:block;font-size:17px;line-height:1.2;font-weight:850;letter-spacing:-.02em}
+#driveNote{display:block;color:#c1dcd0;font:600 12px/1.28 var(--f);margin-top:4px}
+#driveWatch:not([hidden]){max-width:44%;min-width:100px;padding:9px 14px;min-height:52px;border-radius:11px;
+ background:linear-gradient(#ffe8a0,#fac453);border:1px solid #ffecbe;color:#092a22;cursor:pointer;
+ display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-content:center;gap:4px;text-align:left;touch-action:manipulation}
+#driveWatch small{display:flex;align-items:center;gap:5px;font:900 10px/1 var(--f);letter-spacing:.11em}
+#driveWatch small:before{content:'';border-left:7px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent}
+#driveName{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:850 15px/1.13 var(--f)}
+#driveWatch:active{filter:brightness(1.12)}
+@media(max-width:395px),(max-height:440px){#driveWait:not([hidden]){padding:8px 8px 8px 12px;gap:7px;bottom:calc(env(safe-area-inset-bottom) + 8px)}
+ #driveCount{font-size:15px}#driveNote{font-size:11px}#driveWatch:not([hidden]){padding:8px 10px;min-width:84px}#driveName{font-size:13px}}
+@media(max-height:410px){body.regroup #miniBoard{visibility:hidden}}
 </style>
 </head><body class="openingCourse">
+<section id="driveWait" aria-label="Waiting for the group" hidden>
+ <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
+ <button id="driveWatch" type="button"><small>WATCH</small><b id="driveName"></b></button>
+</section>
 <div id="liveShots" hidden></div>
 <button id="miniBoard" hidden aria-label="Open live scorecard"></button>
 <dialog id="bag" aria-labelledby="bagTitle">
@@ -7384,6 +7408,7 @@ function swingAction(){
  if(spectator)return;
  if(S.state==='flyover'){endFly();return;}
  if($('pinPanel').open||$('arcade').open)return;
+ if(S.state==='regroup'){watchNextDrive();return;}
  if(daily&&S.state==='aim'&&daily.day!==easternDate()){startDailyPin();return;}
  if(crew&&S.state==='aim'){
   const next=nextGolfer(crew);
@@ -9360,6 +9385,7 @@ let menuView=null,menuReturn='aim',menuParent='main';
 const MENUP={main:'mMain',courses:'mCoursesP',gear:'mGearP',pause:'mPauseP'};
 function setPlayUI(on){for(const id of ['hud','pill','tr'])$(id).classList.toggle('hidden',!on);if(!on)$('cartUI').classList.add('hidden');}
 function showMenu(view){
+ if(S.state==='regroup')drawDriveWait(null);
  hideHonor();
  const lobbyReturn=guide?.lobby;
  if(guide)closeGuide();
@@ -9385,6 +9411,11 @@ function showMenu(view){
 }
 function hideMenu(){if(guide)closeGuide();$('menu').classList.add('hidden');menuView=null;setPlayUI(true);}
 function startPlay(resume){hideMenu();S.homeOpen=false;golfer.visible=true;
+ if(resume&&S.inRound&&menuReturn==='regroup'){
+  S.state='regroup';const group=driveGroup(crew);
+  if(group)drawDriveWait(group);else checkDeparture();
+  return;
+ }
  if(resume&&S.inRound&&menuReturn==='cart'&&CART.on){S.state='cart';cartUI(true);CART.lens=null;CART.switching=true;return;}
  if(resume&&S.inRound&&['aim','power','accuracy'].includes(menuReturn)){S.state='aim';S.power=0;updateDots();updateHUD();return;}
  if(resume&&S.inRound&&menuReturn==='done'){S.state='done';$('card').style.display='flex';return;}
@@ -10143,7 +10174,7 @@ window.addEventListener('keydown',e=>{
   }
   return;
  }
- if(S.state==='cart'||S.state==='done'){
+ if(S.state==='cart'||S.state==='done'||(S.state==='regroup'&&k==='Escape')){
   if(k==='Escape'&&!e.repeat){e.preventDefault();showMenu('pause');}
   return;
  }
@@ -11253,6 +11284,10 @@ function cartTry(){
  if(RANGE.on||(CART_AUTOSKIP&&maySkipCart()&&!rider())||S.pending!=='rest'||S.club===PUTTER)return false;
  const b=ball.position,o=S.prev;if(!o||Math.hypot(b.x-o.x,b.z-o.z)<35)return false;
  if(!cartReach(o.x,o.z,b.x,b.z))return false;
+ if(crew&&!crew.practice&&(crew.peers?.size||crew.recoverDrive)){
+  const group=driveGroup(crew);
+  if(group){waitForDrive(group);return true;}
+ }
  cartStart(o.x,o.z);return true;}
 function cartStart(ox,oz){CART.tookOver=false;CART.bumpTime=0;CART.fall=null;CART.repair=0;if(crew)for(const p of crew.peers.values())p.contactReady=false;CART.damageUntil=0;CART.riderHealth=null;
  const b=ball.position,C=CART;celClear();S.swingT=-1;arms.rotation.set(0,0,0);dots.visible=false;land.visible=false;if(SP.open)openSpin(false);showToast(false);
@@ -12180,6 +12215,7 @@ function update(dt){
     const drop=route?.base.drop,dropX=drop?route.surface.center(drop):0,canDrop=drop&&12-S.prev.z<drop&&12-ball.position.z>=drop&&surf(dropX,12-drop)!=='water';
     setupLie(canDrop?dropX:S.prev.x,canDrop?12-drop:S.prev.z,false);
    }else if(o==='holed')showCard();else if(!cartTry())setupLie(ball.position.x,ball.position.z,false);}}
+ else if(S.state==='regroup')checkDeparture();
  else if(S.state==='cart'&&!sharedStep(dt))cartUpdate(dt);
  cartLights();
  if(splash.userData.t!==undefined){splash.userData.t+=dt;const t=splash.userData.t;splash.scale.setScalar(1+t*4);splash.material.opacity=Math.max(0,0.8-t);if(t>1)splash.userData.t=undefined;}
@@ -12955,7 +12991,7 @@ function voiceDistance(a,b){
 }
 function golferLoc(){
  const state=menuView?menuReturn:S.state;
- const p=CART.on?CART:S.prev&&['swing','flight','settle'].includes(state)?S.prev:ball.position;
+ const p=CART.on?CART:S.prev&&['swing','flight','settle','regroup'].includes(state)?S.prev:ball.position;
  const round=n=>Math.round(n*1000)/1000;
  const range=crew?.practice;
  return {...(range?{games:gamePacket(),bay:crew.bay,target:RANGE.index,wind:RANGE.wind,lie:[TEE.x,0]}:cartPacket(state)),busy:['power','accuracy','swing','flight','settle'].includes(state),
@@ -13459,6 +13495,7 @@ function roomConnect(r){
   if(m.event==='phx_reply'&&m.ref==='1'){
    if(m.payload?.status!=='ok'){ws.close();return;}
    clearTimeout(timer);r.online=r.wasOnline=true;r.retries=0;r.ping=r.pong=Date.now();r.last=Date.now();
+   if(r.recoverDrive)r.recoverDrive=Date.now()+1500;
    if(r.practice)r.party.discovery=performance.now()+(r.party.order?0:750);
    roomSend(r,'hello');roomUI();return;
   }
@@ -13470,6 +13507,7 @@ function roomConnect(r){
  };
  ws.onclose=()=>{
   clearTimeout(timer);if(crew!==r||ws!==r.socket)return;
+  if(!r.practice&&r.peers.size)r.recoverDrive=Infinity;
   r.online=false;if(r.mic)r.micPaused=true;micOff(r);
   if(r.practice){
    r.party.host=null;r.party.discovery=0;r.party.order=0;
@@ -13713,6 +13751,7 @@ function startMatch(r){
  }else paintMatch();
 }
 function dropMatch(r){
+ drawDriveWait(null);
  if(r.practice)setPracticeRoom(false);
  stopWatching();if($('match').open)$('match').close();
  document.body.classList.remove('inMatch');$('miniBoard').hidden=true;showTurn(null);
@@ -13777,21 +13816,88 @@ function holeGrid(rows,start){
 function awayOrder(a,b){
  return b.lock-a.lock||b.range-a.range||a.now-b.now||a.last-b.last||a.since-b.since||a.id.localeCompare(b.id);
 }
+// Only completed swings advance the group. Drops and wrecks affect score
+// but never satisfy the next drive. Use the same roster as the turn picker.
+function completedSwings(sheet){
+ return Math.max(0,sheet.now-(sheet.drops||0)-(sheet.playing?1:0));
+}
+function onThisShot(r,pos,sheet){
+ return sheet&&pos?.active&&pos.course===COURSE.id&&pos.hole===holeIdx&&sheet.holes.length===holeIdx-r.start;
+}
+function driveGroup(r){
+ if(!r||r.practice)return null;
+ const now=Date.now(),turn=completedSwings(mySheet(r));
+ if(!turn)return null;
+ // A lost socket clears the local peer list. Wait for the next hello
+ // exchange before treating that as everyone having left.
+ if(r.recoverDrive&&(!r.online||now<r.recoverDrive))return {rejoining:true};
+ let total=1,ready=1;
+ for(const p of r.peers.values()){
+  if(now-p.last>6500||!onThisShot(r,p.pos,p.sheet))continue;
+  total++;
+  if(completedSwings(p.sheet)>=turn)ready++;
+ }
+ return ready===total?null:{ready,total};
+}
+function drawDriveWait(group){
+ const panel=$('driveWait');
+ if(!group){panel.hidden=true;document.body.classList.remove('regroup');return;}
+ const p=group.rejoining?null:nextGolfer(crew)?.peer;
+ const key=group.rejoining?'offline':JSON.stringify([group.ready,group.total,p?.name]);
+ if(!panel.hidden&&panel.dataset.group===key)return;
+ panel.dataset.group=key;
+ const button=$('driveWatch');
+ panel.hidden=false;document.body.classList.add('regroup');
+ $('driveCount').textContent=group.rejoining?'Reconnecting to party':group.ready+' of '+group.total+' ready';
+ $('driveNote').textContent=group.rejoining?'Checking the group…':'Carts unlock when the last ball stops';
+ button.hidden=!p;
+ if(p){
+  $('driveName').textContent=p.name;
+  button.setAttribute('aria-label','Watch '+p.name+' play');
+ }
+}
+function waitForDrive(group){
+ S.state='regroup';
+ cartClearIn();
+ drawDriveWait(group);
+ sendPlay();
+}
+function checkDeparture(){
+ const group=driveGroup(crew);
+ if(group)return;
+ drawDriveWait(null);
+ cartClearIn();
+ if(!cartTry())setupLie(ball.position.x,ball.position.z,false);
+ sendPlay();
+}
+function watchNextDrive(){
+ if(S.state!=='regroup'||spectator)return;
+ const p=nextGolfer(crew)?.peer;
+ if(p)watchTurn(p);
+}
+
 function nextGolfer(r){
  if(!r?.online||r.practice)return null;
  const candidates=[],now=Date.now();
  function consider(id,name,since,pos,sheet,peer){
-  if(!sheet||!pos?.active||pos.course!==COURSE.id||pos.hole!==holeIdx||sheet.holes.length>holeIdx-r.start)return;
+  if(!onThisShot(r,pos,sheet))return;
   const lock=sheet.playing?2:pos.busy?1:0;
   const lie=pos.lie;
   if(!lock&&(!Array.isArray(lie)||lie.length!==2||!lie.every(Number.isFinite)))return;
   const range=lie?Math.round(100*distTo(lie[0],lie[1])):0;
-  candidates.push({id,name,peer,lock,range,now:sheet.now,last:sheet.holes.at(-1)||0,since});
+  candidates.push({id,name,peer,lock,range,waiting:pos.phase==='regroup',hits:completedSwings(sheet),now:sheet.now,last:sheet.holes.at(-1)||0,since});
  }
  consider(r.id,r.name,r.since,golferLoc(),mySheet(r),null);
  for(const p of r.peers.values()){
   if(now-p.last>6500)continue;
   consider(p.id,p.name,p.since,p.pos,p.sheet,p);
+ }
+ // Someone who just hit a short drive can still be furthest out.
+ // Finish the pending set of shots before giving them another turn.
+ const target=Math.max(0,...candidates.filter(c=>c.waiting).map(c=>c.hits));
+ if(target){
+  const due=candidates.filter(c=>!c.waiting&&(c.lock||c.hits<target));
+  if(due.length)return due.sort(awayOrder)[0];
  }
  return candidates.sort(awayOrder)[0]||null;
 }
@@ -13810,7 +13916,7 @@ function showTurn(turn){
 }
 function compactBoard(r,rows,turn){
  const box=$('miniBoard');
- const visible=r.online&&rows.length>1&&!menuView&&!S.inspect&&!SP.open&&!spectator&&S.state==='aim';
+ const visible=r.online&&rows.length>1&&!menuView&&!S.inspect&&!SP.open&&!spectator&&['aim','regroup'].includes(S.state);
  box.hidden=!visible;
  if(!visible)return;
  const header=turn?(turn.peer?turn.name+' to play':'Your turn'):'Standings';
@@ -13835,6 +13941,10 @@ function paintMatch(){
  const r=crew;if(!r?.records||r.practice)return;
  const open=$('match').open,done=S.state==='done';
  const rows=matchRows(r),turn=nextGolfer(r);
+ if(S.state==='regroup'){
+  const group=driveGroup(r);
+  if(group)drawDriveWait(group);
+ }
  showTurn(turn);compactBoard(r,rows,turn);
  if(!open&&!done)return;
  const win=r.online&&[...r.peers.keys()].every(id=>r.records.has(id))?matchResult(rows):'',list=standHTML(rows);
@@ -13876,6 +13986,7 @@ function showMatch(){
  cartClearIn();crew.cardKey=null;$('match').showModal();paintMatch();$('match').scrollTop=0;
 }
 function initMatch(){
+ $('driveWatch').onclick=watchNextDrive;
  for(const id of ['scores','panelScore','pauseScore','cardScore'])$(id).onclick=showMatch;
  $('matchGroup').onclick=()=>{$('match').close();$('roomOpen').click();};
  $('matchBack').onclick=$('matchDone').onclick=()=>$('match').close();
