@@ -1803,9 +1803,23 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
 .phoneUI #menu #mMain .brand .script{width:clamp(85px,min(33vw,15dvh),156px);max-height:none}
 .phoneUI #menu #mMain #homeBar{right:var(--rim);top:var(--head);width:auto}
 .phoneUI #menu #mMain #clubnav{width:auto}
-.phoneUI #menu #mMain #clubnav button{font-size:13px;padding:0 12px;min-width:0;min-height:44px;gap:6px;background:#082620ea}
-.phoneUI #menu #mMain #clubnav svg{display:block;width:17px;height:17px}
-.phoneUI #menu #mMain #phoneOpen{flex:none}
+.phoneUI #menu #mMain #clubnav #phoneOpen,.phoneUI #top #tr #menuBtn,.phoneUI #partyBar #cartMenu{
+ color:#0b2a21;background:linear-gradient(145deg,#ffe8a0,#ffca55);
+ border:1px solid #fff0b7;text-shadow:none;
+ box-shadow:0 2px 0 #ae781f,0 4px 14px #061d174d;
+}
+.phoneUI #menu #mMain #clubnav #phoneOpen{
+ flex:none;min-width:112px;min-height:52px;padding:0 18px;justify-content:center;
+ gap:10px;border-radius:16px;font:830 17px/1 var(--f);letter-spacing:-.015em;
+}
+.phoneUI #menu #mMain #phoneOpen svg,.phoneUI #top #tr #menuBtn svg{
+ color:inherit;display:block;width:22px;height:22px;stroke-width:2.6;
+}
+.phoneUI #top #tr #menuBtn{font-weight:880}
+.phoneUI #menu #mMain #phoneOpen:active,.phoneUI #top #tr #menuBtn:active{filter:brightness(.93);transform:translateY(1px)}
+@media (orientation:landscape){
+ .phoneUI #menu #mMain #clubnav #phoneOpen{min-height:46px;min-width:104px;padding-inline:14px;font-size:16px}
+}
 .phoneUI #menu #mMain .mstack{order:1;flex:none;max-height:none;width:var(--col)}
 .phoneUI #menu #mMain #mPlay{height:clamp(58px,8.2dvh,74px);padding:0 20px;gap:14px;justify-content:start}
 .phoneUI #menu #mMain #mPlay b{font-size:21px}
@@ -1924,7 +1938,7 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
 .phoneUI #phoneMenu #mFriends span{white-space:normal}
 .phoneUI #phoneMenu #mFriends svg{flex:none}
 .phoneUI #phoneMenu #identity svg{color:#ffdc88}
-.phoneUI body:has(#mCareer[data-alert]) #phoneOpen::after{content:'';width:8px;height:8px;border-radius:50%;background:#ffdc82}
+.phoneUI body:has(#mCareer[data-alert]) #phoneOpen::after{content:'';width:9px;height:9px;border-radius:50%;background:#ac3213;box-shadow:0 0 0 2px #fff1b8}
 .phoneUI .inMatch #phoneMenu :is(#mRange,#mPin,#mCourses),.phoneUI #phoneMenu [hidden]{display:none}
 @media(orientation:landscape){
  .phoneUI #phoneMenu{width:min(620px,93vw);padding-top:9px}
@@ -3931,7 +3945,7 @@ const cartTracks=`
 `;
 terrMat.onBeforeCompile=sd=>{Object.assign(sd.uniforms,cloudU);
  sd.vertexShader='varying vec2 vCW;varying float vAlt;attribute vec4 aMow;attribute vec4 aEdges;varying vec4 vEdges;varying vec4 vMow;\n'+sd.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCW=(modelMatrix*vec4(transformed,1.0)).xz;vAlt=transformed.y;vMow=aMow;vEdges=aEdges;');
- sd.fragmentShader='uniform vec3 uCupCenter;uniform float uRain,uRide,uNarrow;uniform vec4 uTraps[5];varying vec4 vEdges;uniform sampler2D uRoute,uLeaves;uniform float uSeed,uStreet,uDry; uniform float uShadeLength;uniform float uT,uWind,uCS;uniform vec2 uWD;varying vec2 vCW;varying float vAlt;varying vec4 vMow;\n'+$('sNoise').textContent+'\n'+sd.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{vec2 lip=vCW-uCupCenter.xz;if(dot(lip,lip)<.0144)discard;}\n{float slope=length(vec2(dFdx(vAlt),dFdy(vAlt)))/max(0.00001,length(fwidth(vCW)));float wall=smoothstep(0.32,1.1,slope);float grit=vn(vCW*9.0);float turf=(grit-0.5)*0.16*(1.0-smoothstep(0.04,0.15,length(fwidth(vCW))));float rock=vn(vCW*0.4+vAlt*0.46);float seam=smoothstep(0.52,0.94,fract(vAlt*0.76+rock*0.44));diffuseColor.rgb*=mix(1.0+turf,0.80+rock*0.48-seam*0.24,wall);float nearFade=1.-smoothstep(.04,.24,length(fwidth(vCW)));  float fleck=vn(vCW*vec2(38.,21.)+grit)-.5;  float turfPatch=vn(vCW*.57+grit*.12)-.5;  float cut=clamp(vMow.x,0.,1.);  float downCourse=12.-vCW.y; vec4 segment=texture2D(uRoute,vec2((floor(downCourse)+.5)/2048.,.5)); float across=abs(vCW.x-vMow.z); float phaseR=uSeed+.022*downCourse; float bedV=2.*(segment.r*255.+fract(downCourse))/max(1.,segment.a*255.)-1.; float lipR=(8.+4.*cos(2.*phaseR))*sqrt(max(0.,1.-bedV*bedV))*(1.+.08*sin(bedV*5.+uSeed)); float edgeR=vCW.x<vMow.z?vEdges.x:vEdges.y; float edgeWidth=clamp(fwidth(vCW.x-vMow.z)*.6,.04,.65); float inCut=1.-smoothstep(-edgeWidth,edgeWidth,across-edgeR); float cleanEdge=smoothstep(.0,.14,across-edgeR)*(1.-smoothstep(2.1,2.8,across-edgeR)); float fairBand=1.-smoothstep(.77,1.02,edgeR-across); float coarse=vn(vCW*.22)*.48+vn(vCW*2.3)*.32+grit*.20; if((segment.r>.5||segment.g>.5)&&vAlt>0.){ float sandMask=segment.g*(1.-smoothstep(-edgeWidth,edgeWidth,across-lipR)); vec3 fairColor=vec3(.128,.428,.112)*(1.+.055*turfPatch); vec3 roughColor=mix(vec3(.009,.076,.035),vec3(.047,.199,.046),coarse); roughColor*=1.-.31*smoothstep(3.,9.,across-edgeR); roughColor=mix(roughColor,vec3(.052,.243,.075)*(1.+.1*turfPatch),cleanEdge); if(uDry>.5)roughColor=mix(diffuseColor.rgb,roughColor,.12+.76*cleanEdge); if(uStreet>.5){ roughColor=vec3(.132,.125,.12); fairColor=vec3(.077,.089,.107)+.013*grit; fairColor=mix(fairColor,vec3(.79,.53,.06),1.-smoothstep(.1,.21,abs(edgeR-across-.46))); } vec3 lane=mix(roughColor,fairColor*(1.-.12*fairBand*(1.-uStreet)),inCut); lane=mix(lane,vec3(.976,.744,.457)*(.83+.16*grit+.1*rock-.13*smoothstep(lipR-1.5,lipR,across)+.024*nearFade*sin(24.*vCW.x+9.*vCW.y)),sandMask); diffuseColor.rgb=mix(lane,diffuseColor.rgb,smoothstep(19.,25.,across)); cut=(1.-sandMask)*inCut*(1.-fairBand)*(1.-uStreet); }else if(segment.b>.5&&uDry<.5&&uStreet<.5&&vAlt>0.){ diffuseColor.rgb=mix(vec3(.014,.093,.027),vec3(.049,.187,.047),coarse); cut=0.; }  if(abs(vCW.y)<9.&&across<7.){ vec2 padD=abs(vCW-vec2(0.,-.42))-vec2(2.34,3.65); float sdTee=length(max(padD,0.))+min(max(padD.x,padD.y),0.)-.2; float apronCut=1.-smoothstep(-.024,.024,sdTee); float surround=1.-smoothstep(.54,.63,sdTee); float lines=clamp(4.*sin(vCW.y*2.96+.2),-1.,1.); vec3 padColor=vec3(.17,.50,.15)*(1.+.056*lines+.05*turfPatch); vec3 teeCollar=mix(vec3(.022,.115,.041),vec3(.077,.259,.05),surround); diffuseColor.rgb=mix(mix(teeCollar,padColor,apronCut),diffuseColor.rgb,smoothstep(1.3,3.9,sdTee)); cut=0.; } if(vMow.w<1.95){ float rg=clamp(fwidth(vMow.w)*.62,.05,.25); float matG=1.-smoothstep(-rg,rg,vMow.w); vec3 grassG=mix(vec3(.045,.218,.069),vec3(.275,.568,.177),matG); float rim=1.-smoothstep(1.55-rg,1.55+rg,vMow.w); diffuseColor.rgb=mix(diffuseColor.rgb,grassG*(1.+turfPatch*.045),rim); cut=mix(cut,matG*.42,rim); } for(int k=0;k<5;k++){ vec4 tr=uTraps[k]; vec2 sP=(vCW-tr.xy)/tr.zw; sP.x+=sign(tr.x)*1.95*sP.y*sP.y/tr.z; float bowl=dot(sP,sP); if(bowl<1.34){ float rake=sin(25.*vCW.x+7.*vCW.y+4.*bowl+.7*turfPatch)*nearFade; vec3 sandColor=vec3(.988,.742,.456)*(.88+.15*grit+.082*turfPatch+.048*rake-.205*smoothstep(.58,1.,bowl)); vec3 lipColor=mix(vec3(.052,.149,.039),diffuseColor.rgb,smoothstep(1.,1.34,bowl)); diffuseColor.rgb=mix(sandColor,lipColor,smoothstep(.962,1.018,bowl)); cut=0.; } }  float alongX=vCW.x-vMow.z; float routeAngle=.28+.111*mod(uSeed,5.); vec2 grain=vec2(sin(routeAngle),cos(routeAngle)); vec2 stripeAt=vec2(alongX+.93*sin(vCW.y*.071+uSeed),vCW.y); float a=sin(dot(grain,stripeAt)*.58),b=sin(dot(grain.yx*vec2(1.,-1.),stripeAt)*.63); float stripes=mix(.76*clamp(a*3.,-1.,1.)+.54*clamp(b*3.,-1.,1.),clamp(b*2.4,-1.,1.),step(1.5,mod(uSeed,4.)));  diffuseColor.rgb*=1.+cut*.145*stripes*(1.-smoothstep(.26,2.,length(fwidth(vCW))))+nearFade*.184*fleck+.079*turfPatch;  '+cartTracks+'float shade=1.-texture2D(uLeaves,vec2(.5+vCW.x/128.,(54.-vCW.y)/uShadeLength)).r;  diffuseColor.rgb*=mix(vec3(1.),vec3(.27,.46,.63),shade);  diffuseColor.rgb+=vec3(.01,.008,.003)*max(0.,fleck)*nearFade;}\n{vec2 cq=(vCW-uWD*uT*(1.2+uWind*0.18))*0.018;float cn=vn(cq)*0.65+vn(cq*2.3+7.0)*0.35;diffuseColor.rgb*=1.0-uCS*smoothstep(0.5,0.72,cn);if(uRain>.001){float wet=clamp(uRain*(.6+.54*vn(vCW*.73)),0.,1.);float sheen=pow(1.-max(0.,dot(normalize(vViewPosition),normalize(mat3(viewMatrix)*vec3(0.,1.,0.)))),4.);diffuseColor.rgb=diffuseColor.rgb*(1.-wet*.28)+vec3(.055,.09,.14)*wet*sheen;}}');};
+ sd.fragmentShader='uniform vec3 uCupCenter;uniform float uRain,uRide,uNarrow;uniform vec4 uTraps[5];varying vec4 vEdges;uniform sampler2D uRoute,uLeaves;uniform float uSeed,uStreet,uDry; uniform float uShadeLength;uniform float uT,uWind,uCS;uniform vec2 uWD;varying vec2 vCW;varying float vAlt;varying vec4 vMow;\n'+$('sNoise').textContent+'\n'+sd.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{vec2 lip=vCW-uCupCenter.xz;if(dot(lip,lip)<.0144)discard;}\n{float slope=length(vec2(dFdx(vAlt),dFdy(vAlt)))/max(0.00001,length(fwidth(vCW)));float wall=smoothstep(0.32,1.1,slope);float grit=vn(vCW*9.0);float turf=(grit-0.5)*0.16*(1.0-smoothstep(0.04,0.15,length(fwidth(vCW))));float rock=vn(vCW*0.4+vAlt*0.46);float seam=smoothstep(0.52,0.94,fract(vAlt*0.76+rock*0.44));diffuseColor.rgb*=mix(1.0+turf,0.80+rock*0.48-seam*0.24,wall);float nearFade=1.-smoothstep(.04,.24,length(fwidth(vCW)));  float fleck=vn(vCW*vec2(38.,21.)+grit)-.5;  float turfPatch=vn(vCW*.57+grit*.12)-.5;  float cut=clamp(vMow.x,0.,1.);  float downCourse=12.-vCW.y; vec4 segment=texture2D(uRoute,vec2((floor(downCourse)+.5)/2048.,.5)); float across=abs(vCW.x-vMow.z); float phaseR=uSeed+.022*downCourse; float bedV=2.*(segment.r*255.+fract(downCourse))/max(1.,segment.a*255.)-1.; float lipR=(8.+4.*cos(2.*phaseR))*sqrt(max(0.,1.-bedV*bedV))*(1.+.08*sin(bedV*5.+uSeed)); float edgeR=vCW.x<vMow.z?vEdges.x:vEdges.y; float edgeWidth=clamp(fwidth(vCW.x-vMow.z)*.6,.04,.65); float inCut=1.-smoothstep(-edgeWidth,edgeWidth,across-edgeR); float cleanEdge=smoothstep(.0,.14,across-edgeR)*(1.-smoothstep(2.1,2.8,across-edgeR)); float fairBand=1.-smoothstep(.77,1.02,edgeR-across); float coarse=vn(vCW*.22)*.48+vn(vCW*2.3)*.32+grit*.20; if((segment.r>.5||segment.g>.5)&&vAlt>0.){ float sandMask=segment.g*(1.-smoothstep(-edgeWidth,edgeWidth,across-lipR)); vec3 fairColor=vec3(.128,.428,.112)*(1.+.055*turfPatch); vec3 roughColor=mix(vec3(.009,.076,.035),vec3(.047,.199,.046),coarse); roughColor*=1.-.31*smoothstep(3.,9.,across-edgeR); roughColor=mix(roughColor,vec3(.052,.243,.075)*(1.+.1*turfPatch),cleanEdge); if(uDry>.5)roughColor=mix(diffuseColor.rgb,roughColor,.12+.76*cleanEdge); if(uStreet>.5){ roughColor=vec3(.132,.125,.12); fairColor=vec3(.077,.089,.107)+.013*grit; fairColor=mix(fairColor,vec3(.79,.53,.06),1.-smoothstep(.1,.21,abs(edgeR-across-.46))); } vec3 lane=mix(roughColor,fairColor*(1.-.12*fairBand*(1.-uStreet)),inCut); lane=mix(lane,vec3(.976,.744,.457)*(.83+.16*grit+.1*rock-.13*smoothstep(lipR-1.5,lipR,across)+.024*nearFade*sin(24.*vCW.x+9.*vCW.y)),sandMask); diffuseColor.rgb=mix(lane,diffuseColor.rgb,smoothstep(19.,25.,across)); cut=(1.-sandMask)*inCut*(1.-fairBand)*(1.-uStreet); }else if(segment.b>.5&&uDry<.5&&uStreet<.5&&vAlt>0.){ diffuseColor.rgb=mix(vec3(.014,.093,.027),vec3(.049,.187,.047),coarse); cut=0.; }  if(abs(vCW.y)<9.&&across<7.){ vec2 padD=abs(vCW-vec2(0.,-.42))-vec2(2.34,3.65); float sdTee=length(max(padD,0.))+min(max(padD.x,padD.y),0.)-.2; float apronCut=1.-smoothstep(-.024,.024,sdTee); float surround=1.-smoothstep(.54,.63,sdTee); float lines=clamp(4.*sin(vCW.y*2.96+.2),-1.,1.); vec3 padColor=vec3(.17,.50,.15)*(1.+.056*lines+.05*turfPatch); vec3 teeCollar=mix(vec3(.022,.115,.041),vec3(.077,.259,.05),surround); diffuseColor.rgb=mix(mix(teeCollar,padColor,apronCut),diffuseColor.rgb,smoothstep(1.3,3.9,sdTee)); cut=0.; } if(vMow.w<1.95){ float rg=clamp(fwidth(vMow.w)*.62,.05,.25); float matG=1.-smoothstep(-rg,rg,vMow.w); vec3 grassG=mix(vec3(.045,.218,.069),vec3(.275,.568,.177),matG); float rim=1.-smoothstep(1.55-rg,1.55+rg,vMow.w); diffuseColor.rgb=mix(diffuseColor.rgb,grassG*(1.+turfPatch*.045),rim); cut=mix(cut,matG*.42,rim); } for(int k=0;k<5;k++){ vec4 tr=uTraps[k]; vec2 sP=(vCW-tr.xy)/tr.zw; sP.x+=sign(tr.x)*1.95*sP.y*sP.y/tr.z; float bowl=dot(sP,sP); if(bowl<1.34){ float rake=sin(25.*vCW.x+7.*vCW.y+4.*bowl+.7*turfPatch)*nearFade; vec3 sandColor=vec3(.988,.742,.456)*(.88+.15*grit+.082*turfPatch+.048*rake-.205*smoothstep(.58,1.,bowl)); vec3 lipColor=mix(vec3(.052,.149,.039),diffuseColor.rgb,smoothstep(1.,1.34,bowl)); diffuseColor.rgb=mix(sandColor,lipColor,smoothstep(.962,1.018,bowl)); cut=0.; } }  float alongX=vCW.x-vMow.z; float routeAngle=.28+.111*mod(uSeed,5.); vec2 grain=vec2(sin(routeAngle),cos(routeAngle)); vec2 stripeAt=vec2(alongX+.93*sin(vCW.y*.071+uSeed),vCW.y); float a=sin(dot(grain,stripeAt)*.58),b=sin(dot(grain.yx*vec2(1.,-1.),stripeAt)*.63); float stripes=mix(.76*clamp(a*3.,-1.,1.)+.54*clamp(b*3.,-1.,1.),clamp(b*2.4,-1.,1.),step(1.5,mod(uSeed,4.)));  diffuseColor.rgb*=1.+cut*.145*stripes*(1.-smoothstep(.26,2.,length(fwidth(vCW))))+nearFade*.184*fleck+.079*turfPatch;  '+cartTracks+'float shade=1.-texture2D(uLeaves,vec2(.5+vCW.x/128.,(54.-vCW.y)/uShadeLength)).r;  diffuseColor.rgb*=mix(vec3(1.),vec3(.27,.46,.63),shade);  diffuseColor.rgb+=vec3(.01,.008,.003)*max(0.,fleck)*nearFade; float rimD=length(vCW-uCupCenter.xz); float macroFade=(1.-smoothstep(.003,.014,length(fwidth(vCW))))*(1.-smoothstep(1.,2.5,rimD)); if(macroFade>.001){float strands=vn(vec2(vCW.x*345.+vCW.y*81.,vCW.y*198.))-.5; diffuseColor.rgb*=1.+macroFade*(strands*.23-.28*(1.-smoothstep(.118,.16+strands*.009,rimD)));}}\n{vec2 cq=(vCW-uWD*uT*(1.2+uWind*0.18))*0.018;float cn=vn(cq)*0.65+vn(cq*2.3+7.0)*0.35;diffuseColor.rgb*=1.0-uCS*smoothstep(0.5,0.72,cn);if(uRain>.001){float wet=clamp(uRain*(.6+.54*vn(vCW*.73)),0.,1.);float sheen=pow(1.-max(0.,dot(normalize(vViewPosition),normalize(mat3(viewMatrix)*vec3(0.,1.,0.)))),4.);diffuseColor.rgb=diffuseColor.rgb*(1.-wet*.28)+vec3(.055,.09,.14)*wet*sheen;}}');};
 
 // lighthouse
 function glowTex(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);
@@ -3956,35 +3970,54 @@ const flagG=new THREE.Group();flagG.position.set(CUP.x,CUPH,CUP.z);scene.add(fla
 // its upper edge to the rendered triangles, including on banked greens.
 const cupM=new THREE.Group();flagG.add(cupM);
 cloudU.uCupCenter={value:flagG.position};
+// Cross-section of a cut sod edge over a rolled white cup liner.
+// The paint, grass and liner all follow the local green, even across a triangle seam.
 const cupShape=[
- [.121,.001,0x354424],[.119,-.009,0x674934],
- [.118,-.019,0x423021],[.115,-.019,0xebe9d9],
- [.114,-.033,0xbdbeb0],[.112,-.059,0x696e65],
- [.108,-.117,0x292d2b],[.106,-.21,0x101714],[0,-.21,0x070d0b]
+ [.121,.0004,0x577139],[.119,-.004,0x415127],[.118,-.008,0x735338],
+ [.118,-.018,0x342317],[.115,-.020,0x422f23],[.114,-.020,0xc3c8ac],
+ [.112,-.019,0xfffdeb],[.109,-.020,0xe8eddf],[.108,-.024,0xc2c5b7],
+ [.108,-.027,0x858e82],[.109,-.029,0xf6f6ea],[.109,-.042,0xe1e4dd],
+ [.108,-.066,0x9ea8a4],[.107,-.102,0x4a5b56],[.106,-.157,0x202d2b],
+ [.104,-.196,0x141e1b],[.098,-.211,0x0b1212],[.085,-.212,0x121e1b],
+ [.043,-.212,0x101a18],[.032,-.205,0x22302b],[.028,-.205,0x060e0c],[0,-.215,0x050908]
 ];
-const cupWall=new THREE.LatheGeometry(cupShape.map(([r,y])=>new THREE.Vector2(r,y)),64);
-const wallRGB=[];
-for(let i=0;i<cupWall.attributes.position.count;i++){
- const shade=new THREE.Color(cupShape[i%cupShape.length][2]);
- shade.multiplyScalar(.79+.21*Math.cos(Math.floor(i/cupShape.length)*Math.PI/32));
- wallRGB.push(shade.r,shade.g,shade.b);
+const cupPaint=[
+ [.119,.0008,0x515c37],[.120,.0016,0xa9b190],[.122,.0023,0xfff9e5],
+ [.127,.0019,0xeeeada],[.128,.0009,0xaab78d],[.129,.0002,0x566a3b]
+];
+function turnCup(profile){
+ const geo=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),96);
+ const rgb=[];
+ for(let i=0;i<geo.attributes.position.count;i++){
+  const [,y,tint]=profile[i%profile.length],a=Math.floor(i/profile.length)*Math.PI/48;
+  const c=new THREE.Color(tint);
+  const wall=y<-.021;
+  const highlight=Math.pow(Math.max(0,Math.cos(a-2.7)),8);
+  const grooves=wall?.025*Math.cos(a*24):.035*Math.cos(a*45);
+  c.multiplyScalar((wall?.76:.92)+.12*Math.cos(a+.35)+.18*highlight+grooves);
+  rgb.push(c.r,c.g,c.b);
+ }
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+ return geo;
 }
-cupWall.setAttribute('color',new THREE.Float32BufferAttribute(wallRGB,3));
-cupM.add(new THREE.Mesh(cupWall,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
-const cupRim=new THREE.Mesh(new THREE.RingGeometry(.119,.136,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf4f0d9,side:THREE.DoubleSide}));
+const cupWall=turnCup(cupShape);
+const linerFinish=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+cupM.add(new THREE.Mesh(cupWall,linerFinish));
+const cupRim=new THREE.Mesh(turnCup(cupPaint),linerFinish);
 cupRim.visible=false;cupM.add(cupRim);
 function seatCup(){
  cupM.position.y=surfaceContact(CUP.x,CUP.z)-CUPH;
- for(const g of [cupWall,cupRim.geometry]){
+ for(const [g,profile] of [[cupWall,cupShape],[cupRim.geometry,cupPaint]]){
   const a=g.attributes.position;
   for(let i=0;i<a.count;i++){
    const h=surfaceContact(CUP.x+a.getX(i),CUP.z+a.getZ(i))-CUPH-cupM.position.y;
-   const y=g===cupWall?cupShape[i%cupShape.length][1]:.002;
-   a.setY(i,y+h*Math.max(0,1+y/.21));
+   const y=profile[i%profile.length][1];
+   a.setY(i,y+h*THREE.MathUtils.clamp(1+y/.21,0,1));
   }
   a.needsUpdate=true;
  }
 }
+
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(PIN_R,PIN_R,PIN_H,12),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true}));pole.position.y=PIN_H/2;flagG.add(pole);
 const flagGeo=new THREE.PlaneGeometry(0.8,0.48,12,4);flagGeo.translate(0.4,0,0);const flagBase=flagGeo.attributes.position.array.slice();
 function crestPath(x,cx,cy,k,col){/* DLG horseshoe + 4-point spark (same geometry as the #dlgCrest symbol) */
@@ -4006,7 +4039,7 @@ function placeTeeMk(){const yaw=Math.atan2(CUP.x-TEE.x,-(CUP.z-TEE.z)),fx=Math.s
 // ball, shadow, golfer
 // Match the seated radius to the simulation. Keep a small screen-space
 // minimum only when the ball is too far away to follow.
-const BALL_VISUAL=.03,PUTT_SCALE=1.4;
+const BALL_VISUAL=.03,PUTT_SCALE=1.48;
 const surfaceUp=new THREE.Vector3(0,0,1),surfaceNormal=new THREE.Vector3();
 function surfaceContact(x,z){
  const g=terrNear.geometry,a=g.attributes.position,m=g.parameters;
@@ -4090,6 +4123,15 @@ function paintCover(id,width){
  for(const mid of [256,768]){
   c.save();c.translate(mid,256);
   switch(id){
+   case null:
+    crestPath(c,0,-8,.174,ink);
+    text('1',69,43,trim);
+    for(const side of [-1,1]){
+     c.save();c.scale(side,1);
+     path([63,-15,180,-15,180,-23,219,-7,180,9,180,1,63,1],ink);
+     rect(67,9,96,6,trim);c.restore();
+    }
+    break;
    case 'tide_ball':
     disc(0,-12,69,ink);
     for(let j=0;j<6;j++)rect(-70,-3+j*10,140,j+1,base);
@@ -4149,7 +4191,7 @@ function dressBall(mat,skin){
  const map=skin?ballTex(skin):golfCover.map;
  mat.map=mat.emissiveMap=map;mat.normalMap=golfCover.normalMap;
  mat.userData.skin=skin;
- mat.roughness=skin==='ball_8'?.26:skin==='ball_black'?.48:.4;
+ mat.roughness=skin==='ball_8'?.26:skin==='ball_black'?.42:.33;
  mat.metalness=skin==='ball_gold'||skin==='hall_ball'?.24:0;
  return map;
 }
@@ -4176,10 +4218,11 @@ function makeGolfCover(){
      const u=(x+.5-cx)*cos/radius,v=(y+.5-cy)/radius,r2=u*u+v*v;
      if(r2>=1)continue;
      const i=(y*w+(x+w)%w)*4;
-     const k=.51*Math.min(1,(1-r2)*3.8),z=1/Math.sqrt(1+r2*k*k);
+     const k=.64*Math.min(1,(1-r2)*4.5),z=1/Math.sqrt(1+r2*k*k);
      nm.data[i]=128-127*u*k*z;nm.data[i+1]=128+127*v*k*z;nm.data[i+2]=128+127*z;
      const a=1-r2;
-     ao.data[i]=255-26*a;ao.data[i+1]=255-24*a;ao.data[i+2]=255-19*a;
+     const depth=a*(35+16*v);
+     ao.data[i]=255-depth;ao.data[i+1]=255-depth*.96;ao.data[i+2]=255-depth*.84;
     }
    }
   }
@@ -4247,16 +4290,24 @@ golfCover.map=ballTex(null);
 golfCover.refresh(golfCover.map);
 const ball=new THREE.Mesh(new THREE.SphereGeometry(BALL_VISUAL,64,40),new THREE.MeshStandardMaterial({
  map:golfCover.map,normalMap:golfCover.normalMap,normalScale:new THREE.Vector2(1.04,1.04),
- roughness:.41,metalness:0,emissiveMap:golfCover.map,emissive:0x777777
+ roughness:.33,metalness:0,emissiveMap:golfCover.map,emissive:0x777777
 }));
 // Return a little sky light at grazing angles, especially on dark covers.
 ball.material.onBeforeCompile=shader=>{
  shader.uniforms.uCupCenter=cloudU.uCupCenter;
- shader.vertexShader='uniform vec3 uCupCenter; varying float vCupLight;\n'+shader.vertexShader.replace(
-  '#include <begin_vertex>','#include <begin_vertex>\nvec3 cupDelta=(modelMatrix*vec4(transformed,1.)).xyz-uCupCenter; vCupLight=1.-.992*(1.-smoothstep(.12,.145,length(cupDelta.xz)))*smoothstep(.0,.115,-cupDelta.y);');
- shader.fragmentShader='varying float vCupLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
-  'outgoingLight += vec3(.37,.45,.49)*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); outgoingLight*=vCupLight;\n#include <opaque_fragment>');
+ shader.vertexShader='uniform vec3 uCupCenter; varying float vCupLight; varying float vRise;\n'+shader.vertexShader.replace(
+  '#include <begin_vertex>','#include <begin_vertex>\nvec3 cupDelta=(modelMatrix*vec4(transformed,1.)).xyz-uCupCenter; vRise=normalize(mat3(modelMatrix)*normal).y; vCupLight=1.-.955*(1.-smoothstep(.12,.145,length(cupDelta.xz)))*smoothstep(.0,.15,-cupDelta.y);');
+ shader.fragmentShader='varying float vCupLight; varying float vRise;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',[
+  'float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);',
+  'float windowLight=max(0.,dot(normal,normalize(vec3(-.38,.54,.80))));',
+  'float rolloff=smoothstep(-.93,.5,vRise);',
+  'outgoingLight*=mix(vec3(.37,.44,.43),vec3(1.06,1.055,1.04),rolloff);',
+  'outgoingLight+=vec3(.16,.23,.31)*pow(1.-facing,3.)+vec3(.86,.94,1.)*(.14*pow(windowLight,9.)+.62*pow(windowLight,80.));',
+  'outgoingLight*=vCupLight;',
+  '#include <opaque_fragment>'
+ ].join('\n'));
 };
+
 ball.rotation.x=-.32;scene.add(ball);
 const teePeg=new THREE.Mesh(new THREE.CylinderGeometry(.012,.004,.046,8),new THREE.MeshLambertMaterial({color:0xf5e8c5}));
 teePeg.visible=false;scene.add(teePeg);
@@ -7549,29 +7600,47 @@ function pinStrike(ox,oy,oz,x,y,z){
  return {nx:px/l,ny:hy/l,nz:pz/l,y:py};
 }
 
+// Called only once the original speed and miss-distance checks have accepted the shot.
+// Use the incoming tangent for a lip catch. A straight putt can hit the opposite wall.
 function sinkPath(pts,x,z,dx,dz,pace,miss,pinned){
  const ox=x-CUP.x,oz=z-CUP.z,inv=1/(Math.hypot(dx,dz)||1);
  const ux=dx*inv,uz=dz*inv,edge=Math.min(1,miss/CUPR);
- const r=Math.hypot(ox,oz),angle=Math.atan2(oz,ox),turn=Math.sign(ox*uz-oz*ux);
- const sweep=turn*(.36+Math.min(.88,pace*.92)),arc=edge*edge;
- const delay=.022+.068*edge,wall=delay+.055,base=delay+.192;
- const frames=Math.ceil((base+.105)/SIMDT);
+ const radial=Math.hypot(ox,oz),start=Math.atan2(oz,ox);
+ const cross=ox*uz-oz*ux,turn=Math.sign(cross);
+ const radius=BALL_VISUAL*(pinned?1:PUTT_SCALE),inside=.108-radius;
+ const energy=Math.min(1,pace/1.95);
+ const catchK=THREE.MathUtils.smoothstep(edge,.39,.96);
+ const hold=.018+.041*THREE.MathUtils.smoothstep(radial,.055,.099)+.10*catchK;
+ const fall=Math.sqrt(2*.21/G),base=hold+fall;
+ const bounce=.074+.021*energy,echo=bounce*.54;
+ const span=base+bounce+echo+.024;
+ const frames=Math.ceil(span/SIMDT);
+ const curve=pinned?1:catchK;
+ const sweep=turn*(.32+1.16*energy+.67*catchK)*Math.min(1,Math.abs(cross)/.012);
+ const wall=Math.min(base-.039,Math.max(hold+.018,(inside-Math.min(inside,ox*ux+oz*uz))/Math.max(.12,pace)));
+ const clamp01=v=>Math.min(1,Math.max(0,v));
+ const hop=(t,duration)=>t>0&&t<duration?.5*G*t*(duration-t):0;
  for(let k=1;k<=frames;k++){
-  const t=k*SIMDT,u=Math.min(1,t/wall),v=Math.max(0,Math.min(1,(t-wall)/(base-wall)));
-  const slide=u*(2-u),release=1-v*(1.45-.45*v);
-  const run=Math.min(.069,pace*.056),theta=angle+sweep*(slide*.66+v*.34);
-  const radial=r+(.07-r)*slide;
-  const ax=(ox*(1-slide)+ux*run*slide)*(1-arc)+radial*Math.cos(theta)*arc;
-  const az=(oz*(1-slide)+uz*run*slide)*(1-arc)+radial*Math.sin(theta)*arc;
-  const h=Math.min(1,Math.max(0,(t-delay)/.192)),bounce=Math.max(0,Math.min(1,(t-base)/.105));
-  const y=BALL_VISUAL-.198*h*h+.012*4*bounce*(1-bounce);
-  if(pinned){
-   const radius=Math.max(PIN_R+BALL_R+.001,radial)*Math.min(1,release*3);
-   pts.push(CUP.x+radius*Math.cos(theta),CUPH+y,CUP.z+radius*Math.sin(theta));
-  }else pts.push(CUP.x+ax*release,CUPH+y,CUP.z+az*release);
+  const t=k*SIMDT,air=clamp01((t-hold)/fall);
+  const travel=clamp01(t/wall),recoil=clamp01((t-wall)/(base-wall));
+  const q=travel*(1.28-.28*travel),coast=1-.58*recoil*(2-recoil);
+  const run=Math.min(inside,pace*wall);
+  const throughX=(ox*(1-q)+ux*q*run)*coast,throughZ=(oz*(1-q)+uz*q*run)*coast;
+  const around=clamp01(t/base),theta=start+sweep*around*(2-around);
+  const aroundR=radial+(inside-radial)*THREE.MathUtils.smoothstep(t,0,hold+.048);
+  const orbit=pinned?Math.max(PIN_R+radius+.001,aroundR):aroundR*(1-.32*recoil);
+  let bx=throughX+(Math.cos(theta)*orbit-throughX)*curve;
+  let bz=throughZ+(Math.sin(theta)*orbit-throughZ)*curve;
+  const safe=inside+Math.max(0,radial-inside)*(1-THREE.MathUtils.smoothstep(t,0,hold+.045));
+  const fit=Math.min(1,safe/(Math.hypot(bx,bz)||1));
+  const settle=clamp01((t-base)/(bounce+echo));
+  const drift=pinned?0:.008*settle*(2-settle);
+  const y=BALL_VISUAL-.21*air*air+hop(t-base,bounce)+hop(t-base-bounce,echo);
+  pts.push(CUP.x+bx*fit-ux*drift,CUPH+y,CUP.z+bz*fit-uz*drift);
  }
- return {wall,base,edge};
+ return {wall,base,edge,bounce,energy,contact:Math.max(catchK,clamp01((pace-.28)*1.7))};
 }
+
 function simulate(sx,sz,ci,yaw,power,acc,opt){
  opt=opt||{};const wind=opt.noWind?{x:0,z:0,mph:0}:W;
  const pts=[];let x=sx,z=sz,y=H(sx,sz)+BALL_R;const lie=surf(sx,sz);const club=CLUBS[ci];const f=FLIGHTS[opt.shape??S.shape??0];
@@ -7942,18 +8011,25 @@ function desiredCam0(p,t){
  }
  else if(S.camMode==='aim'){const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const pt=innerWidth/innerHeight<0.8;p.set(b.x-fx*(pt?7.4:7.0)+rx*(pt?0.15:0.9),b.y+(pt?2.9:2.52),b.z-fz*(pt?7.4:7.0)+rz*(pt?0.15:0.9));t.set(b.x+fx*60,b.y-(pt?11:6.2),b.z+fz*60);}
  else if(S.camMode==='putt'&&['flight','settle'].includes(S.state)){
-  const [ux,uz]=dirOf(S.yaw),r=Math.min(1,Math.max(0,S.playT/.65)),w=r*r*(3-2*r);
-  const pt=innerWidth/innerHeight<.8,d=pt?5:4.8;
-  const back=d+(2.85-d)*w,right=(pt?-.1:1.2)*(1-w)+.48*w;
-  p.set(b.x-ux*back-uz*right,b.y+(pt?1.9:1.7)*(1-w)+.81*w,b.z-uz*back+ux*right);
-  t.set(b.x+ux*.65,b.y-.06,b.z+uz*.65);
+  const [ux,uz]=dirOf(S.yaw),w=THREE.MathUtils.smoothstep(S.playT,0,.68);
+  const pt=innerWidth/innerHeight<.8;
+  const back=THREE.MathUtils.lerp(pt?5:4.8,2.72,w),right=THREE.MathUtils.lerp(pt?-.1:1.2,.52,w);
+  const groundY=Math.max(b.y,surfaceContact(b.x,b.z)+BALL_VISUAL);
+  p.set(b.x-ux*back-uz*right,groundY+THREE.MathUtils.lerp(pt?1.9:1.7,.93,w),b.z-uz*back+ux*right);
+  t.set(b.x+ux*.65,groundY-.06,b.z+uz*.65);
   if(!RM){
-   const near=w*(1-THREE.MathUtils.smoothstep(distTo(b.x,b.z),.15,2.9));
-   const height=Math.max(b.y,CUPH+BALL_VISUAL);
-   p.x+=ux*1.68*near;p.z+=uz*1.68*near;p.y+=(height+1.07-p.y)*near;
-   t.x-=ux*.61*near;t.z-=uz*.61*near;t.y+=(height-.03-t.y)*near;
+   // Anchor to the lip during the finish. Never follow the ball under the green.
+   const range=distTo(b.x,b.z),near=w*(1-THREE.MathUtils.smoothstep(range,.40,2.48));
+   const hold=1-THREE.MathUtils.smoothstep(range,.17,.85);
+   const x=b.x+(CUP.x-b.x)*hold,z=b.z+(CUP.z-b.z)*hold;
+   const h=groundY+(CUPH+cupM.position.y-groundY)*hold;
+   p.x+=(x-ux*.82-uz*.38-p.x)*near;
+   p.z+=(z-uz*.82+ux*.38-p.z)*near;
+   p.y+=(h+.77-p.y)*near;
+   t.x+=(x-t.x)*near;t.z+=(z-t.z)*near;t.y+=(h-.012-t.y)*near;
   }
  }
+
  else if(S.camMode==='putt'){const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const d=Math.min(distTo(b.x,b.z),8);const pt=innerWidth/innerHeight<0.8;p.set(b.x-fx*(pt?5.0:4.8)+rx*(pt?-0.1:1.2),b.y+(pt?1.9:1.7),b.z-fz*(pt?5.0:4.8)+rz*(pt?-0.1:1.2));t.set(b.x+fx*Math.max(d,2)*1.6,b.y+(pt&&crew&&!crew.practice?1.9-(5+Math.max(d,2)*1.6)*.232:pt?-2.6:-1.6),b.z+fz*Math.max(d,2)*1.6);}
  else if(S.camMode==='heart'){const dx=b.x-CUP.x,dz=b.z-CUP.z,L=Math.hypot(dx,dz);let ux,uz;if(L<0.5){const d=dirOf(S.yaw);ux=-d[0];uz=-d[1];}else{ux=dx/L;uz=dz/L;}
   const rx=-uz,rz=ux;p.set(CUP.x-ux*3.4+rx*1.5,CUPH+0.55,CUP.z-uz*3.4+rz*1.5);t.set(CUP.x*0.5+b.x*0.5,CUPH*0.5+b.y*0.5+0.2,CUP.z*0.5+b.z*0.5);}
@@ -8511,20 +8587,32 @@ const snd={
   playFX(.37,drops);
  },
  thud(){playFX(.21,[[0,.14,190,1.4,.98,.003],[0,.29,970,.58,.42,.016],[.018,.17,1790,.83,.19,.026]]);},
- cup(drop={},rate=1){
-  // First a small contact on the liner, then a lower hollow strike and
-  // two much quieter taps. Match the timing to the actual entry angle.
-  const {wall=.092,base=.216,edge=.4}=drop;
-  const layers=[[0,.074,2950,.77,.062+.096*edge,.012]];
-  for(const [dt,level,hz] of [[wall,.42+.24*edge,1090],[base,1,695],[base+.092,.37,873],[base+.148,.15,762]]){
-   layers.push([dt,.021,2900,1.55,.17*level,.00045],
-    [dt,.104,hz,8.2,level],[dt+.001,.067,1580,4.3,.33*level],
-    [dt+.003,.17,354,5.1,.84*level],[dt+.019,.107,514,6.7,.31*level]);
-  }
-  // Great finishes can be playing in slow motion.
-  for(const layer of layers)layer[0]/=Math.max(.45,rate);
-  playFX(.49,layers);
+ cup(drop={},rate=1,elapsed=0){
+  const {wall=.081,base=.207,edge=.42,bounce=.085,energy=.55,contact=.8}=drop;
+  // Offset the transients by the fractional frame already played. Only the gaps
+  // stretch in slow motion, so the cavity retains its natural pitch.
+  const at=t=>Math.max(0,t-elapsed)/Math.max(.45,rate);
+  const layers=[];
+  const knock=(when,gain,freq,weight)=>{
+   const t=at(when);
+   layers.push(
+    [t,.014,3660,1.5,.19*gain,.0003],
+    [t+.0003,.032,2090,3.4,.45*gain,.0006],
+    [t+.001,.089,freq,14,1.25*gain,.00055],
+    [t+.002,.068,1413,9,.40*gain,.001],
+    [t+.004,.149,421,7.6,.82*weight*gain,.001],
+    [t+.009,.181,286,5.6,.65*weight*gain,.003],
+    [t+.018,.119,766,6.1,.22*gain,.002]
+   );
+  };
+  if(edge>.4)layers.push([0,.069,2410,.73,.068*edge,.009]);
+  if(contact>.08)knock(wall,.55*contact,1125+46*energy,.45);
+  knock(base,1,836-36*energy,1.18);
+  knock(base+bounce,.32+.095*energy,964,.64);
+  knock(base+bounce*1.54,.135,751,.48);
+  playFX(.48+.065*energy,layers);
  },
+
  horn(){
   const c=SFX.ctx;if(!c||SFX.muted)return;
   if(SFX.hornCtx!==c){SFX.hornCtx=c;SFX.horn=cartHornBuffer(c);}
@@ -13074,7 +13162,7 @@ function update(dt){
    }
   }
   if(s.outcome==='holed'&&i>=s.cupStart){
-   if(!s.cupSound){s.cupSound=true;snd.cup(s.drop,S.hbK);}
+   if(!s.cupSound){s.cupSound=true;snd.cup(s.drop,S.hbK,Math.max(0,S.playT-s.cupStart*SIMDT));}
    bp.y+=cupM.position.y;
    spinRollingBall(ballBefore,bp,ball,dt);
   }else if(!(s.outcome==='water'&&i>=s.n-2)){
@@ -13100,7 +13188,7 @@ function update(dt){
  shadow.position.set(b.x,gh+.002,b.z);
  shadow.quaternion.setFromUnitVectors(surfaceUp,surfaceNormal);
  const ht=Math.max(0,b.y-gh-BALL_VISUAL);
- shadow.scale.setScalar((S.club===PUTTER?PUTT_SCALE:1)*(.82+Math.min(1.8,ht*.07)));shadow.material.opacity=.58/(1+ht*.15);
+ shadow.scale.setScalar((S.club===PUTTER?PUTT_SCALE:1)*(.91+Math.min(1.8,ht*.07)));shadow.material.opacity=.69/(1+ht*.15);
  // camera
  if(S.state==='flyover'){S.flyU+=dt/14;if(S.flyU>=1){camPos.copy(S.flyCurve.points[0]);camTgt.copy(S.flyTarget);endFly();}else{
    const v=S.flyU,u=v-Math.sin(2*Math.PI*v)*.112;
@@ -13152,13 +13240,17 @@ function update(dt){
     camPos.y=Math.max(camPos.y,Math.min(b.y+6,b.y+(h+.11-b.y)/k));
    }
   }
-  const minY=Math.max(H(camPos.x,camPos.z),0)+(S.camMode==='heart'?0.4:1.0);if(camPos.y<minY)camPos.y=minY;camera.position.copy(camPos);camera.lookAt(camTgt);}
+  const minY=Math.max(H(camPos.x,camPos.z),0)+(S.camMode==='heart'?.4:S.camMode==='putt'&&!RM&&['flight','settle'].includes(S.state)?.68:1);if(camPos.y<minY)camPos.y=minY;camera.position.copy(camPos);camera.lookAt(camTgt);}
  if(golfer.parent===scene||CART.on){
   dl.target.position.copy(CART.on?CARTM.root.position:golfer.position);
   dl.position.copy(SUN).multiplyScalar(200).add(dl.target.position);
  }
  sky.position.copy(camera.position);
- {const tf=driveView===1&&S.state==='cart'&&!CART.fall?(camera.aspect<.8?89:71):(S.baseFov+(S.state==='cart'&&!RM&&!CART.fall?4.6*(CART.lens?.pace||0)**2:0))*(S.state==="flyover"?1-.18*Math.sin(Math.PI*S.flyU)**2:1)*(1-0.16*S.zoomK)-3.2*S.punch*S.punch-
+ // The lens eases in only during a live putt. A close miss gets the same view.
+ const onGreenCam=!RM&&S.camMode==='putt'&&['flight','settle'].includes(S.state);
+ const focus=onGreenCam?THREE.MathUtils.smoothstep(S.playT,.12,.63)*(1-THREE.MathUtils.smoothstep(distTo(b.x,b.z),.36,1.9)):0;
+ S.cupLens=onGreenCam?(S.cupLens||0)+(focus-(S.cupLens||0))*(1-Math.exp(-6*dt)):0;
+ {const tf=driveView===1&&S.state==='cart'&&!CART.fall?(camera.aspect<.8?89:71):(S.baseFov+(S.state==='cart'&&!RM&&!CART.fall?4.6*(CART.lens?.pace||0)**2:0))*(S.state==="flyover"?1-.18*Math.sin(Math.PI*S.flyU)**2:1)*(1-0.16*S.zoomK)*(1-.165*S.cupLens)-3.2*S.punch*S.punch-
   (!RM&&S.motion&&!S.motion.putt&&S.swingT>=0&&['swing','flight'].includes(S.state)
     ?2.18*S.motion.length*THREE.MathUtils.smoothstep(S.swingT,0,S.motion.take)*(1-THREE.MathUtils.smoothstep(S.swingT-S.motion.hit,0,.45)):0);if(Math.abs(tf-camera.fov)>0.02){camera.fov=tf;camera.updateProjectionMatrix();}partU.uPx.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));}
  // HUD per-frame
