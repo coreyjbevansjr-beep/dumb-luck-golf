@@ -1,8 +1,11 @@
 /* Dumb Luck Golf service worker - offline shell, never cache Supabase */
-const CACHE = 'dlg-golf-v294';
+const CACHE = 'dlg-golf-v298';
 // v8.20+: include the exact ?v= URLs index.html requests (cache-first lookups match the full URL incl. query)
 const PRECACHE = [
-  './',
+  './', './classic.html', './3d-test.html', './3d.html',
+  './manifest.webmanifest?v=89', './install.js?v=1', './clubhouse.css?v=1', './polish.css?v=1',
+  './three.r160.min.js', './shop.html', './shop/catalog.js?v=1', './shop/catalog.js',
+  './shop/collection.js', './shop/collection.css', './shop/camo-snapback-ig-720.webp?v=8102',
   './invitational.html',
   './invitational-hero.webp',
   './invitational-announcement.jpg',
@@ -39,7 +42,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('dlg-golf-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 function isSupabase(url) {
@@ -54,7 +57,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = req.url;
   if (isAnalytics(url)) return; // Sentry + PostHog: never cache or intercept
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || new URL(url).origin !== self.location.origin) return;
   if (isSupabase(url)) return; // network only - never cache leaderboard traffic
 
   const dest = req.destination;
@@ -65,10 +68,11 @@ self.addEventListener('fetch', (e) => {
     // network-first for HTML / navigations so updates show up
     e.respondWith(
       fetch(req).then((res) => {
+        if (!res.ok || res.redirected) return res;
         const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        caches.open(CACHE).then((c) => c.put(new URL(url).pathname, copy)).catch(() => {});
         return res;
-      }).catch(() => caches.match(req).then((r) => r || caches.match('./')))
+      }).catch(() => caches.match(req,{ignoreSearch:true}).then((r) => r || caches.match('./')))
     );
     return;
   }
