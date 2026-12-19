@@ -2009,6 +2009,39 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
 .phoneUI #menu #mPauseP #pauseLevel,.practicing #mPauseP #pauseLevel,.pinMode #mPauseP #pauseLevel{display:none}
 #optionsBox{overscroll-behavior:contain;overflow-y:auto;touch-action:pan-y}
 @media(max-height:680px){#levelSettings{margin:12px 0}#optionsBox .pref{min-height:44px;padding:9px 14px;margin-top:6px}}
+</style><style>
+#cupTag{position:fixed;inset:0 auto auto 0;width:0;height:0;pointer-events:none;user-select:none;will-change:transform}
+body>#cupTag{z-index:2}
+#cupTag[hidden],body.showChart #cupTag{display:none}
+#cupTag .cupBadge{
+ position:absolute;left:0;bottom:16px;transform:translateX(-50%);
+ display:flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;
+ color:white;background:#09241ff5;border:1px solid #ffefb4cc;border-radius:9px;
+ box-shadow:0 2px 6px #03151055;white-space:nowrap;
+ font:850 13px/16px var(--f);letter-spacing:.025em;font-variant-numeric:tabular-nums
+}
+#cupTag .cupBadge::after{
+ content:"";position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);
+ border:6px solid transparent;border-top:7px solid #ffdf80;border-bottom:0;
+ filter:drop-shadow(0 1px 1px #081912)
+}
+#cupTag .cupHalo{
+ position:absolute;left:0;top:0;transform:translate(-50%,-50%);box-sizing:border-box;
+ width:32px;height:11px;border:2px solid #fffefa;border-radius:50%;
+ box-shadow:0 0 0 1.25px #0a281fd9,inset 0 0 0 1px #0a281fc9,0 2px 5px #071c1666
+}
+#cupTag.rolling .cupBadge{display:none}
+@media(max-height:490px){
+ #cupTag .cupBadge{font-size:11px;padding:3px 7px;gap:4px;bottom:14px}
+ #cupTag .cupBadge svg{width:11px;height:13px}
+}
+/* Keep the center lane clear on screens with limited vertical space. */
+@media(max-height:680px) and (orientation:landscape){
+ #follow #ntWatch.puttCue{left:var(--shotLeft,12px);transform:none;max-width:29vw;overflow-wrap:anywhere;line-height:1.2}
+}
+@media(max-height:650px) and (orientation:landscape){
+ #ntOwn.puttCue{top:var(--belowNav);right:var(--shotRight);left:auto;max-width:30vw;transform:none}
+}
 </style></head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
@@ -2156,6 +2189,11 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
  <footer>THIS DEVICE · NEW PIN AT MIDNIGHT ET</footer>
 </dialog>
 <canvas id="c"></canvas>
+<div id="cupTag" hidden aria-hidden="true">
+ <div class="cupBadge"><svg width="14" height="16" viewBox="0 0 14 16" fill="#ffda6d"><path d="M2 1h1.5v14H2zM4 1l9 3.3-9 3.6z"/><ellipse cx="2.75" cy="14.4" rx="2.65" ry="1.05"/></svg><span></span></div>
+ <div class="cupHalo"></div>
+</div>
+
 <div id="top">
  <div id="pill" class="gp">
   <div class="holeInfo">
@@ -8325,7 +8363,7 @@ const LIEN={fairway:'FAIRWAY',rough:'ROUGH',bunker:'BUNKER',green:'GREEN',fringe
 function updateHUD(){
  const b=ball.position,d=distTo(b.x,b.z),s=surf(b.x,b.z),pt=S.club===PUTTER;
  const atTee=Math.hypot(b.x-TEE.x,b.z-TEE.z)<1&&S.state!=='flight';
- const feet=!atTee&&(s==='green'||d<10);
+ const feet=!atTee&&(pt||s==='green'||d<10);
  const yards=atTee?HOLE.len:Math.round(d);
  const completed=roundScores.reduce((n,v,i)=>n+(Number.isInteger(v)?v-COURSE.holes[i].par:0),0);
  $('toPar').textContent=relative(completed);
@@ -15399,26 +15437,29 @@ function watchSetup(w,dt){
  const cam=w.cam,drive=q.driving,x=drive?q.x:b.x,z=drive?q.z:b.z;
  const putting=!drive&&q.clubId===PUTTER;
  const portrait=!drive&&!putting&&camera.aspect<.75;
- const y=drive?q.y:surfaceContact(x,z),back=drive?7.8:putting?3.75:portrait?6:5.2;
+ const puttDistance=putting?distTo(x,z):0;
+ const stretch=THREE.MathUtils.smoothstep(puttDistance,3,18);
+ const y=drive?q.y:surfaceContact(x,z),back=drive?7.8:putting?3.85+2.25*stretch+1.05*(1-THREE.MathUtils.smoothstep(camera.aspect,.4,.78)):portrait?6:5.2;
  // Keep the launch corridor clear of the golfer’s follow-through.
- const offset=drive?1.95:putting?-.82:-.95;
+ const offset=drive?1.95:putting?(camera.aspect<.75?-.52:-.82):-.95;
  const cx=x-dx*back+dz*offset,cz=z-dz*back-dx*offset;
  cam.aspect=camera.aspect;cam.fov=49;cam.updateProjectionMatrix();
  w.goal??=new THREE.Vector3();w.goal.set(cx,Math.max(y+(drive?3.8:2.28),H(cx,cz)+1.7),cz);
  const side=drive?0:portrait?.71:.42;
  if(putting){
-  const d=Math.hypot(CUP.x-x,CUP.z-z);
-  const advance=Math.min(1.82,d*.4);
+  // Aim between the two ends of the putt in perspective. A fixed look-ahead
+  // puts distant cups behind the spectator's name bar on shallow screens.
+  const d=puttDistance,weight=back/(2*back+d);
+  const advance=d*weight,lookY=y+.06+(CUPH+cupM.position.y-y)*weight;
   const narrow=1-THREE.MathUtils.smoothstep(cam.aspect,.45,.82);
-  const shift=.38*narrow;
   cam.fov=48+5*narrow;cam.updateProjectionMatrix();
-  w.goal.y=Math.max(w.goal.y,y+2.25+Math.min(.98,d*.075));
-  spectatorView(w,dt,x,y+.08,z,x+dx*advance+dz*shift,y+.06,z+dz*advance-dx*shift,12);
+  w.goal.y=Math.max(w.goal.y,y+2.28+.65*stretch);
+  spectatorView(w,dt,x,y+.08,z,x+dx*advance+dz*.2*narrow,lookY,z+dz*advance-dx*.2*narrow,12);
  }else spectatorView(w,dt,x+dz*side,y+.89,z-dx*side,x+dx*1.9,y+.89,z+dz*1.9,9);
  if(crew.practice)$('tvMode').textContent='LIVE  /  '+practiceCaption(q);
  const target=crew.practice?stations[q.target]:CUP;
  const distance=Math.hypot(target.x-b.x,target.z-b.z);
- $('tvData').textContent=(drive?'Driving':q.busy?'Swinging':'Lining up')+' · '+(distance<10?Math.round(distance*3)+' FT':Math.round(distance)+' YD');
+ $('tvData').textContent=(drive?'Driving':q.busy?'Swinging':'Lining up')+' · '+(putting||distance<10?Math.max(1,Math.round(distance*3))+' FT':Math.round(distance)+' YD');
  w.model=p.proxy?.g;
 }
 
@@ -15977,7 +16018,47 @@ function renderFittingRoom(){
  renderer.render(room,eye);
 }
 
+// Project the real lip with the active lens. Keep the cue independent of
+// shot calculations and out of the way on a tap-in or during the drop.
+const cupTag=$('cupTag'),cupText=cupTag.querySelector('span'),cupHalo=cupTag.querySelector('.cupHalo');
+const cupScreen=new THREE.Vector3();
+function trackCup(){
+ const w=spectator,cam=w?w.cam:camera;
+ const lining=w?w.waiting:!['flight','settle'].includes(S.state);
+ const showing=w?(lining?!w.peer.pos.driving&&w.peer.pos.clubId===PUTTER:w.f?.club===PUTTER)
+  :S.club===PUTTER&&!CART.on&&!menuView&&!S.inspect&&!SP.open&&!book.classList.contains('open')&&
+   ['aim','power','accuracy','swing','flight','settle'].includes(S.state);
+ const b=w?(lining?w.lie:w.peer.trace?.sphere.position):ball.position;
+ if(!showing||!b||RANGE.on||guide||crew?.practice){cupTag.hidden=true;return}
+ const d=distTo(b.x,b.z);
+ cam.updateMatrixWorld();
+ const v=cupScreen.set(CUP.x,CUPH+cupM.position.y,CUP.z).applyMatrix4(cam.matrixWorldInverse);
+ const diameter=.129*innerHeight*cam.projectionMatrix.elements[5]/-v.z;
+ v.applyMatrix4(cam.projectionMatrix);
+ const x=(1+v.x)*innerWidth*.5,y=(1-v.y)*innerHeight*.5;
+ if(v.z< -1||v.z>1||x<12||x>innerWidth-12||y<9||y>innerHeight-9||d<.45||diameter>=48){
+  cupTag.hidden=true;return
+ }
+ // A modal spectator HUD sits above the canvas in the browser's top layer.
+ const parent=w?$('follow'):document.body;
+ if(cupTag.parentNode!==parent)parent.prepend(cupTag);
+ const fade=THREE.MathUtils.smoothstep(d,lining?.45:.7,lining?1.4:2.9);
+ const rim=1-THREE.MathUtils.smoothstep(diameter,17,32);
+ const showLabel=lining&&y>49&&x>39&&innerWidth-x>39;
+ if(!showLabel&&rim*fade<.015){cupTag.hidden=true;return}
+ cupTag.hidden=false;
+ cupTag.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
+ cupTag.style.opacity=(fade*(1-THREE.MathUtils.smoothstep(diameter,36,48))).toFixed(2);
+ cupHalo.style.opacity=rim.toFixed(2);
+ cupTag.classList.toggle('rolling',!showLabel);
+ if(showLabel){
+  const ft=Math.round(d*3)+' FT';
+  if(cupText.textContent!==ft)cupText.textContent=ft;
+ }
+}
+
 function renderCourse(){
+ trackCup();
  cloudU.uRide.value=CART.on&&!spectator?(CART.tz<CART.z?1:-1):0;
  if(menuView==='gear'){renderFittingRoom();return;}
  drawBag();
@@ -17561,7 +17642,7 @@ function ntLiving(dt){
 function frame(now){
  // No lost game ticks during a swing, spectator session or online round.
  if(!crew&&menuView==='main'&&($('clubPanel').open||$('tipsPanel').open||$('golferPanel').open||$('installPanel').open||$('optionsBox').open||$('daySheet').open||now-last<1000/32)){requestAnimationFrame(frame);return}
- const dt=Math.min(0.05,(now-last)/1000)*S.timeScale;last=now;if(guide){drawGuide(dt);requestAnimationFrame(frame);return;}stepControl(dt);flushPan(dt);flushGrab(dt);if(!S.paused&&(S.state==='flight'||S.state==='settle'||!$('friends').open&&!$('match').open&&!$('leavePrompt').open&&!spectator))update(dt);GP.ntMood=S.state==="aim"?crew?.nt?.mood:null;GP.pose();moveFriends(dt);if(crew){displayShots(dt);displayFriendBalls();}updateBook();trackLanding();coastMotion();nightTick(dt);if(route)moveScenery();chaos.update();renderCourse();chaos.capture(now);requestAnimationFrame(frame);}
+ const dt=Math.min(0.05,(now-last)/1000)*S.timeScale;last=now;if(guide){cupTag.hidden=true;drawGuide(dt);requestAnimationFrame(frame);return;}stepControl(dt);flushPan(dt);flushGrab(dt);if(!S.paused&&(S.state==='flight'||S.state==='settle'||!$('friends').open&&!$('match').open&&!$('leavePrompt').open&&!spectator))update(dt);GP.ntMood=S.state==="aim"?crew?.nt?.mood:null;GP.pose();moveFriends(dt);if(crew){displayShots(dt);displayFriendBalls();}updateBook();trackLanding();coastMotion();nightTick(dt);if(route)moveScenery();chaos.update();renderCourse();chaos.capture(now);requestAnimationFrame(frame);}
 applyGear();updateMuteBtn();applyLight();placeFlood();let savedCourse;try{savedCourse=localStorage.getItem('dlg3d_course');}catch(e){}
 const requestedCourse=new URLSearchParams(location.search).get('course');
 loadCourse(COURSES.some(c=>c.id===requestedCourse)?requestedCourse:savedCourse||'countryclub',0);
