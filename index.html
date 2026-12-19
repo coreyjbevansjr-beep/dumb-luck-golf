@@ -2042,7 +2042,8 @@ body>#cupTag{z-index:2}
 @media(max-height:650px) and (orientation:landscape){
  #ntOwn.puttCue{top:var(--belowNav);right:var(--shotRight);left:auto;max-width:30vw;transform:none}
 }
-</style></head><body class="openingCourse">
+</style><style>#clubPanel.account[aria-label="Admin dashboard"]{width:min(1016px,96vw)}@media(max-width:600px){#clubPanel.account[aria-label="Admin dashboard"]{width:100vw}}</style>
+</head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
  <button id="driveWatch" type="button"><small>WATCH</small><b id="driveName"></b></button>
@@ -18751,7 +18752,7 @@ function trackClub(event,mode=null,course=null) {
     localStorage.setItem('dlg_visitor_v1',visitor_id);
   }
   const user=session()?.user;
-  const signed=!!(user?.id&&user.access_token&&user.expires_at>Date.now()/1000+30);
+  const signed=event!=='shop_tap'&&event!=='ig_tap'&&!!(user?.id&&user.access_token&&user.expires_at>Date.now()/1000+30);
   const size=Math.min(screen.width,screen.height);
   const payload={event,visitor_id,mode,course,device:size<=520?'phone':size<=900?'tablet':'desktop',
     standalone:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true};
@@ -18775,6 +18776,13 @@ reportPlay=done=>{
  }
 };
 trackClub('visit','3d');
+ // Count visits to the shop and the public social link using Classic's
+ // existing events. No product, payment, party link or destination is logged.
+ const tap=(el,kind)=>el?.addEventListener('click',e=>{
+   if(e.isTrusted && !navigator.globalPrivacyControl && navigator.doNotTrack!=='1')trackClub(kind,'menu');
+ });
+ tap($('storeFeature'),'shop_tap');
+ tap(document.querySelector('a[aria-label="Instagram"]'),'ig_tap');
  syncIdentity();
 }
 
