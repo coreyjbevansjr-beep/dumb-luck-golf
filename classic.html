@@ -643,6 +643,42 @@
 
 
 </style>
+<style>#activityPanel .rrFilters{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:9px;margin:-1px 0 14px}
+#acct #activityPanel .rrFilters select{background:#10372d;color:#fff5df;appearance:auto;padding:7px 10px;font:620 13px system-ui;letter-spacing:0;text-transform:none;border:1px solid #90ceb04a;min-height:40px;border-radius:9px;cursor:pointer}
+.rrLegend,.rrBreak,.rrPick,.rrPlot{display:flex;align-items:center;gap:14px}
+.rrLegend,.rrBreak{font-size:12px;color:#d9e9df}
+.rrLegend span:before,.rrBreak span:before{display:inline-block;content:"";width:8px;height:8px;border-radius:2px;margin-right:5px}
+.rrLegend span:first-child:before,.rrBreak span:first-child:before,.rrPlot i:first-child{background:#ff9b76}
+.rrLegend span:nth-child(2):before,.rrBreak span:nth-child(2):before,.rrPlot i:nth-child(2){background:#f6d577}
+.rrLegend span:nth-child(3):before,.rrBreak span:nth-child(3):before,.rrPlot i:nth-child(3){background:#77adb2}
+.rrPlot{height:158px;position:relative;gap:3px;margin:13px 0 8px;justify-content:space-around;overflow-x:auto}
+#acct #activityPanel .rrPlot button{flex:1;min-width:21px;max-width:72px;padding:6px 0 4px;height:100%;font-weight:600;font-size:11px;color:#c5ddd3;border-radius:7px}
+#acct #activityPanel .rrPlot button[aria-pressed=true],#acct #activityPanel .rrPlot button:hover{background:#d0ffe618;color:#ffdd82}
+.rrPlot span{display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:center;height:calc(100% - 41px);margin:23px 0 4px;border-bottom:1px solid #baffda38}
+.rrPlot b{line-height:20px;flex:none}
+.rrPlot i{width:65%;max-width:31px;flex:none;border-radius:1px}
+.rrPick{border-top:1px solid var(--line);justify-content:space-between;padding:10px 0 8px;font-size:13px}
+.rrPick strong{color:var(--gold);font-size:17px}
+.rrRecent{display:grid;grid-template-columns:2fr 1fr 1fr;align-items:center;font-size:14px;padding:12px 0;gap:8px;overflow-wrap:anywhere}
+.rrRecent+.rrRecent{border-top:1px solid var(--line)}
+.rrRecent strong{text-align:right;font-size:16px}
+.rr-quit{color:#ffad89}.rr-finish{color:var(--mint)}.rr-switch{color:var(--gold)}.rr-quiet{color:#9ac6c8}
+.rrLoading{min-height:225px;display:grid;place-items:center;color:var(--sub)}
+@media(max-width:550px){
+ #acct #activityPanel nav button{font-size:12px}
+ #activityPanel .rrFilters{gap:5px;grid-template-columns:1fr 1.25fr 1fr}
+ #acct #activityPanel .rrFilters select{padding:6px 2px;font-size:12px}
+ .rrLegend,.rrBreak{gap:8px;font-size:11px}
+ .rrPick{gap:6px;font-size:12px}
+ .rrRecent{font-size:13px;grid-template-columns:1.65fr 1fr .85fr;gap:6px}
+ .rrRecent strong{font-size:13px}
+ #activityPanel .rrRecent small{font-size:11px}
+ .rrPlot{gap:2px}
+ #acct #activityPanel .rrPlot button{min-width:26px}
+ #activityPanel .axKpis strong{font-size:24px}
+}
+@media(max-width:365px){#acct #activityPanel nav button{font-size:11px}.rrBreak{gap:6px}}
+</style>
 </head>
 <body>
 <div id="gtop" aria-hidden="true"></div><div id="gbot" aria-hidden="true"></div>
@@ -1683,6 +1719,8 @@ async function adminLoadStats() {   // v8.96: 7d + 30d stats, last 30d of public
     adminRpc('dlg3d_activity', {p_exclude:ex}).catch(()=>({ok:false}))]);
   if (!admin.is) return {ok:false, msg:'ADMIN REQUIRED'};
   admin.observedAt=Date.now();
+  resetRoundReport();
+
   admin.activity = activity.ok && Array.isArray(activity.data?.[7]?.people) ? activity.data : null;
   admin.stats = r.ok ? r.data : null; admin.stats30 = r30.ok ? r30.data : null; admin.s2 = s2.ok ? s2.data : null;   // v8.97
   admin.rt = rt.ok ? rt.data : null;   // v8.98
@@ -3676,6 +3714,95 @@ function trackRoundMeta() {
   return { mode: scoreModeForSave(), course: courseKind || null };
 }
 /* ================= end analytics ================= */
+// Active play, separate from scores. Snapshot revisions make retries and
+// out-of-order delivery harmless. Nothing is posted from the opening menu.
+function createRoundClock(config) {
+ let run=null, last=0, lastInput=0, wasPlaying=false, activeSincePush=0, suspended=false;
+ const now=()=>performance.now();
+ function permitted(){
+  return window===window.parent&&!navigator.globalPrivacyControl&&navigator.doNotTrack!=='1'&&
+    !/^#(test|preview)/.test(location.hash)&&!location.hash.includes('preview=');
+ }
+ function foreground(){return !suspended&&!document.hidden&&document.hasFocus()}
+ function emit(outcome='open'){
+  if(!run||!permitted())return;
+  try{
+   const s=run,meta=config.connection(),key=meta.key;
+   if(!key||!meta.base)return;
+   const signed=meta.user?.access_token&&+meta.user.expires_at>Date.now()/1000+30;
+   const payload={p_run:s.key,p_device:s.device,p_game:config.game,p_course:s.course,p_mode:s.mode,
+    p_hole:s.hole,p_after:s.after,p_reached:s.mask,p_played:Math.min(86400,Math.floor(s.ms/1000)),
+    p_revision:++s.rev,p_outcome:outcome};
+   const headers={apikey:key,'Content-Type':'application/json'};
+   if(signed)headers.Authorization='Bearer '+meta.user.access_token;
+   const options={method:'POST',keepalive:true,credentials:'omit',referrerPolicy:'no-referrer',headers,body:JSON.stringify(payload)};
+   const post=()=>fetch(meta.base.replace(/\/$/,'')+'/rest/v1/rpc/dlg_round_snapshot',options);
+   // Only retry terminal events. Each later heartbeat already has the full state.
+   post().then(r=>{if(!r.ok&&r.status>=500)throw Error()}).catch(()=>{
+    if(outcome!=='open'&&permitted())setTimeout(()=>{try{post().catch(()=>{})}catch{}},1200);
+   });
+   activeSincePush=0;
+  }catch{}
+ }
+ function tick(){
+  if(!run)return;
+  const t=now(),elapsed=t-last;
+  if(wasPlaying&&elapsed>0&&elapsed<5000){
+    const dt=Math.min(elapsed,Math.max(0,lastInput+90000-last));
+    run.ms+=dt;activeSincePush+=dt;
+  }
+  last=t;
+  wasPlaying=!run.after&&foreground()&&t-lastInput<90000&&config.playing();
+  if(activeSincePush>=45000)emit();
+ }
+ function end(reason){
+  if(!run)return;
+  tick();if(reason==='finish')run.after=true;
+  emit(reason);run=null;wasPlaying=false;
+ }
+ function tee(course,mode,hole){
+  try{
+   if(!permitted()||!Number.isInteger(hole)||hole<1||hole>30||!config.enabled())return;
+   if(run&&(run.course!==course||run.mode!==mode))end('switch');
+   if(run?.hole===hole&&!run.after)return;
+   if(!run){
+    const id=config.connection().device;
+    run={key:crypto.randomUUID(),device:/^[a-zA-Z0-9_-]{8,64}$/.test(id||'')?id:null,
+     course,mode,hole,after:false,mask:0,ms:0,rev:0};
+    last=lastInput=now();activeSincePush=0;
+   }else tick();
+   run.hole=hole;run.mask|=1<<(hole-1);run.after=false;
+   lastInput=now();tick();emit();
+  }catch{}
+ }
+ function scored(final){
+  if(!run)return;
+  if(final){end('finish');return}
+  tick();run.after=true;wasPlaying=false;emit();
+ }
+ const input=()=>{if(!run)return;const t=now();if(t-lastInput>=90000)tick();lastInput=t};
+ for(const ev of ['keydown','pointerdown','pointerup','wheel','touchstart'])window.addEventListener(ev,input,{capture:true,passive:true});
+ const pause=()=>{if(!run)return;tick();wasPlaying=false;if(activeSincePush>=1000)emit()};
+ const resume=()=>{if(run&&foreground()&&!run.after&&config.playing()){last=lastInput=now();tick();emit()}};
+ window.addEventListener('pagehide',()=>{suspended=true;pause()});
+ window.addEventListener('pageshow',()=>{suspended=false;resume()});
+ document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
+ window.addEventListener('blur',pause);
+ window.addEventListener('focus',resume);
+ setInterval(()=>{try{if(run)tick()}catch{}},1000);
+ return {tee,scored,end,pause,resume,active:()=>!!run};
+}
+
+const roundClock2=createRoundClock({
+ game:'classic',enabled:()=>trackEnabled()&&!NO_SAVE&&courseKind!=='lab'&&!(courseKind==='match'&&matchCtx?.watch),
+ playing:()=>!paused&&!ov&&GAME_STATES.includes(state)&&!acctEl.classList.contains('on'),
+ connection:()=>({base:LEADERBOARD_CONFIG.supabaseUrl,key:LEADERBOARD_CONFIG.supabaseAnonKey,user:account.user,device:trackVisitorId()})
+});
+function roundTee2(){
+ const mode=courseKind==='daily'?'daily':courseKind==='ctp'?'pin':courseKind==='match'?'match':courseKind==='lbi'?'tournament':osOn()?'challenge':'solo';
+ roundClock2.tee(courseKind||'front',mode,Number(displayHoleNum(holeIdx)));
+}
+
 
 /* ---------------- 5x7 pixel font ---------------- */
 const FONT = { '\u00b7':['.....','.....','.....','..#..','.....','.....','.....'], '$':['  #  ',' ####','# #  ',' ### ','  # #','#### ','  #  '], '_':['.....','.....','.....','.....','.....','.....','#####'],
@@ -4976,6 +5103,8 @@ function trickFinish(r, dist) {
 
 /* ---- shared one-shot flow ---- */
 function osBegin(i) {
+  roundClock2.end('switch');
+
   holeIdx = clamp(i | 0, 0, HOLES.length - 1); scores = []; osRes = null;
   cond = { gust: false, firm: false }; bountyIdx = -1;   // no random round conditions on a one-shot challenge
   try { trackEvent('round_start', trackRoundMeta()); } catch (e) {}
@@ -4986,6 +5115,8 @@ function osResolve(r) {   // resolveBall hook for stop / water / ob (a holed sho
   ball.mode = 'stop'; osFinish(r);
 }
 function osFinish(r) {
+  roundClock2.scored(true);
+
   const dist = r === 'water' || r === 'ob' ? null : r === 'cup' ? 0 : Math.abs(hole.cup - ball.x);
   if (courseKind === 'ctp') ctpFinish(r, dist); else if (courseKind === 'so') soFinish(r, dist); else trickFinish(r, dist);
   if (r === 'cup' && courseKind === 'ctp') { try { doneInfo = { ace: false }; if (aceCounts()) { aceRecord(); osRes.ace = true; aceFlush(ctpPost); } } catch (e) {} }
@@ -7316,12 +7447,18 @@ const ovCount = () => ov.kind === 'pause' ? PAUSE_ITEMS.length : ov.kind === 'he
 function openSettings(back) { ov = { kind: 'settings', sel: 0, back, t: 0 }; SFX.click(); }
 function pauseGame() {
   if (paused || !GAME_STATES.includes(state)) return;
+  roundClock2.pause();
+
   paused = true; ov = { kind: 'pause', sel: 0, t: 0 }; touchDown = null;
   for (const k in held) delete held[k];
   SFX.click();
 }
-function resumeGame() { paused = false; ov = null; SFX.click(); }
-function quitToMenu() { try { modesQuit(); } catch (e) {} paused = false; ov = null; roundTip = false; board = null; dogPop = null; msg = null; fxClear(); clearWildlife(); setState('title'); }
+function resumeGame() { paused = false; ov = null;
+roundClock2.resume();
+ SFX.click(); }
+function quitToMenu() {
+roundClock2.end('quit');
+ try { modesQuit(); } catch (e) {} paused = false; ov = null; roundTip = false; board = null; dogPop = null; msg = null; fxClear(); clearWildlife(); setState('title'); }
 function ovBack() {
   if (ov.kind === 'pause') resumeGame();
   else if (ov.kind === 'help') { ov = { kind: 'settings', sel: 4, back: ov.back, t: 0 }; helpDrag = null; SFX.click(); }   // v8.22: back to SETTINGS
@@ -8414,10 +8551,14 @@ function scoreName(strk, par) {
 }
 function relSoFar() { let d = 0; scores.forEach((s, i) => { if (s != null) d += s - HOLES[i].par; }); return d; }
 
-function startRound() { if (osOn()) { osBegin(osStartIdx); return; }   // v8.99.118 one-shot challenges: no career round / conditions
+function startRound() {
+ roundClock2.end('switch');
+ if (osOn()) { osBegin(osStartIdx); return; }   // v8.99.118 one-shot challenges: no career round / conditions
   try { careerRoundStart(); } catch (e) {} holeIdx = 0; scores = []; if (!(courseKind === 'lbi' && lbiCtx && lbiCtx.from)) flySeen = new Set();   // v8.77: fresh round = fresh flyovers
   if (courseKind === 'lbi' && lbiCtx && lbiCtx.from) { holeIdx = Math.min(lbiCtx.from, HOLES.length - 1); scores = lbiCtx.prev.slice(0, holeIdx); }   /* v8.63 resume */ if (courseKind !== 'daily' && courseKind !== 'match') weather = weather.id ? weather : pickWeather(); try { GPV.round(roundSeedNow(), courseKind); } catch (e) { cond = { gust: false, firm: false }; bountyIdx = -1; }   /* v8.79 */ try { trackEvent('round_start', trackRoundMeta()); dlgTrack('round_start', { course: courseKind || null, mode: scoreModeForSave() }); } catch (e) {} startHole(); }
 function startHole() {
+  roundTee2();
+
   if (courseKind !== 'lab' && CLUB_SET !== 'std') applyClubSet('std');   // v8.99.2: the pro bag never leaves the LAB
   camY = 0; shotFx = null; yardFx = null;
   const src = HOLES[holeIdx];
@@ -9026,6 +9167,8 @@ function finishHole() {
   if (osOn()) { osFinish('cup'); return; }   // v8.99.118   // v8.74 LAB: no career / achievements / stats
   fx.banner = null;
   scores[holeIdx] = Math.min(strokes, 10);
+  roundClock2.scored(holeIdx>=HOLES.length-1);
+
   try { if (courseKind === 'lbi') lbiHoleHook(scores[holeIdx]); } catch (e) {}   // v8.63: every hole goes to the server as it's played
   try { careerNoteHole(scores[holeIdx] - hole.par, scores[holeIdx]); ghostRecHole(scores[holeIdx]); ghostOnPlayerHoled(); } catch (e) {}
   const d = scores[holeIdx] - hole.par;
@@ -14117,7 +14260,106 @@ const pwField = (id, ac) => '<div class="pw"><input id="' + id + '" type="passwo
 // Club analytics uses the existing admin-only RPC results. Never join a score
 // nickname to an account, or treat a missing report as an empty one.
 const activityFilter={};
-function resetActivity(){Object.assign(activityFilter,{tab:'overview',days:7,group:'played',limit:10,mode:'',metric:'rounds',index:null,sort:'starts'})}
+const roundView={seq:0};
+function resetRoundReport(clear=false){
+ roundView.seq++;roundView.data=null;roundView.key=null;roundView.error=false;roundView.hole=null;
+ if(clear)Object.assign(roundView,{game:'',course:'',mode:''});
+}
+function drawRounds(){
+ const box=document.getElementById('activityPanel');
+ if(box&&acctView==='admin'&&admin.is&&activityFilter.tab==='rounds')box.outerHTML=activityPanel();
+}
+document.addEventListener('change',e=>{
+ const el=e.target.closest?.('#activityPanel select[data-rounds]');
+ if(!el||!admin.is||acctView!=='admin')return;
+ const key=el.dataset.rounds;
+ if(!['game','course','mode'].includes(key))return;
+ if(key==='game'){roundView.mode='';roundView.course=''}
+ if(key==='course')roundView.mode='';
+ roundView[key]=el.value;
+ drawRounds();
+});
+document.addEventListener('click',e=>{
+ const el=e.target.closest?.('#activityPanel [data-rh]');
+ if(!el||!admin.is||acctView!=='admin')return;
+ if(el.dataset.rh==='retry')resetRoundReport();
+ else roundView.hole=+el.dataset.rh;
+ drawRounds();
+ document.querySelector('#activityPanel [data-rh="'+roundView.hole+'"]')?.focus({preventScroll:true});
+});
+function roundReport(days,{num,esc,bar,kpi,kpis,grid,row,note,stamp,card,empty,courses}){
+ const v=roundView;
+ const args={p_days:days,p_game:v.game,p_course:v.course,p_mode:v.mode,p_exclude:admHideMine()};
+ const key=JSON.stringify(args);
+ if(v.key!==key){
+  const seq=++v.seq;
+  v.key=key;v.data=null;v.error=false;v.hole=null;
+  adminRpc('dlg_admin_rounds',args).then(r=>{
+   if(seq!==v.seq||!admin.is)return;
+   const d=r.data;
+   if(!r.ok||!Array.isArray(d?.holes)||!Array.isArray(d?.recent)||!Array.isArray(d?.options))throw Error();
+   v.data=d;drawRounds();
+  }).catch(()=>{if(seq===v.seq){v.data=null;v.error=true;drawRounds()}});
+ }
+ const d=v.data;
+ if(v.error)return card('Round report unavailable',empty('The report could not be loaded.')+'<button data-rh="retry" type="button">Try again</button>');
+ if(!d)return '<div class="rrLoading" role="status">Loading round activity…</div>';
+ const games={'3d':'3D',classic:'Classic'};
+ const names={...courses,nyc18:'Concrete Jungle · 18',front:'Front 9',back:'Back 9',full:'Full 18',nycf:'Concrete Jungle · Front',nycb:'Concrete Jungle · Back',nyc:'Concrete Jungle',coral:'Coral Cliffs',roller:'High Roller',daily:'Daily Hole',quick3:'Quick 3',range:'Driving range',lbi:'Invitational',ctp:'Closest to pin'};
+ const modes={solo:'Solo',party:'Party',match:'Match',challenge:'Challenge',daily:'Daily',pin:'Closest to pin',range:'Range',tournament:'Tournament'};
+ const clean=(labels,id)=>esc(Object.hasOwn(labels,id)?labels[id]:id);
+ const choices=(field,all,items,labels)=>{
+   const opts=Array.from(new Set([...items,v[field]])).filter(Boolean).sort();
+   return `<select aria-label="${all}" data-rounds="${field}"><option value="">${all}</option>${opts.map(k=>'<option value="'+esc(k)+'" '+(k===v[field]?'selected':'')+'>'+clean(labels,k)+'</option>').join('')}</select>`;
+ };
+ const opts=d.options.filter(a=>!v.game||a[0]===v.game);
+ const filters='<div class="rrFilters">'+choices('game','All games',d.options.map(a=>a[0]),games)+choices('course','All courses',opts.map(a=>a[1]),names)+choices('mode','All modes',opts.filter(a=>!v.course||a[1]===v.course).map(a=>a[2]),modes)+'</div>';
+ const help=note('Time starts at the tee. Menus, hidden tabs and idle time after 90 seconds are excluded. Averages use ended and inactive rounds. The period uses round start dates in Eastern time.');
+ if(!d.n)return filters+card('No rounds in this view',empty('Change the filters or check back after the next game. Only rounds started after tracking begins can appear here.')+help);
+ function time(s){
+  if(s==null)return '—';
+  const n=Math.max(0,Math.round(s)),m=Math.floor(n/60);
+  if(m>=60)return Math.floor(m/60)+'h '+m%60+'m';
+  return (m?m+'m ':'')+n%60+'s';
+ }
+ const stats=kpis(kpi('Rounds',num(d.n),num(d.open)+' still open'),kpi('Avg. active time',time(d.avg),'Median '+time(d.median)),kpi('Confirmed quits',num(d.quit),num(d.switched)+' switched rounds'),kpi('Inactive',num(d.quiet),'No update for 15m'));
+ const stops=h=>h.quits+h.switches+h.quiet;
+ const max=Math.max(1,...d.holes.map(stops));
+ const chosen=d.holes.find(h=>h.hole===v.hole)||d.holes.slice().sort((a,b)=>stops(b)-stops(a)||b.quits-a.quits)[0];
+ const legend='<div class="rrLegend"><span>Quit</span><span>Switched</span><span>Inactive</span></div>';
+ const rdNum=n=>'H'+n;
+ function bars(){
+   const count=stops(chosen),active=chosen.hole;
+   queueMicrotask(()=>{
+    const plot=document.querySelector('#activityPanel .rrPlot'),pick=plot?.querySelector('[aria-pressed=true]');
+    if(pick&&plot.scrollWidth>plot.clientWidth){
+     plot.scrollLeft=Math.max(0,pick.offsetLeft-(plot.clientWidth-pick.clientWidth)/2);
+     const hint=document.querySelector('#activityPanel .rrHint');if(hint)hint.textContent='Swipe for more holes';
+    }
+   });
+   const bars=d.holes.map(h=>{
+     const stack=[h.quits,h.switches,h.quiet].map(n=>'<i style="height:'+n/max*100+'%"></i>').join('');
+     const lbl='Hole '+h.hole+' · '+h.quits+' quits, '+h.switches+' switches, '+h.quiet+' inactive';
+     return `<button type="button" title="${lbl}" aria-label="${lbl}" aria-pressed="${active===h.hole}" data-rh="${h.hole}"><span>${stack}<b>${stops(h)}</b></span>${h.hole}</button>`;
+   }).join('');
+   return legend+`<div class="rrPlot" role="group" aria-label="Choose a hole">${bars}</div>
+    <div class="rrPick"><strong>Hole ${active}</strong><span>${num(chosen.reached)} reached · ${count} stopped (${Math.round(100*count/chosen.reached)}%)</span></div>
+    <div class="rrBreak"><span>${chosen.quits} quit</span><span>${chosen.switches} switched</span><span>${chosen.quiet} inactive</span></div>`+
+    note(count?num(count-chosen.between_holes)+' stopped on this hole, '+num(chosen.between_holes)+' after finishing it. Average active time to this point was '+time(chosen.avg_exit)+'.':'No stops recorded at this hole.');
+ }
+ const stopsCard=card('Stops by hole',chosen?bars():empty('Range sessions have no numbered holes.'),chosen?'<small class="rrHint">Tap a hole</small>':'');
+ const times=card('Active play time',`<div class="axBig">${time(d.seconds)} <small>total</small></div>`+
+    row('Finished · '+num(d.finished),'Avg. '+time(d.avg_finish))+row('Confirmed quits · '+num(d.quit),'Avg. '+time(d.avg_quit))+help);
+ const reasons={finish:'Finished',quit:'Quit',switch:'Switched',quiet:'Inactive',open:'Open'};
+ const recent=d.recent.map(r=>`<div class="rrRecent"><div><b>${clean(names,r.course)}</b><small>${clean(games,r.game)} · ${clean(modes,r.mode)} · ${stamp(r.observed)}</small></div>
+   <div><b class="rr-${esc(r.reason)}">${clean(reasons,r.reason)}</b><small>${r.mode==='range'?'Practice':(r.after_hole&&r.reason!=='finish'?'After ':'')+rdNum(r.hole)}</small></div>
+   <strong>${time(r.played)}</strong></div>`).join('');
+ return filters+stats+grid(stopsCard,times)+card('Recent rounds',recent,'<small>Last update · ET</small>')+
+  note('Quit means the player chose to leave. Switched means a new round replaced the previous one. Inactive rounds can resume. Open and finished rounds are excluded from stops. The hole chart excludes the range.');
+}
+
+
+function resetActivity(){resetRoundReport(true);Object.assign(activityFilter,{tab:'overview',days:7,group:'played',limit:10,mode:'',metric:'rounds',index:null,sort:'starts'})}
 resetActivity();
 function activityPanel(){
  if(!admin.is||!admin.stats)return '';
@@ -14137,7 +14379,7 @@ function activityPanel(){
  const joinedPlay=signed.filter(p=>p.last_play), idle=signed.filter(p=>!p.last_play);
  const unfinished=played.filter(p=>p.starts>0&&p.finishes===0);
  const repeat=played.filter(p=>p.starts>=2).sort((a,b)=>b.starts-a.starts);
- const samples=a?.sample||deep?.sample||stats?.sample?' <span class="axSample">Sample data</span>':'';
+ const samples=a?.sample||deep?.sample||stats?.sample||roundView.data?.sample?' <span class="axSample">Sample data</span>':'';
  const modes={'3d_solo':'3D solo','3d_daily':'Daily Hole','3d_pin':'Closest to pin','3d_range':'Range','3d_crew':'3D party'};
  const mode=p=>Object.hasOwn(modes,p.latest)?modes[p.latest]:String(p.latest||'').startsWith('3d')?'Other 3D':'Classic';
  const courses={countryclub:'Country Club',concretejungle:'Concrete Jungle',coralcliffs:'Coral Cliffs',highroller:'High Roller',magnoliapines:'Magnolia Pines',unfairgrounds:'The Unfairgrounds',afterhours:'After Hours'};
@@ -14248,11 +14490,11 @@ function activityPanel(){
  }
  const hidden=admHideMine();
  const flag='<svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><ellipse cx="17" cy="28" rx="12" ry="4" stroke="currentColor" stroke-width="1.6"/><path d="M15 27V5l14 5-14 6" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="20" r="2.2" fill="currentColor"/></svg>';
- const content=f.tab==='players'?players():f.tab==='courses'?coursePanel():f.tab==='reach'?reach():overview();
+ const content=f.tab==='rounds'?roundReport(days,{num,esc,bar,kpi,kpis,grid,row,note,stamp,card,empty,courses}):f.tab==='players'?players():f.tab==='courses'?coursePanel():f.tab==='reach'?reach():overview();
  return `<section id="activityPanel" aria-label="Club analytics">
    <header><div class="axTitle">${flag}<div><small>DUMB LUCK GOLF · ADMIN ${samples}</small><h2>Club activity</h2></div></div>
     <div class="axActions"><button type="button" data-a="go:admin" aria-label="Refresh analytics" title="Refresh analytics">↻</button><button type="button" data-a="close" aria-label="Close admin">×</button></div></header>
-   <nav aria-label="Admin analytics">${[['overview','Overview'],['players','Golfers'],['courses','Courses'],['reach','Reach']].map(([v,t])=>btn('tab-'+v,t,v===f.tab)).join('')}</nav>
+   <nav aria-label="Admin analytics">${[['overview','Overview'],['rounds','Rounds'],['players','Golfers'],['courses','Courses'],['reach','Reach']].map(([v,t])=>btn('tab-'+v,t,v===f.tab)).join('')}</nav>
    <div class="axToolbar">${fixed?'<strong>Last 30 days · '+period+'</strong>':'<div class="axPill">'+[1,7,30].map(n=>btn(String(n),n===1?'Today':n+' days',days===n)).join('')+'</div>'}
     <button type="button" data-a="hidemine" aria-pressed="${hidden}" class="axHide"><i></i> Hide my devices</button></div>
    ${content}
