@@ -1995,6 +1995,20 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
  .phoneUI #hud .hrow{height:44px}
  .phoneUI #hud[data-phase=aim] .hrow{margin-bottom:3px}
 }
+</style><style>
+#levelSettings{margin:20px 0 16px}
+#levelSettings h3{font:720 16px/1.2 var(--f);margin:0 0 9px}
+#levelPick{display:flex;align-items:center;padding:4px;gap:3px;border-radius:15px;border:1px solid #b9ddc43b;background:#031b1899}
+#levelPick button{margin:0;min-width:0;min-height:44px;border:0;background:transparent;color:#c2dbce;font-size:15px;border-radius:11px}
+#levelPick button:enabled:hover{background:#ffffff1a;color:white}
+#levelPick button[aria-pressed=true]{background:linear-gradient(150deg,#ffe9a6,#ffcb59);color:#08271e;box-shadow:0 1px 4px #0004}
+#levelPick button:focus-visible{outline:2px solid white;outline-offset:1px}
+#levelPick button:disabled{cursor:default}
+#levelHint{font:520 13px/1.4 var(--f);color:#cde1d8;margin:9px 1px 0;min-height:2.8em}
+#dailySetup{font:680 14px/1.45 var(--f);color:#ffdf98;margin:-11px 0 13px}
+.phoneUI #menu #mPauseP #pauseLevel,.practicing #mPauseP #pauseLevel,.pinMode #mPauseP #pauseLevel{display:none}
+#optionsBox{overscroll-behavior:contain;overflow-y:auto;touch-action:pan-y}
+@media(max-height:680px){#levelSettings{margin:12px 0}#optionsBox .pref{min-height:44px;padding:9px 14px;margin-top:6px}}
 </style></head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
@@ -2410,6 +2424,15 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
 </style><dialog class="clubSheet" id="optionsBox" aria-labelledby="optTitle">
  <button aria-label="Close settings" class="exitSheet" id="optionsClose">×</button>
  <small>Dumb Luck Golf</small><h2 id="optTitle">Settings</h2>
+ <section id="levelSettings" aria-label="Golf difficulty">
+  <h3>Difficulty</h3>
+  <div id="levelPick" role="group" aria-label="Difficulty" aria-describedby="levelHint">
+   <button type="button" data-level="0">Casual</button>
+   <button type="button" data-level="1">Pro</button>
+   <button type="button" data-level="2">Tour</button>
+  </div>
+  <div id="levelHint" aria-live="polite"></div>
+ </section>
  <button class="pref" data-ctl="quality" data-val="qualityName">Graphics<b></b></button>
  <button class="pref" data-ctl="mute" data-val="muteV">Sound<b></b></button>
  <button class="pref" data-ctl="lite" data-val="liteV">Lighting<b></b></button>
@@ -2420,7 +2443,7 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
 <dialog class="clubSheet" id="daySheet" aria-labelledby="dayHeading">
  <button aria-label="Close daily leaderboard" class="exitSheet" id="dayClose">×</button>
  <small id="dayStamp">Daily Hole</small><h2 id="dayHeading">Leaderboard</h2>
- <div id="dayCourse"></div>
+ <div id="dayCourse"></div><div id="dailySetup"></div>
  <div id="dayScore" hidden></div>
  <div id="dayBoard"><div class="dayBar">DAILY LEADERS</div><canvas id="dayTiles" aria-hidden="true"></canvas></div>
  <p id="dayText" role="status"></p><p id="dayRule">Your best score counts. A new hole opens at midnight Eastern.</p>
@@ -2659,6 +2682,7 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
 <div class="panel sheet gp hidden" id="mPauseP"><div class="grab"></div><div class="shd"><span class="stitle">MENU</span><div class="sact"><button class="pbtn" id="pFly">FLYOVER</button><button class="pbtn pri" id="pResume">RESUME</button></div></div>
  <button class="srow" id="pHome"><span>MAIN MENU</span><b>HOME ↗</b></button>
  <button class="srow" id="shotLog" hidden><span>SHOT HISTORY</span><b></b></button>
+ <button class="srow" id="pauseLevel"><span>DIFFICULTY</span><b></b></button>
  <button class="srow" id="quality"><span>GRAPHICS</span><b id="qualityName">Balanced</b></button>
  <button class="srow" id="pauseScore"><span>LIVE SCORECARD</span><b>STROKE PLAY</b></button><button class="srow" id="pFriends"><span>FRIENDS</span><b>PROXIMITY CHAT</b></button>
  <button class="srow" id="pauseLeave"><span>LEAVE MATCH</span><b>MAIN MENU</b></button>
@@ -3091,7 +3115,109 @@ function dogleg(id,number){
  return routes[id]?.[number]||null;
 }
 
-function compileRoute(course,h){
+// Rules are frozen when the hole is built. An invitational, range or Daily
+// never reads the local solo preference for its shared playing conditions.
+const golfLevels=[
+ {id:'casual',name:'Casual',help:'Original fairways, centered pins and forgiving swing timing.',cut:0,green:1,window:1,high:1,rough:0,roll:0,spin:0,load:0},
+ {id:'pro',name:'Pro',help:'Tighter drives and tucked pins. Clean contact preserves backspin.',cut:1,green:.92,window:.88,high:1.10,rough:.14,roll:.085,spin:.46,load:.15},
+ {id:'tour',name:'Tour',help:'The narrowest fairways, stronger wind and the least room for timing errors.',cut:1.32,green:.86,window:.74,high:1.17,rough:.23,roll:.145,spin:.68,load:.24}
+];
+const golfKey='dlg3d_difficulty_v1';
+let soloLevel=1;
+try{const k=golfLevels.findIndex(p=>p.id===localStorage.getItem(golfKey));if(k>=0)soloLevel=k}catch{}
+const sessionPins=easternDate();
+function levelIndex(){
+ if(daily||RANGE.on)return 0;
+ if(dayRun)return 1;
+ return crew?.nt?(crew.nt.options.difficulty??1):soloLevel;
+}
+function pinSeries(){
+ if(dayRun)return 'daily/'+dayRun.day;
+ if(crew?.nt)return 'match/'+crew.token+'/'+crew.nt.round;
+ return sessionPins;
+}
+function playRules(){return route?.rules||golfLevels[0]}
+// Vary left and right cuts without moving the tee, dogleg, or water.
+// The aggressive line pinches at driver distance. Leave a wider shelf
+// short of it, then guard the second landing on longer par fives.
+function competitionWidth(d,side,old,seed,bend,finish,par,rules,isDaily,narrow){
+ const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+ const at=(station,r)=>ease(1-Math.abs(d-station)/r);
+ const knee=bend?bend[0]+12:0;
+ const landing=Math.max(at(260+seed%5*5,78),knee?.88*at(knee+27,53):0,par===5?at(finish-94,63):0);
+ const layup=at(knee?Math.max(125,knee-38):175,44);
+ const near=at(finish-23,46);
+ const guard=(seed%2?1:-1)*side;
+ const taper=ease((d-40)/77)*rules.cut*(isDaily?1.22:1);
+ const squeeze=.105+.195*landing+.076*near-.089*layup;
+ const shift=guard*(1.5*landing-.98*near+.47*Math.sin(.039*d+seed));
+ return Math.max(narrow?6.6:7.4,old-taper*(old*squeeze+shift));
+}
+// Pick a real piece of putting surface. No water, bunkers or extreme slopes
+// within the cup's safety apron. Rotate by hole and shared round seed.
+function pinFor(r,h,series,isDaily){
+ const [cx,cz]=h.cup,level=r.rules;
+ if(!level.cut)return [cx,cz];
+ const rnd=pinRandom(r.course.id+'/'+r.base.number+'/'+series);
+ const hand=rnd()<.5?-1:1,deep=rnd()<.5?-1:1;
+ const tight=isDaily||level.id==='tour';
+ const goalX=hand*(tight?6.8:3.4+rnd()*2.5),goalZ=deep*(tight?6.1:2.2+rnd()*3);
+ const surf=r.surface,y=r.height;
+ const space=tight?3.15:3.85;
+ const safe=(x,z)=>surf(x,z)==='green'&&y(x,z)>-1.9&&surf.inside(x,z);
+ let best=Infinity,result=[cx,cz];
+ for(let a=-9;a<=9;a++)for(let b=-10;b<=10;b++){
+  const x=cx+a,z=cz+b;
+  const cost=(a-goalX)**2+(b-goalZ)**2;
+  if(cost>=best||!safe(x,z)||surf.greenEdge(x,12-z)>-space)continue;
+  const grade=Math.hypot(y(x+.5,z)-y(x-.5,z),y(x,z+.5)-y(x,z-.5));
+  if(grade>.027)continue;
+  let clear=true;
+  for(let i=0;i<16&&clear;i++){
+   const rad=i*Math.PI/8;
+   clear=safe(x+space*Math.cos(rad),z+space*Math.sin(rad));
+  }
+  if(clear){result=[x,z];best=cost}
+ }
+ return result;
+}
+function levelWind(w,r){
+ if(!r.rules.cut)return w;
+ const angle=w.angle;
+ if(r.dailyKey){
+  const rand=pinRandom('breeze/'+r.dailyKey+'/'+r.course.id+'/'+r.base.number);
+  const side=rand()<.5?-1:1;
+  // Everyone on the board sees the same crosswind, including retries.
+  return {angle:(Math.cos(angle)<0?Math.PI:0)+side*(.68+.66*rand()),mph:10+Math.floor(rand()*6)};
+ }
+ return {angle,mph:r.rules.id==='tour'?Math.min(21,Math.round(w.mph*1.23)):w.mph};
+}
+function accuracyBand(club,power){
+ const rule=playRules();
+ const load=club===PUTTER?0:THREE.MathUtils.smoothstep(power,.9,1);
+ const precision=rule.window*(1-rule.load*load);
+ return {perfect:PERF_W*precision,good:SWEET_W*(1-(1-precision)*.76)};
+}
+function bunkerFace(x,z,yaw,angle,rules){
+ // Measure the actual uphill lip on this shot's line. Shallow exits and
+ // high wedges keep their launch. A low strike loses loft in steep sand.
+ if(!rules.cut||angle>=40)return 0;
+ const [ux,uz]=dirOf(yaw),floor=H(x,z);
+ let rise=0;
+ for(let d=.5;d<=6;d+=.5){
+  const px=x+ux*d,pz=z+uz*d;
+  rise=Math.max(rise,(H(px,pz)-floor)/d);
+  if(surf(px,pz)!=='bunker')break;
+ }
+ return Math.min(9,Math.max(0,(rise-.11)*23))*THREE.MathUtils.smoothstep(40-angle,0,17)*rules.cut;
+}
+function levelStorage(id){
+ const v=levelIndex();
+ return 'dlg3d_pb_'+id+(v?'_'+golfLevels[v].id:'');
+}
+
+
+function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.day){
  // Replace the 2D sliding barriers with street-scale vehicles in their own lanes.
  const base={...h.source,movers:(h.source.movers||[]).filter(m=>m.kind!=='slide')};
  const profile=new Float32Array(base.len+1),lies=[];
@@ -3183,7 +3309,8 @@ function compileRoute(course,h){
    for(const [station,guard,kind,depth] of plan){
     sweep+=side===guard?-depth*.78*pocket(i,station-7,42):depth*pocket(i,station+4,52);
    }
-   cuts[j][i]=city?19:Math.max(narrow?7.6:10.4,centerWidth+(narrow?.59:1)*wave+elbow+sweep+carry);
+   const normal=city?19:Math.max(narrow?7.6:10.4,centerWidth+(narrow?.59:1)*wave+elbow+sweep+carry);
+   cuts[j][i]=rules.cut?competitionWidth(i,side,normal,seed,bend,finish,h.par,rules,dailyKey,narrow):normal;
   }
  }
  function halfWidth(d,side=1){
@@ -3197,8 +3324,9 @@ function compileRoute(course,h){
  // Signed distance in yards. The extra read at each terrain vertex drives
  // the same fringe in the shader. No render-only rectangular putting patches.
  const shape=(number+course.id.length)%4,turnSide=seed%2===0?1:-1;
- const rx=13.6+2.25*Math.cos(seed*1.41);
- const rz=green?Math.min(16.8+3*Math.sin(seed*.51),cups-green[0]-2.6,green[1]-cups-2.6):15;
+ const greenScale=dailyKey?.875:rules.green;
+ const rx=(13.6+2.25*Math.cos(seed*1.41))*greenScale;
+ const rz=green?Math.min((16.8+3*Math.sin(seed*.51))*greenScale,cups-green[0]-2.6,green[1]-cups-2.6):15;
  function greenEdge(x,d){
   if(Math.abs(d-cups)>rz+7)return 12;
   const v=(d-cups)/rz;
@@ -3258,7 +3386,7 @@ function compileRoute(course,h){
  }
  function cutDepth(x,z){
   const d=12-z,u=x-center(d);
-  if(city)return 0;
+  if(city&&!rules.cut)return 0;
   if(lies[Math.floor(d)]==='rough')return 1;
   return slope((Math.abs(u)-halfWidth(d,u)-1.4)/7.5);
  }
@@ -3355,6 +3483,19 @@ function compileRoute(course,h){
   if(t==='green'){
    // Subtle transverse roll, zero at the exact 2D line.
    y+=Math.sin(x*.14)*(.09*Math.sin(seed+d*.11)+.047);
+   // A gradual shoulder across the approach creates a real high and low side.
+   // Fade it out before the terrain seam. Grid, ball roll and mesh all read height().
+   if(rules.cut&&green){
+    const inset=Math.min(d-green[0],green[1]-d);
+    const ramp=slope(inset/5)*slope((22-ax)/8);
+    // Some original greens descend two yards down the entire 2D profile.
+    // Preserve the approaches, but soften that grade through the pin area.
+    if(Math.abs(profile[green[1]-1]-profile[green[0]])>1.2){
+     const floor=profile[cups];
+     y-=(y-floor)*.80*slope(inset/10)*slope((22-ax)/8);
+    }
+    y+=ramp*(dailyKey?1.24:rules.cut)*(.074*Math.sin((d-cups)*.18+seed)+.038*Math.sin(.21*x-.09*d+seed));
+   }
    const m=trapMetric(x,z);if(m<1.24)y-=1.53*slope((1.24-m)/1.15);
   }else if(t==='sand'){
    const w=sandWidth(d);
@@ -3625,7 +3766,7 @@ function compileRoute(course,h){
  }
  Object.assign(surface,{driveX,crest,forks,laneX,cliffEdge,greenEdge,sandWidth,center,bend,bounds,inside,solid,register,objects,oaks,wings,detours,narrow,traps,shoulders,cutDepth,features,zones,bridges,halfWidth});
  const movers=(base.movers||[]).map(m=>({...m,g0:profile[m.x]}));
- return {course,base,seed,coast,city,casino,mag,profile,lies,intervals,surface,height,movers};
+ return {course,base,seed,coast,city,casino,mag,profile,lies,intervals,surface,height,movers,rules,dailyKey};
 }
 
 function hash(x,z){const h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h);}
@@ -3842,7 +3983,7 @@ function courseWind(r){
  const cross=.14+((code>>>8)%120)*.0115;
  const angle=(head?Math.PI:0)+(code&1?cross:-cross);
  const mph=Math.min(16,4+(code>>>20)%7+Math.round(Math.abs(base)*.65));
- return {mph,angle};
+ return levelWind({mph,angle},r);
 }
 function setWind(m,a){W.mph=m;W.ang=a;W.x=Math.sin(a);W.z=-Math.cos(a);}
 setWind(10,2.2);
@@ -5864,7 +6005,7 @@ function buildNativeScenery(){
   c.fillStyle='#102e29';c.fillRect(0,0,512,304);
   c.strokeStyle='#d5b369';c.lineWidth=9;c.strokeRect(10,10,492,284);
   c.fillStyle='#f5dfa2';c.font='900 178px Georgia';c.textAlign='center';c.fillText(String(ny).padStart(2,'0'),256,176);
-  c.fillStyle='#fff';c.font='bold 47px sans-serif';c.fillText('PAR '+h.par+'   ·   '+(h.cup-12)+' YD',256,256);
+  c.fillStyle='#fff';c.font='bold 47px sans-serif';c.fillText('PAR '+h.par+'   ·   '+HOLE.len+' YD',256,256);
   const tex=new THREE.CanvasTexture(plate);tex.colorSpace=THREE.SRGBColorSpace;
   register('sign',x,z,.74,.23,y,y+1.5);
   const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.36,.81),new THREE.MeshBasicMaterial({map:tex}));
@@ -6298,7 +6439,7 @@ function buildNativeScenery(){
    if(k==='board'){
     register("sign",x,z,.19,.19,H(x,z),H(x,z)+2.6,true);
     block(0x55442b,x,H(x,z)+1.3,z,.28,2.6,.28);
-    sign(Math.abs(h.cup-d)+' YD',x,H(x,z)+3,z,5,1.6);
+    sign((r.rules.cut?Math.round(distTo(x,z)):Math.abs(h.cup-d))+' YD',x,H(x,z)+3,z,5,1.6);
    }else if(k==='oak'){
     tree(center(d+18)-14,z-18,15,'oak');
    }else tree(x,z,k==='bush'?2.5:k==='cactus'?5:10,k);
@@ -7451,11 +7592,16 @@ function initDaily(){
 }
 
 function setHole(i){
- holeIdx=i;const h=daily?daily.hole:COURSE.holes[i];
+ holeIdx=i;const source=daily?daily.hole:COURSE.holes[i];
+ // Keep course metadata immutable across modes and across retries.
+ const h=source.source?{...source}:source;
  HOLE=h;
  TEE.x=h.tee[0];TEE.z=h.tee[1];CUP.x=h.cup[0];CUP.z=h.cup[1];HOLE=h;
  if(h.source){
   route=compileRoute(COURSE,h);
+  const pin=pinFor(route,h,pinSeries(),dayRun);
+  CUP.x=pin[0];CUP.z=pin[1];h.cup=pin;
+  h.len=Math.round(Math.hypot(CUP.x-TEE.x,CUP.z-TEE.z));
   CTHEME=route.coast?'coast':route.casino||h.source.theme==='desert'?'desert':'park';
   WLEVEL=-2;HAZ='water';NB={x0:-94,x1:94,z0:-h.source.len-25,z1:45};NBSTEP=1;
   GREENS=[h.gr];TEES=[{x:0,z:0,rx:7,rz:10}];BUNKERS.length=0;FWS=[];PONDS=[];
@@ -7508,7 +7654,11 @@ function roughDepth(x,z){return route?.surface?.cutDepth?.(x,z)??.5;}
 function roughName(d){return d<.18?'1ST CUT':d>.74?'DEEP':'ROUGH';}
 function liePower(lie,i,depth=.5){
  if(lie==='bunker')return [.17,.21,.29,.37,.43,.49,.56,.60,.12][i]??.4;
- if(lie==='rough')return i<2?.90-.32*depth:i<5?.93-.22*depth:.96-.12*depth;
+ if(lie==='rough'){
+  const base=i<2?.90-.32*depth:i<5?.93-.22*depth:.96-.12*depth;
+  const heavy=THREE.MathUtils.smoothstep(depth,.36,1);
+  return base*(1-playRules().rough*heavy*(i<3?1:i===3?.72:i===4?.32:0));
+ }
  return lie==='hardpan'?.96:1;
 }
 const dirOf=y=>[Math.sin(y),-Math.cos(y)];
@@ -7644,11 +7794,13 @@ function sinkPath(pts,x,z,dx,dz,pace,miss,pinned){
 function simulate(sx,sz,ci,yaw,power,acc,opt){
  opt=opt||{};const wind=opt.noWind?{x:0,z:0,mph:0}:W;
  const pts=[];let x=sx,z=sz,y=H(sx,sz)+BALL_R;const lie=surf(sx,sz);const club=CLUBS[ci];const f=FLIGHTS[opt.shape??S.shape??0];
- const rough=lie==='rough',depth=rough?roughDepth(sx,sz):0;
+ const rough=lie==='rough',depth=rough?roughDepth(sx,sz):0,rules=playRules();
+ const windLift=f===FLIGHTS[2]?rules.high:1;
  const control=lie==='bunker'?.32:rough?.84-.44*depth:1;
  const fault=ci===PUTTER?'':opt.contact?.fault||'',shank=fault==='SHANK';
  const heel=shank?opt.contact.heel:0;
  const sv=spinOf(shank?null:opt.spin,ci);sv.x*=control;sv.y*=control;
+ if(sv.y>0&&rules.spin)sv.y*=1-rules.spin*THREE.MathUtils.smoothstep(Math.abs(acc),0,.116);
  const bs=Math.max(0,sv.y),ts=Math.max(0,-sv.y),spinOn=bs>0;
  // Uphill lies add loft. Across a bank the initial line leaks downhill.
  let tilt=0,drift=0;
@@ -7668,14 +7820,15 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
   const sand=lie==='bunker',miss=Math.min(1,Math.abs(acc)*2.5);
   const loss=sand?(1-.46*miss)*(f===FLIGHTS[1]?.79:1):rough?1-depth*miss*(ci<3?.26:.12):1;
   const p=power*liePower(lie,ci,depth)*loss,speed=f.speeds[ci];
-  const th=(Math.max(4,club.ang+f.pitch+tilt-(rough&&f===FLIGHTS[1]?Math.min(7,club.ang*.27):0))+3*bs-TOPA*ts-(sand?miss*8:0))*Math.PI/180;
+  const faceLoss=sand?bunkerFace(sx,sz,yaw,club.ang+f.pitch,rules):0;
+  const th=(Math.max(4,club.ang+f.pitch+tilt-faceLoss-(rough&&f===FLIGHTS[1]?Math.min(7,club.ang*.27):0))+3*bs-TOPA*ts-(sand?miss*8:0))*Math.PI/180;
   const v=(speed[0]+(speed[1]-speed[0])*bs)*(1+TOPV*ts)*Math.sqrt(Math.max(.003,p))*(1-.055*acc*acc);
   const launch=shank?Math.min(.145,th*.36):th;
   const speedOut=shank?v*(.51-.15*heel):v;
   vx=dx*speedOut*Math.cos(launch);vz=dz*speedOut*Math.cos(launch);vy=speedOut*Math.sin(launch);air=true;
  }
  // Convert mph to yards per second. Drag and lift act on air-relative velocity.
- const wx=wind.x*wind.mph*.488889,wz=wind.z*wind.mph*.488889;
+ const wx=wind.x*wind.mph*.488889*windLift,wz=wind.z*wind.mph*.488889*windLift;
  const cur=ci===PUTTER||shank?0:acc*(5.6+1.55*bend)+sv.x*SIDEK,px=-dz,pz=dx;
  const launchY=y,events=[],brushes=[];let skipLimb=-1,skipCrown=-1;
  let pads=0,originTime=opt.time??(S.t||0);
@@ -7839,7 +7992,11 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
    if(s==='cliff'&&H(x,z)<WLEVEL){outcome='water';pts.push(x,0,z);break;}
    const P=SURF[s]||SURF.rough,[gx,gz]=slopeAt(x,z);
    const g2=gx*gx+gz*gz,gf=1/(1+g2),gl=Math.sqrt(1+g2);
-   const rolling=(s==='green'||s==='fringe'?5/7:1)*(1+gradeResponse(s,g2));
+   let rolling=(s==='green'||s==='fringe'?5/7:1)*(1+gradeResponse(s,g2));
+   if(s==='green'&&ci===PUTTER&&rules.roll){
+    const down=-(gx*vx+gz*vz)/Math.max(.35,Math.hypot(vx,vz));
+    rolling*=1+rules.roll*THREE.MathUtils.smoothstep(down,0,.023);
+   }
    vx-=gx*G*gf*SIMDT*rolling;vz-=gz*G*gf*SIMDT*rolling;
    const sp=Math.hypot(vx,vz),mu=s==='cliff'?.45:P.mu,es=.7+.3*Math.min(1,sp/.6),dec=(mu*G/gl*es+(P.cv||0)*sp)*SIMDT;
    if(sp<0.07&&Math.sqrt(g2)<mu*1.15/gl+0.02){vx=0;vz=0;}
@@ -7886,7 +8043,14 @@ function yawTo(x,z){return Math.atan2(CUP.x-x,-(CUP.z-z));}
 function distTo(x,z){return Math.hypot(CUP.x-x,CUP.z-z);}
 function addressYaw(x,z){
  const s=route?.surface,leg=s?.bend;
- if(!leg||-z>leg[0]-65)return yawTo(x,z);
+ if(!leg||-z>leg[0]-65){
+  if(playRules().cut&&distTo(x,z)>30&&surf(x,z)!=='green'){
+   // Face center green, not a tucked flag. No hidden aim error or wind assist.
+   const [mx,mz]=COURSE.holes[holeIdx].cup;
+   return Math.atan2(mx-x,z-mz);
+  }
+  return yawTo(x,z);
+ }
  const direct=yawTo(x,z),elbow=Math.atan2(s.center(12+leg[0])-x,leg[0]+z);
  return direct+Math.max(-.56,Math.min(.56,elbow-direct));
 }
@@ -8320,15 +8484,18 @@ function stepPower(dt){
 }
 // The needle travels right to left. Early opens the face, late closes it.
 // A rushed second tap can strike the hosel. Never roll for random misses.
-function strikeContact(needle,club){
+function strikeContact(needle,club,power=S.lockP){
+ const zone=accuracyBand(club,power);
  const delta=needle-SWEET,off=Math.abs(delta);
- const miss=Math.min(1,Math.max(0,off-PERF_W)/(.19-PERF_W));
- const timed=Math.sign(delta)*miss*(.26+.52*miss);
+ const miss=Math.min(1,Math.max(0,off-zone.perfect)/(.19-zone.perfect));
+ const load=club===PUTTER?0:THREE.MathUtils.smoothstep(power,.9,1);
+ const gain=1+(1-playRules().window)*.8+playRules().load*load;
+ const timed=Math.sign(delta)*Math.min(.78,miss*(.26+.52*miss)*gain);
  const putt=club===PUTTER,shank=!putt&&delta>=.43;
  // Keep the late side playable even though its scale ends at zero.
  const severe=!putt&&off>=(delta>0?.112:.102);
  const fault=shank?'SHANK':severe?(delta>0?'SLICE':'HOOK'):'';
- const feedback=fault||(off<=PERF_W?'PURE!':off<=SWEET_W?'GOOD':delta>0?'FAST':'SLOW');
+ const feedback=fault||(off<=zone.perfect?'PURE!':off<=zone.good?'GOOD':delta>0?'FAST':'SLOW');
  return {acc:timed,feedback,fault,heel:shank?Math.min(1,(delta-.43)/.37):0};
 }
 function strike(needle){
@@ -8396,9 +8563,10 @@ function updateMeter(){
  const inAcc=['accuracy','swing','flight','settle'].includes(S.state);
  const track=ui.fill.parentElement;
  track.classList.toggle('returning',inAcc);
- if(!track.dataset.zones){
-  track.dataset.zones='1';
-  for(const [id,margin] of [['sweet',SWEET_W],['center',PERF_W]]){
+ const zone=accuracyBand(S.club,inAcc?S.lockP:aimPower());
+ if(+track.dataset.zones!==zone.perfect){
+  track.dataset.zones=zone.perfect;
+  for(const [id,margin] of [['sweet',zone.good],['center',zone.perfect]]){
    const node=$(id);
    node.style.left=SWEET*100+'%';node.style.width=margin*200+'%';
    node.style.marginLeft='0';node.style.transform='translateX(-50%)';
@@ -8409,7 +8577,7 @@ function updateMeter(){
  else if(S.state==='accuracy'){nd.display='block';nd.left=(Math.max(0,S.needle)*100)+'%';nd.background='#fff';}
  else if(inAcc){nd.display='block';nd.left=(Math.max(0,S.needle)*100)+'%';nd.background=fbCol(S.fb);}
  else nd.display='none';
- $('sweet').classList.toggle('hot',(S.state==='accuracy'&&Math.abs(S.needle-SWEET)<=SWEET_W)||(inAcc&&S.state!=='accuracy'&&S.fb==='PURE!'));
+ $('sweet').classList.toggle('hot',(S.state==='accuracy'&&Math.abs(S.needle-SWEET)<=zone.good)||(inAcc&&S.state!=='accuracy'&&S.fb==='PURE!'));
 }
 function showToast(on){$('toast').style.display=on?'block':'none';}
 function resetHole(randomWind){
@@ -10272,6 +10440,7 @@ let menuView=null,menuReturn='aim',menuParent='main';
 const MENUP={main:'mMain',courses:'mCoursesP',gear:'mGearP',pause:'mPauseP'};
 function setPlayUI(on){for(const id of ['hud','pill','tr'])$(id).classList.toggle('hidden',!on);if(!on)$('cartUI').classList.add('hidden');}
 function showMenu(view){
+ $('pauseLevel').lastElementChild.textContent=playRules().name;
  const lockerView=view;
  if(view==='career'){view='gear';menuParent='main';}
  if(S.state==='regroup')drawDriveWait(null);
@@ -10346,7 +10515,7 @@ function paintHomeParty(r){
 function homeLabels(){
  paintHomeParty(crew);
  $('quickLabel').textContent=S.inRound?'Resume':'Play free';
- $('courseTag').textContent=RANGE.on?'Driving range':displayName(COURSE.name.replace(/^DUMB LUCK /,''))+' · Hole '+(holeIdx+1);
+ $('courseTag').textContent=RANGE.on?'Driving range':displayName(COURSE.name.replace(/^DUMB LUCK /,''))+' · Hole '+(holeIdx+1)+' · '+playRules().name;
  $('venueCourse').textContent='Hole '+String(holeIdx+1).padStart(2,'0')+'   ·   Par '+HOLE.par+'   ·   '+HOLE.len+' yd';
  $('venueHole').textContent=displayName(HOLE.name||COURSE.name);
 }
@@ -11194,8 +11363,8 @@ function luckFX(){const el=$('dl');el.classList.remove('on');void el.offsetWidth
 const Q=4;
 let RUN={h:[],cur:[]};
 function newRun(){RUN={h:[],cur:[]};roundScores=[];}
-function pbLoad(id){try{const o=JSON.parse(localStorage.getItem('dlg3d_pb_'+id)||'null');if(o&&o.v===1&&Array.isArray(o.s)&&Array.isArray(o.h))return o;}catch(e){}return null;}
-function pbSave(id,o){try{localStorage.setItem('dlg3d_pb_'+id,JSON.stringify(o));}catch(e){}}
+function pbLoad(id,legacy=false){try{const o=JSON.parse(localStorage.getItem(legacy?'dlg3d_pb_'+id:levelStorage(id))||'null');if(o&&o.v===1&&Array.isArray(o.s)&&Array.isArray(o.h))return o;}catch(e){}return null;}
+function pbSave(id,o){try{localStorage.setItem(levelStorage(id),JSON.stringify({...o,series:pinSeries()}));}catch(e){}}
 function packShot(pts){const n=pts.length/3;if(n<2)return [];const cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(pts[i*3]-pts[i*3-3],pts[i*3+1]-pts[i*3-2],pts[i*3+2]-pts[i*3-1]));
  const tot=cum[n-1]||1,K=Math.min(24,n),out=[];let j=0;for(let k=0;k<K;k++){const tl=tot*k/(K-1);while(j<n-1&&cum[j]<tl)j++;out.push(Math.round(pts[j*3]*Q),Math.round(pts[j*3+1]*Q),Math.round(pts[j*3+2]*Q));}return out;}
 function recShot(){if(S.club===PUTTER||!S.sim||['water','out'].includes(S.sim.outcome))return;RUN.cur.push(packShot(S.sim.pts));}
@@ -11209,7 +11378,7 @@ let ghostOn=false;
 let ghostKey='';
 function loadGhost(){ghostOn=false;ghGeo.setDrawRange(0,0);ghRings.forEach(r=>{r.visible=false;});
  const k=RUN.cur.length;ghostKey=COURSE.id+':'+holeIdx+':'+k;
- const pb=pbLoad(COURSE.id);if(daily||!pb||pb.layout!==3||!pb.h[holeIdx]||!pb.h[holeIdx][k])return;
+ const pb=pbLoad(COURSE.id);if(daily||dayRun||!pb||levelIndex()&&pb.series!==pinSeries()||pb.layout!==3||!pb.h[holeIdx]||!pb.h[holeIdx][k])return;
  const sh=pb.h[holeIdx][k],vs=[];for(let i=0;i+2<sh.length;i+=3)vs.push(new THREE.Vector3(sh[i]/Q,sh[i+1]/Q,sh[i+2]/Q));if(vs.length<2)return;
  const cv=new THREE.CatmullRomCurve3(vs,false,'centripetal'),ps=cv.getSpacedPoints(Math.max(12,Math.min(GHN-1,Math.round(cv.getLength()/1.2))));
  const a=ghGeo.attributes.position.array;let n=0;for(const p of ps){if(n>=GHN)break;a[n*3]=p.x;a[n*3+1]=p.y+0.05;a[n*3+2]=p.z;n++;}
@@ -11238,7 +11407,7 @@ function readStats(){
  }catch{}
  const old=[];
  for(const c of COURSES){
-  const pb=pbLoad(c.id);
+  const pb=pbLoad(c.id,true);
   if(!Array.isArray(pb?.s))continue;
   c.holes.forEach((h,i)=>{
    const n=pb.s[i];
@@ -16640,6 +16809,7 @@ const chaos=(()=>{
 })();
 
 const ntRules={
+ difficulty:['Difficulty',golfLevels.map(p=>p.name),[0,1,2]],
  chaos:['Cart Chaos',['Off','On'],[false,true]],
  back:['Back Off',['Off','On'],[false,true]],pressure:['Pressure putts',['On','Off'],[true,false]],
  breeze:['Wind',['Course','Calm','Gusty'],[1,0,1.55]],tempo:['Swing timing',['Classic','Relaxed','Tour'],[1,.83,1.18]],
@@ -16654,10 +16824,15 @@ function nightRule(k){const v=ntRules[k][2];return v[crew?.nt?.options[k]||0]}
 function nightWind(w){return Math.min(24,Math.round(w*nightRule('breeze')))}
 function nightApply(r,opts){
  const n=r.nt;
- for(const [key,rule] of Object.entries(ntRules))n.options[key]=Number.isInteger(opts[key])&&rule[2][opts[key]]!=null?opts[key]:0;
+ const prior=route?.rules;
+ for(const [key,rule] of Object.entries(ntRules))n.options[key]=Number.isInteger(opts[key])&&rule[2][opts[key]]!=null?opts[key]:key==='difficulty'?1:0;
  if(r.id===r.leader)try{sessionStorage.setItem('dlg3d_cart_chaos',n.options.chaos?r.token:'')}catch{}
  n.custom||=!!(n.options.chaos||n.options.tempo||n.options.gimme||n.options.breeze||n.options.damage);
  if(route&&S.strokes===0&&['aim','menu'].includes(S.state)){
+  if(prior!==golfLevels[n.options.difficulty]||n.pinSeries!==pinSeries()){
+   n.pinSeries=pinSeries();
+   refreshTee();
+  }
   const w=courseWind(route);setWind(nightWind(w.mph),w.angle);
   waterU.uWind.value=grassU.uWind.value=W.mph;
   if(S.state==='aim'){updateDots();updateHUD()}
@@ -16666,7 +16841,7 @@ function nightApply(r,opts){
 }
 function nightStart(r){
  if(r.practice)return;
- r.nt={options:r.nt?.options||{chaos:r.wantChaos?1:0},round:r.nt?.round||0,score:{drive:0,near:1e4,save:1e4,wreck:0,ko:0,choke:0,points:0,attempts:0,backs:0,putts:0},custom:false};
+ r.nt={options:r.nt?.options||{difficulty:nightHost(r)?soloLevel:1,chaos:r.wantChaos?1:0},round:r.nt?.round||0,score:{drive:0,near:1e4,save:1e4,wreck:0,ko:0,choke:0,points:0,attempts:0,backs:0,putts:0},custom:false};
  for(const p of r.peers.values()){p.nt=null;p.sheet=null;dropFlight(p)}
  $('ntAwards').replaceChildren();$('ntAgain').hidden=true;nightApply(r,r.nt.options);
 }
@@ -16680,12 +16855,12 @@ function nightLeave(r){
 function nightLobby(r){
  $('ntPanel').hidden=!r?.nt;if(!r?.nt)return;
  const n=r.nt;
- $('ntSummary').textContent=[nightRule('chaos')?'Cart Chaos on':'Cart Chaos off',nightRule('back')?'Back Off':'',nightRule('pressure')?'Pressure putts':'',nightRule('gimme')?nightRule('gimme')+' ft gimmes':'',ntRules.sky[1][n.options.sky]+' weather'].filter(Boolean).join(' · ');
+ $('ntSummary').textContent=[golfLevels[n.options.difficulty].name,nightRule('chaos')?'Cart Chaos on':'Cart Chaos off',nightRule('back')?'Back Off':'',nightRule('pressure')?'Pressure putts':'',nightRule('gimme')?nightRule('gimme')+' ft gimmes':'',ntRules.sky[1][n.options.sky]+' weather'].filter(Boolean).join(' · ');
  $('ntClub').disabled=!!(S.strokes||CART.on||S.state==='done');
  if($('ntSetup').open){
   const editable=nightHost(r)&&!S.strokes&&['menu','aim'].includes(S.state)&&!Array.from(r.peers.values()).some(p=>p.sheet?.now||p.pos?.busy);
   $('ntHost').textContent=editable?'PARTY LEADER':nightHost(r)?'LOCKED DURING PLAY':'SET BY THE PARTY LEADER';
-  for(const el of $('ntOptions').children){const input=el.lastChild;input.disabled=!editable;input.value=n.options[input.name]||0}
+  for(const el of $('ntOptions').children){const input=el.lastChild;input.disabled=!editable||input.name==='difficulty'&&(holeIdx!==r.start||!!roundScores.length);input.value=n.options[input.name]||0}
  }
 }
 function ntButton(title,click,primary=false){const b=document.createElement('button');b.textContent=title;b.type='button';b.onclick=click;if(primary)b.className='ntAction';return b}
@@ -16719,7 +16894,7 @@ function nightHear(r,p,m){
   else nightRestart(r,o.round);
  }
  if(r.nt.round!==o.round)return false;
- if(host&&o.options&&typeof o.options==='object'&&JSON.stringify(r.nt.options)!==JSON.stringify(o.options))nightApply(r,o.options);
+ if(host&&o.options&&typeof o.options==='object'&&(r.nt.pinSeries!==pinSeries()||JSON.stringify(r.nt.options)!==JSON.stringify(o.options)))nightApply(r,o.options);
  const score={};for(const k in n.score)score[k]=ntBound(o.score?.[k],0,1e4);
  const mood=Number.isInteger(o.mood?.k)&&ntMoods[o.mood.k]&&Math.abs(o.mood.t-Date.now())<2200?o.mood:null;
  const tow=o.tow&&ntStr(o.tow.key)?{key:o.tow.key,to:ntStr(o.tow.to),pull:!!o.tow.pull}:null;
@@ -17606,7 +17781,12 @@ function dailyLayout(day){
  const elapsed=(Date.parse(day)-Date.UTC(2026,11,16))/86400000;
  const turn=((elapsed*37-1)%holes.length+holes.length)%holes.length;
  const {course,i,h}=holes[turn];
- return {day,course,i,h,key:course.id+':'+(i+1)+':'+h.par};
+ const r=compileRoute(course,h,golfLevels[1],day);
+ const pin=pinFor(r,h,'daily/'+day,true);
+ const len=Math.round(Math.hypot(pin[0]-h.tee[0],pin[1]-h.tee[1]));
+ const desc=(pin[1]-h.cup[1]>2?'Front':pin[1]-h.cup[1]<-2?'Back':'Middle')+
+  (pin[0]<-1?' left':pin[0]>1?' right':' center');
+ return {day,course,i,h:{...h,len},pinNote:desc,wind:courseWind(r).mph,key:course.id+':'+(i+1)+':'+h.par};
 }
 function initDailyHole(conf,session,identity,sync){
  const paint=makeDailyPainter(),sheet=$('daySheet'),canvas=$('todayTiles'),board=$('dayTiles');
@@ -17647,6 +17827,7 @@ function initDailyHole(conf,session,identity,sync){
   $('dayStamp').textContent='DAILY HOLE  ·  '+new Date(r.day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'}).toUpperCase();
   $('dayHeading').textContent=label(r);
   $('dayCourse').textContent=displayName(r.course.name)+' · Hole '+(r.i+1)+' · Par '+r.h.par+' · '+r.h.len+' yd';
+  $('dailySetup').textContent='Pro  ·  '+r.pinNote+' pin  ·  '+r.wind+' mph';
   const s=$('dayScore');
   s.hidden=!result&&!best;
   s.textContent=(result?result.n+(result.n===1?' stroke':' strokes')+' ('+score(result.n-r.h.par)+')   ·   ':'')+(best?'Your best  '+score(best-r.h.par):'');
@@ -17755,6 +17936,51 @@ function initDailyHole(conf,session,identity,sync){
  return {complete,exit};
 }
 
+function refreshTee(){
+ const menu=S.state==='menu';
+ setHole(holeIdx);
+ setupLie(TEE.x,TEE.z,true);
+ loadGhost();
+ if(menu){
+  menuReturn='aim';S.state='menu';dots.visible=false;
+  setPlayUI(false);
+  if(menuView==='main')homeLabels();
+ }
+ $('pauseLevel').lastElementChild.textContent=playRules().name;
+}
+function showLevels(){
+ const locked=dayRun?'Daily uses the same Pro setup for everyone.':crew?'The party leader sets difficulty in Match settings.':'';
+ $('levelSettings').hidden=!!daily||RANGE.on;
+ const sel=levelIndex();
+ for(const b of $('levelPick').children){
+  b.disabled=!!locked;
+  b.setAttribute('aria-pressed',String(+b.dataset.level===sel));
+ }
+ $('levelHint').textContent=locked||golfLevels[sel].help;
+}
+function initLevels(){
+ $('pauseLevel').onclick=()=>$('homeSettings').click();
+ for(const b of $('levelPick').children)b.onclick=()=>{
+  const i=+b.dataset.level;
+  if(crew||daily||dayRun||RANGE.on||i===soloLevel)return;
+  const active=S.inRound&&(S.strokes||roundScores.length||CART.on||menuReturn!=='aim');
+  if(active&&!confirm('Restart on this tee at '+golfLevels[i].name+' difficulty? Your current round will end.'))return;
+  soloLevel=i;
+  try{localStorage.setItem(golfKey,golfLevels[i].id)}catch{}
+  if(active){
+   cartEnd();hideHonor();showToast(false);S.inspect=false;expandChart(false);
+   S.override=null;S.fb=null;S.hitStop=S.zoomK=0;
+   newRun();setHole(holeIdx);resetHole(false);S.state='menu';menuReturn='aim';showMenu(menuView);
+  }else{
+   refreshTee();
+   const w=courseWind(route);setWind(w.mph,w.angle);
+   waterU.uWind.value=grassU.uWind.value=W.mph;
+   waterU.uWD.value.set(W.x,W.z);grassU.uWD.value.set(W.x,W.z);
+  }
+  showLevels();
+ };
+}
+
 function initShortcuts(openFrame){
  const pop=$('optionsBox'),fullscreen=$('homeScreen'),root=document.documentElement;
  let timer;
@@ -17782,7 +18008,8 @@ function initShortcuts(openFrame){
  }
  for(const p of prefs)p.onclick=()=>{$(p.dataset.ctl).click();sync()};
  $('optionsClose').onclick=()=>pop.close();
- $('homeSettings').onclick=()=>{sync();pop.showModal()};
+ initLevels();
+ $('homeSettings').onclick=()=>{sync();showLevels();pop.showModal();pop.scrollTop=0};
  function syncFS(){
   const on=!!(document.fullscreenElement||document.webkitFullscreenElement);
   fullscreen.title=on?'Exit fullscreen':'Enter fullscreen';
