@@ -734,6 +734,53 @@
  #activityPanel .axToolbar:has(#lgStatus){gap:3px 9px}
 }
 </style>
+<style>
+/* Admin player directory and individual activity card */
+#acct #acctBox.box:has(>form[data-f=adminSearch]){box-sizing:border-box;max-width:940px;padding:clamp(12px,3vw,26px);background:#0b2822}
+#acct #acctBox.box:has(>form[data-f=adminSearch])>.top{background:#0b2822;margin-bottom:14px}
+#acct form[data-f=adminSearch] input{min-width:0;flex:1;margin:0;padding:10px 13px;border-radius:10px;font:550 16px system-ui;letter-spacing:0;text-transform:none}
+#acct form[data-f=adminSearch] input::placeholder{color:#bad0c8}
+#acct form[data-f=adminSearch] button.btn{flex:none;min-height:42px;margin:0;font:750 14px system-ui;letter-spacing:0;padding-inline:23px}
+#acct form[data-f=adminSearch]+.msg:empty{display:none}
+#acct .plNote,#acct .plCard,#acct .plStats{font:500 13px/1.4 system-ui;letter-spacing:0;text-align:left;text-transform:none;color:#c1d8ce;font-variant-numeric:tabular-nums}
+#acct .plNote{margin:10px 0 16px}
+#acct .plCard,#acct .plDetail{background:#10352c;border:1px solid #ffffff26;border-radius:15px;margin-bottom:13px;overflow:hidden}
+#acct .plCard header,#acct .plHead,#acct .plClassic,#acct .plActions{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 14px}
+#acct .plCard header{color:#fff9ea;font-size:17px;font-weight:800;letter-spacing:.01em;padding:11px 16px;border-bottom:1px solid #ffffff18}
+#acct .plCard .at,#acct .plStats strong{color:#80e9c1}
+#acct .plActions{gap:6px;justify-content:flex-start}
+#acct .plActions .btn.small{background:#ffffff09;border:1px solid #ffffff35;border-radius:8px;padding:0 12px;color:#f4f6ec;font:700 13px system-ui;min-height:34px;letter-spacing:0;margin:0;box-shadow:none;width:auto}
+#acct .plActions .btn[data-a=pview]{background:#ffdc86;border-color:#ffdc86;color:#102e24}
+#acct .plActions .btn[data-a=pban]{color:#ffbaa5;border-color:#ffbaa54d}
+#acct .plActions .btn:hover,#acct .plActions .btn:focus-visible{border-color:#fff;filter:brightness(1.14)}
+#acct .plStats{padding:13px 16px 15px}
+#acct .plStats strong,#acct .plClassic strong{font-size:15px;font-weight:800}
+#acct .plStats strong span,#acct .plClassic strong span{font-size:12px;font-weight:600;margin-left:5px;color:#bfd5cb}
+#acct .plHead b{color:#f4f6ec;font-weight:650;margin-left:3px}
+#acct .plError{color:#ffcbab}
+#acct .plStats dl{display:grid;grid-template-columns:repeat(4,1fr) 1.45fr;margin:12px 0 0;gap:10px}
+#acct .plStats dt{font-size:12px}
+#acct .plStats dd{color:#fff9ed;font-weight:750;font-size:19px;line-height:1.25;margin:3px 0 0;overflow-wrap:anywhere}
+#acct .plStats dl>div:last-child dd{font-size:16px;padding-top:2px}
+#acct .plClassic{background:#092921;padding:10px 16px;border-top:1px solid #ffffff12;color:#e6eadf}
+#acct .plClassic strong{font-size:13px;color:#ffdc86}
+#acct .plDetail .plStats dl{grid-template-columns:repeat(2,1fr)}
+#acct .plDetail dl>div:last-child{grid-column:1/-1}
+#acct .plDetail+.plNote{font-size:12px}
+@media(max-width:780px){
+ #acct .plStats dl{grid-template-columns:repeat(2,1fr)}
+ #acct .plStats dl>div:last-child{grid-column:1/-1}
+ #acct .plCard header,#acct .plClassic,#acct .plStats{padding:12px}
+ #acct .plActions .btn.small{font-size:12px;min-height:40px;padding:0 9px}
+ #acct .plHead,#acct .plClassic{gap:5px 12px}
+}
+@media(max-width:480px){
+ #acct .plHead,#acct .plClassic{align-items:flex-start;flex-direction:column;font-size:12px}
+ #acct .plActions{width:100%;gap:5px}
+ #acct .plActions .btn.small{flex:1 0 auto;padding:0 6px}
+ #acct form[data-f=adminSearch] button.btn{padding-inline:14px}
+}
+</style>
 </head>
 <body>
 <div id="gtop" aria-hidden="true"></div><div id="gbot" aria-hidden="true"></div>
@@ -1789,8 +1836,9 @@ async function adminLoadPlayer(name) {   // v8.96: one player's card (profiles/c
   const [pr, ap] = await Promise.all([sb('/rest/v1/profiles?select=id,username,created_at&username=eq.' + encodeURIComponent(n) + '&limit=1', {}, 'admin'), adminRpc('admin_players', { p_query: n })]);
   const p = pr.ok && Array.isArray(pr.data) && pr.data[0]; if (!p) { P.msg = pr.ok ? 'NO SUCH PLAYER' : (pr.msg || 'COULD NOT LOAD'); return P; }
   P.p = p; P.a = (ap.ok && Array.isArray(ap.data) ? ap.data : []).find(x => String(x.username).toLowerCase() === String(p.username).toLowerCase()) || {};
-  const [cr, xr] = await Promise.all([sb('/rest/v1/careers?select=rank,xp,rounds,updated_at&user_id=eq.' + encodeURIComponent(p.id), {}, 'admin'),
-    adminRpc('admin_player', { p_username: p.username })]);   // v8.97: admin-only RPC (email, last active, scores incl. hidden)
+  const [cr, xr, stats] = await Promise.all([sb('/rest/v1/careers?select=rank,xp,rounds,updated_at&user_id=eq.' + encodeURIComponent(p.id), {}, 'admin'),
+    adminRpc('admin_player', { p_username: p.username }), admin3DStats([p.username])]);   // v8.97: admin-only RPC (email, last active, scores incl. hidden)
+  P.stats3d = stats.get(String(p.username).toLowerCase());
   P.c = cr.ok && Array.isArray(cr.data) && cr.data[0] || null; P.x = xr.ok && xr.data || {}; P.s = Array.isArray(P.x.scores) ? P.x.scores : []; P.ok = true; return P;
 }
 const admHideBtn = s => '<button class="btn small ' + (s.hidden ? '' : 'alt') + '" data-a="shide" data-id="' + esc(s.id) + '" data-on="' + (s.hidden ? '0' : '1') + '">' + (s.hidden ? 'UNHIDE' : 'HIDE') + '</button>';   // v8.97
@@ -1853,7 +1901,25 @@ async function adminLoadScores() {
   const r = await sb('/rest/v1/scores?select=id,name,strokes,to_par,mode,created_at,hidden&order=' + ord + '&limit=40', {}, 'admin');
   admin.scores = r.ok && Array.isArray(r.data) ? r.data : []; return r;
 }
-async function adminLoadPlayers(qs) { const r = await adminRpc('admin_players', { p_query: qs || '' }); admin.players = r.ok && Array.isArray(r.data) ? r.data : []; return r; }
+// One admin request for the visible list. Missing results stay distinct from zero play.
+async function admin3DStats(names) {
+  const stats = new Map();
+  if (names.length) {
+    const r = await adminRpc('dlg_admin_player_3d', {p_names: names});
+    if (r.ok && Array.isArray(r.data)) {
+      for (const row of r.data) stats.set(String(row.username).toLowerCase(), row);
+    }
+  }
+  return stats;
+}
+async function adminLoadPlayers(qs) {
+  const r = await adminRpc('admin_players', {p_query: qs || ''});
+  const rows = r.ok && Array.isArray(r.data) ? r.data : [];
+  const stats = await admin3DStats(rows.map(p => p.username));
+  admin.playerListError = !r.ok || !Array.isArray(r.data);
+  admin.players = rows.map(p => ({...p, stats3d: stats.get(String(p.username).toLowerCase())}));
+  return r;
+}
 async function adminLoadAudit() { const r = await adminRpc('admin_audit_recent'); admin.audit = r.ok && Array.isArray(r.data) ? r.data : []; return r; }
 
 async function adminLoadSpooky() { const r = await adminRpc('admin_spooky_top', { p_limit: 10 }); admin.spooky = r.ok && Array.isArray(r.data) ? r.data : []; admin.spookyOk = r.ok; return r; }   // v8.52
@@ -14527,7 +14593,7 @@ function activityPanel(){
  const samples=a?.sample||deep?.sample||stats?.sample||roundView.data?.sample?' <span class="axSample">Sample data</span>':'';
  const modes={'3d_solo':'3D solo','3d_daily':'Daily Hole','3d_pin':'Closest to pin','3d_range':'Range','3d_crew':'3D party'};
  const mode=p=>Object.hasOwn(modes,p.latest)?modes[p.latest]:String(p.latest||'').startsWith('3d')?'Other 3D':'Classic';
- const courses={countryclub:'Country Club',concretejungle:'Concrete Jungle',coralcliffs:'Coral Cliffs',highroller:'High Roller',magnoliapines:'Magnolia Pines',unfairgrounds:'The Unfairgrounds',afterhours:'After Hours'};
+ const courses=adminCourseNames;
  // Anchor all chart points to one ET calendar date, even if a tab stays open overnight.
  const values=(k,n=days,s=stats)=>{
    const counts=new Map((s?.daily||[]).map(d=>[String(d.day).slice(0,10),Number(d[k])||0]));
@@ -14669,6 +14735,34 @@ document.addEventListener('click',e=>{
 });
 
 
+const adminCourseNames = {countryclub:'Country Club',concretejungle:'Concrete Jungle',coralcliffs:'Coral Cliffs',highroller:'High Roller',magnoliapines:'Magnolia Pines',unfairgrounds:'The Unfairgrounds',afterhours:'After Hours'};
+const playerTimeET = new Intl.DateTimeFormat('en-US', {
+  timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'
+});
+function player3DCard(s) {
+  const title = '<strong>3D <span>Last 30 days</span></strong>';
+  const block = (right, body='') => '<div class="plStats"><div class="plHead">'+title+right+'</div>'+body+'</div>';
+  if (!s) return block('<span class="plError">3D stats unavailable</span>');
+  if (!s.last_played) return block('<span>No 3D activity recorded</span>');
+  const time = s.seconds, mins = Math.floor(time/60);
+  const duration = mins >= 60 ? Math.floor(mins/60)+'h '+mins%60+'m' : mins ? mins+'m '+time%60+'s' : time+'s';
+  const last = 'Last played <b>'+esc(playerTimeET.format(new Date(s.last_played)))+' ET</b>';
+  const favorite = Object.hasOwn(adminCourseNames,s.favorite) ? adminCourseNames[s.favorite] : s.favorite || '—';
+  const metric = (label,value) => '<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>';
+  return block('<span>'+last+'</span>', '<dl>'+
+    metric('Rounds started',s.rounds)+metric('Completed',s.finished)+metric('Active time',duration)+
+    metric('Multiplayer',s.multiplayer)+metric('Favorite course',favorite)+'</dl>');
+}
+const playerNote = '<p class="plNote">Signed-in 3D play only. Active time includes practice. Multiplayer counts party rounds.</p>';
+function playerListCard(p,friend) {
+  const button = (action,label) => '<button class="btn small" data-a="'+action+'" data-id="'+esc(p.username)+'">'+label+'</button>';
+  return '<article class="plCard"><header><div>'+at(p.username)+(p.banned?'<span class="ban">BANNED</span>':'')+'</div>'+
+    '<div class="plActions">'+button('pview','View')+friend+(p.admin?'':button('prename','Rename')+
+    (p.banned?button('punban','Unban'):button('pban','Ban')))+'</div></header>'+
+    player3DCard(p.stats3d)+'<div class="plClassic"><strong>Classic 2D <span>Career</span></strong><span>'+
+    esc(p.rounds ?? 0)+' rounds · '+esc(p.xp ?? 0)+' XP · '+esc(p.matches ?? 0)+' matches</span></div></article>';
+}
+
 const ADMIN_VIEWS = {
   admin: () => {
     const S = admin.stats;
@@ -14720,13 +14814,13 @@ const ADMIN_VIEWS = {
       admHideBtn(s) + '<button class="btn small alt" data-a="sdel" data-id="' + esc(s.id) + '">DELETE</button><button class="btn small alt" data-a="nban" data-id="' + esc(s.name) + '">BAN NAME</button></div></div>').join('') + '</div>';   // v8.99.50: stack name/score + meta + buttons (iPhone)
   },
   adminPlayers: o => {
-    let h = head('PLAYERS', 'go:admin') + '<form data-f="adminSearch" novalidate><div class="row"><input id="aQ" type="text" maxlength="12" placeholder="SEARCH USERNAME" autocapitalize="off" spellcheck="false" value="' + esc(o.q || '') + '"><button class="btn" type="submit">FIND</button></div></form><div class="msg"></div>';
+    let h = head('PLAYERS', 'go:admin') + '<form data-f="adminSearch" novalidate><div class="row"><input id="aQ" type="text" maxlength="12" placeholder="Search username" aria-label="Search username" autocapitalize="off" spellcheck="false" value="' + esc(o.q || '') + '"><button class="btn" type="submit">FIND</button></div></form><div class="msg"></div>';
+    if (admin.playerListError) return h + '<p class="empty">Unable to load players. Try again.</p>';
     if (!admin.players.length) return h + '<p class="empty">NO PLAYERS FOUND.</p>';
     const fr = u => { const me = myName(), n = String(u || '').toUpperCase(); if (me && n === me) return '';
       const f = (social.friends || []).find(x => String(x.friend_username || '').toUpperCase() === n && x.status === 'accepted');
-      return f ? '<span class="admfr">FRIENDS</span>' : '<button class="btn small alt" data-a="paddf" data-id="' + esc(u) + '">ADD FRIEND</button>'; };
-    return h + '<div class="list">' + admin.players.map(p => '<div class="item admpl"><div class="who wr">' + at(p.username) + (p.banned ? '<span class="ban">BANNED</span>' : '') + '<span class="st">' + p.rounds + ' ROUNDS · ' + p.xp + ' XP · ' + p.matches + ' MATCHES</span></div><div class="acts">' +
-      fr(p.username) + '<button class="btn small" data-a="pview" data-id="' + esc(p.username) + '">VIEW</button>' + (p.admin ? '' : '<button class="btn small alt" data-a="prename" data-id="' + esc(p.username) + '">RENAME</button><button class="btn small ' + (p.banned ? '' : 'alt') + '" data-a="' + (p.banned ? 'punban' : 'pban') + '" data-id="' + esc(p.username) + '">' + (p.banned ? 'UNBAN' : 'BAN') + '</button>') + '</div></div>').join('') + '</div>';
+      return f ? '<span class="admfr">FRIENDS</span>' : '<button class="btn small alt" data-a="paddf" data-id="' + esc(u) + '">Add friend</button>'; };
+    return h + playerNote + admin.players.map(p => playerListCard(p, fr(p.username))).join('');
   },
   adminPlayer: o => {   // v8.96 player card
     const P = admin.player || {}; let h = head('PLAYER', 'go:adminPlayers');
@@ -14734,7 +14828,8 @@ const ADMIN_VIEWS = {
     const c = P.c || {}, a = P.a || {}, x0 = P.x || {}, s = P.s || [], last = x0.last_active_at || [c.updated_at, s[0] && s[0].created_at].filter(Boolean).sort().pop();
     const best = {}; s.forEach(x => { const k = admMode(x.mode); if (!best[k] || x.to_par < best[k].to_par || (x.to_par === best[k].to_par && x.strokes < best[k].strokes)) best[k] = x; });
     h += '<p class="big">' + at(P.p.username) + (a.banned ? '<span class="ban">BANNED</span>' : '') + '</p><p class="sub">JOINED ' + fmtTs(P.p.created_at) + (last ? ' · LAST ACTIVE ' + admAgo(last) + ' AGO' : '') + '</p>' + (x0.email ? '<p class="sub" style="text-transform:none;user-select:text;-webkit-user-select:text">' + esc(x0.email) + '</p>' : '') + '<div class="msg"></div>';
-    h += '<div class="kpis"><div><b>' + (c.rounds || a.rounds || 0) + '</b>ROUNDS</div><div><b>' + s.length + '</b>SCORES</div><div><b>' + (a.matches || 0) + '</b>MATCHES</div><div><b>' + esc(String(c.rank || '-').toUpperCase()) + '</b>RANK</div><div><b>' + (c.xp || 0) + '</b>XP</div><div><b>' + Object.keys(best).length + '</b>MODES</div></div>';
+    h += '<section class="plDetail">'+player3DCard(P.stats3d)+'</section>'+ playerNote + '<p class="sec">CLASSIC 2D · CAREER</p>';
+    h += '<div class="kpis"><div><b>' + (c.rounds || a.rounds || 0) + '</b>ROUNDS</div><div><b>' + s.length + '</b>SCORES</div><div><b>' + (a.matches || 0) + '</b>MATCHES</div><div><b>' + esc(String(c.rank || '-').toUpperCase()) + '</b>RANK</div><div><b>' + (c.xp ?? a.xp ?? 0) + '</b>XP</div><div><b>' + Object.keys(best).length + '</b>MODES</div></div>';
     const bk = Object.entries(best); if (bk.length) h += '<p class="sec">BEST SCORES</p><div class="feed">' + bk.map(([k, x]) => '<div><span>' + esc(k) + '</span><span style="color:#f8d878">' + x.strokes + ' (' + (x.to_par > 0 ? '+' : '') + x.to_par + ')</span></div>').join('') + '</div>';
     h += '<p class="sec">RECENT SCORES</p>' + (s.length ? '<div class="list">' + s.slice(0, 8).map(x => '<div class="item admsc"><div class="who"><div class="nm">' + esc(admMode(x.mode)) + admHid(x) + ' <span style="color:#f8d878">' + x.strokes + ' (' + (x.to_par > 0 ? '+' : '') + x.to_par + ')</span></div><span class="st">' + fmtTs(x.created_at) + '</span></div><div class="acts">' + admHideBtn(x) + '<button class="btn small alt" data-a="sdel" data-id="' + esc(x.id) + '">DELETE</button></div></div>').join('') + '</div>' : '<p class="empty">NO SCORES</p>');
     if (!a.admin) h += '<div class="row"><button class="btn small alt" data-a="prename" data-id="' + esc(P.p.username) + '">RENAME</button><button class="btn small ' + (a.banned ? '' : 'alt') + '" data-a="' + (a.banned ? 'punban' : 'pban') + '" data-id="' + esc(P.p.username) + '">' + (a.banned ? 'UNBAN' : 'BAN') + '</button></div>';
