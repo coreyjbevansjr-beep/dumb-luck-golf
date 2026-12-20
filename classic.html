@@ -679,6 +679,61 @@
 }
 @media(max-width:365px){#acct #activityPanel nav button{font-size:11px}.rrBreak{gap:6px}}
 </style>
+<style>/* Club activity / Live */
+#activityPanel #lgStatus{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12px;font-weight:600}
+#activityPanel #lgStatus.lgGood{color:var(--mint)}
+#lgStatus:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#lgStatus.lgGood:before{box-shadow:0 0 0 4px #8ee8ba16}
+#activityPanel #liveGolf{padding:0;overflow:hidden}
+#liveGolf .lgHeading{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:20px 22px}
+#acct #liveGolf .lgHeading h3{font-size:20px;display:flex;align-items:center;gap:10px}
+#liveGolf .lgHeading h3 span{background:#204c40;color:var(--mint);font-size:14px;padding:4px 9px;border-radius:8px}
+#liveGolf table{width:100%;border-spacing:0;table-layout:fixed;text-align:left;font-size:14px;letter-spacing:0;text-transform:none}
+#liveGolf th,#liveGolf td{border:0;border-top:1px solid var(--line);padding:16px 12px;text-align:left;vertical-align:middle;line-height:1.4}
+#liveGolf th{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--sub);background:#0a271f;padding-block:10px}
+#liveGolf th:first-child,#liveGolf td:first-child{padding-left:22px;width:34%}
+#liveGolf th:nth-child(2){width:30%}
+#liveGolf th:nth-child(3){width:14%}
+#liveGolf th:last-child,#liveGolf td:last-child{text-align:right;padding-right:22px}
+#liveGolf .lgPlayer{display:flex;align-items:center;gap:12px}
+#liveGolf .lgPlayer strong,#liveGolf .lgCourse{font-weight:650;overflow-wrap:anywhere}
+#liveGolf .lgPlayer strong{font-size:16px}
+#liveGolf .lgPlayer small{margin-top:2px}
+#liveGolf .lgMark{display:grid;place-items:center;width:37px;height:37px;flex-shrink:0;font:750 16px system-ui;border-radius:50%;color:#8ee8ba;background:#1c493b;border:1px solid #88e7b933}
+#liveGolf .lgGuest{color:var(--sub);background:#173b33;border-style:dashed}
+#liveGolf svg{width:15px;height:18px;flex-shrink:0}
+#liveGolf .lgHole span{display:flex;align-items:center;gap:5px;color:var(--gold);font-weight:750;font-size:16px}
+#liveGolf .lgTime{font-size:17px;letter-spacing:.25px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--mint)}
+#liveGolf .lgEmpty,#liveGolf .axEmpty{display:grid;justify-items:center;text-align:center;gap:5px;padding:36px 18px 50px}
+#liveGolf .lgEmpty svg{width:28px;height:34px;color:var(--gold);margin-bottom:8px}
+@media(max-width:680px){
+ #liveGolf .lgHeading{padding:14px;flex-wrap:wrap}
+ #acct #liveGolf .lgHeading h3{font-size:17px;gap:6px}
+ #liveGolf .lgHeading h3 span{padding:3px 6px;font-size:13px}
+ #activityPanel #liveGolf .lgHeading small{font-size:11px}
+ #activityPanel #lgStatus{font-size:11px;margin-left:4px}
+ #liveGolf table,#liveGolf tbody,#liveGolf thead{display:block}
+ #liveGolf tr{display:grid;grid-template-columns:minmax(0,1fr) 56px 83px;align-items:center;padding:13px 14px;row-gap:3px;border-top:1px solid var(--line)}
+ #liveGolf thead tr{padding-block:9px;background:#0a271f}
+ #activityPanel #liveGolf tr>*{padding:0;width:auto;border:0}
+ #liveGolf th{font-size:10px;letter-spacing:.6px}
+ #liveGolf th:nth-child(2),#liveGolf .lgMark{display:none}
+ #liveGolf .lgPlayer strong{font-size:14px}
+ #liveGolf .lgPlayer small{font-size:11px}
+ #liveGolf .lgCourse{grid-row:2;grid-column:1 / -1;font-size:12px;font-weight:500;color:var(--sub)}
+ #liveGolf .lgTime,#liveGolf .lgHole span{font-size:14px}
+ #liveGolf .lgHole span{gap:3px}
+ #liveGolf .lgHole svg{width:12px}
+}
+@media(max-width:465px){#acct #activityPanel nav button{font-size:12px}}
+@media(max-width:370px){
+ #acct #activityPanel nav{display:grid;grid-template-columns:repeat(3,1fr)}
+ #acct #activityPanel nav button{min-height:38px}
+ #liveGolf tr{grid-template-columns:minmax(0,1fr) 47px 72px;padding-inline:10px}
+ #liveGolf .lgTime,#liveGolf .lgHole span{font-size:13px}
+ #activityPanel .axToolbar:has(#lgStatus){gap:3px 9px}
+}
+</style>
 </head>
 <body>
 <div id="gtop" aria-hidden="true"></div><div id="gbot" aria-hidden="true"></div>
@@ -3741,10 +3796,10 @@ function createRoundClock(config) {
    post().then(r=>{if(!r.ok&&r.status>=500)throw Error()}).catch(()=>{
     if(outcome!=='open'&&permitted())setTimeout(()=>{try{post().catch(()=>{})}catch{}},1200);
    });
-   activeSincePush=0;
+   s.sent=outcome;activeSincePush=0;
   }catch{}
  }
- function tick(){
+ function tick(sync=false){
   if(!run)return;
   const t=now(),elapsed=t-last;
   if(wasPlaying&&elapsed>0&&elapsed<5000){
@@ -3753,7 +3808,11 @@ function createRoundClock(config) {
   }
   last=t;
   wasPlaying=!run.after&&foreground()&&t-lastInput<90000&&config.playing();
-  if(activeSincePush>=45000)emit();
+  // Scene changes (dialogs, idle cutoff, resume) can occur without a focus event.
+  if(sync&&!run.after){
+   const status=wasPlaying?'open':'paused';
+   if(status!==run.sent||activeSincePush>=20000)emit(status);
+  }
  }
  function end(reason){
   if(!run)return;
@@ -3764,7 +3823,7 @@ function createRoundClock(config) {
   try{
    if(!permitted()||!Number.isInteger(hole)||hole<1||hole>30||!config.enabled())return;
    if(run&&(run.course!==course||run.mode!==mode))end('switch');
-   if(run?.hole===hole&&!run.after)return;
+   if(run?.hole===hole&&!run.after){tick(true);return}
    if(!run){
     const id=config.connection().device;
     run={key:crypto.randomUUID(),device:/^[a-zA-Z0-9_-]{8,64}$/.test(id||'')?id:null,
@@ -3772,24 +3831,24 @@ function createRoundClock(config) {
     last=lastInput=now();activeSincePush=0;
    }else tick();
    run.hole=hole;run.mask|=1<<(hole-1);run.after=false;
-   lastInput=now();tick();emit();
+   lastInput=now();tick();emit(foreground()?'open':'paused');
   }catch{}
  }
  function scored(final){
   if(!run)return;
   if(final){end('finish');return}
-  tick();run.after=true;wasPlaying=false;emit();
+  tick();run.after=true;wasPlaying=false;emit(foreground()?'open':'paused');
  }
  const input=()=>{if(!run)return;const t=now();if(t-lastInput>=90000)tick();lastInput=t};
  for(const ev of ['keydown','pointerdown','pointerup','wheel','touchstart'])window.addEventListener(ev,input,{capture:true,passive:true});
- const pause=()=>{if(!run)return;tick();wasPlaying=false;if(activeSincePush>=1000)emit()};
- const resume=()=>{if(run&&foreground()&&!run.after&&config.playing()){last=lastInput=now();tick();emit()}};
+ const pause=()=>{if(!run)return;tick();wasPlaying=false;if(run.sent!=='paused')emit('paused')};
+ const resume=()=>{if(run&&foreground()&&!run.after&&config.playing()&&!wasPlaying){last=lastInput=now();tick(true)}};
  window.addEventListener('pagehide',()=>{suspended=true;pause()});
  window.addEventListener('pageshow',()=>{suspended=false;resume()});
  document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
  window.addEventListener('blur',pause);
  window.addEventListener('focus',resume);
- setInterval(()=>{try{if(run)tick()}catch{}},1000);
+ setInterval(()=>{try{if(run)tick(true)}catch{}},1000);
  return {tee,scored,end,pause,resume,active:()=>!!run};
 }
 
@@ -14243,6 +14302,7 @@ const fmtDay = d => String(d || '').slice(5, 10).replace('-', '/');
 const fmtTs = t => { try { return new Date(t).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }).toUpperCase(); } catch (e) { return ''; } };
 function acctOpen() { return !!(acctEl && acctEl.classList.contains('on')); }
 function hideAcct() {
+  stopLiveGolf();
   if(window.parent!==window&&new URLSearchParams(location.search).has('clubpanel'))parent.postMessage({action:'club:close'},location.origin);
   if (!acctEl) return;
   try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); } catch (e) {}
@@ -14260,6 +14320,90 @@ const pwField = (id, ac) => '<div class="pw"><input id="' + id + '" type="passwo
 // Club analytics uses the existing admin-only RPC results. Never join a score
 // nickname to an account, or treat a missing report as an empty one.
 const activityFilter={};
+// Mounted only on the admin Live tab. Never cache a roster in browser storage.
+let liveStop=null;
+function stopLiveGolf(){
+ if(liveStop)liveStop();
+ liveStop=null;
+}
+function liveGolf(courses){
+ const labels={...courses,nyc18:'Concrete Jungle · 18',front:'Front 9',back:'Back 9',full:'Full 18',nycf:'Concrete Jungle · Front',nycb:'Concrete Jungle · Back',nyc:'Concrete Jungle',coral:'Coral Cliffs',roller:'High Roller',daily:'Daily Hole',quick3:'Quick 3',range:'Driving range',lbi:'Invitational',ctp:'Closest to pin',trick:'Trick shots',spooky:'Spooky Cup',so:'Shootout',match:'Match'};
+ const modes={solo:'Solo',party:'Party',match:'Match',challenge:'Challenge',daily:'Daily',pin:'Closest to pin',range:'Range',tournament:'Tournament'};
+ const label=(map,k)=>esc(Object.hasOwn(map,k)?map[k]:k);
+ const flag='<svg aria-hidden="true" viewBox="0 0 20 24" fill="none"><path d="M5 20V2l12 4.5L5 11" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M2 21h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+ const fmt=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');
+ const roster=(rows)=>{
+   const members=rows.filter(x=>x.username).length,guests=rows.length-members;
+   const people=rows.map(r=>{
+     const name=r.username?'@'+esc(r.username):'Guest';
+     const mark=r.username?esc(Array.from(r.username)[0].toUpperCase()):'';
+     const hole=r.mode==='range'?'Range':(r.after_hole?'Thru ':'')+r.hole;
+     const sub=(r.game==='3d'?'3D':'Classic')+' · '+label(modes,r.mode);
+     return `<tr>
+       <td><div class="lgPlayer"><i class="lgMark ${mark?'':'lgGuest'}" aria-hidden="true">${mark||flag}</i><div><strong>${name}</strong><small>${sub}</small></div></div></td>
+       <td class="lgCourse">${label(labels,r.course)}</td>
+       <td class="lgHole"><span>${r.mode==='range'||r.after_hole?'':flag}${hole}</span></td>
+       <td class="lgTime"><time>${fmt(r.played)}</time></td>
+     </tr>`;
+   }).join('');
+   return `<div class="lgHeading"><div><h3>Playing now <span>${rows.length}</span></h3></div>
+    <small>${members} signed in · ${guests} guest${guests===1?'':'s'}</small></div>
+    ${people?'<table aria-label="Golfers in play"><thead><tr><th>Golfer</th><th>Course</th><th>Hole</th><th>Active time</th></tr></thead><tbody>'+people+'</tbody></table>':
+    '<div class="lgEmpty">'+flag+'<strong>No golfers in play</strong><small>Players will appear here when they tee off.</small></div>'}`;
+ };
+ queueMicrotask(()=>{
+  const box=document.getElementById('liveGolf');
+  if(!box||activityFilter.tab!=='live'||!admin.is)return;
+  const body=box.querySelector('.lgBody'),status=document.getElementById('lgStatus');
+  const current=()=>box.isConnected&&acctView==='admin'&&activityFilter.tab==='live'&&admin.is&&isSignedIn();
+  let poll,timer,seq=0;
+  const clear=()=>{seq++;clearTimeout(poll);clearInterval(timer);body.replaceChildren();status.className='';status.textContent='Checking…'};
+  const paint=rows=>{
+   const at=performance.now();
+   let visible=[];
+   const tick=()=>{
+    if(!current()){stopLiveGolf();return}
+    const elapsed=Math.floor((performance.now()-at)/1000);
+    const fresh=rows.filter(r=>r.age+elapsed<60);
+    if(!visible.length&&elapsed===0||visible.length!==fresh.length){
+     body.innerHTML=roster(fresh);visible=fresh;
+    }
+    body.querySelectorAll('time').forEach((el,i)=>{
+      const r=visible[i];
+      // Advance between server readings only for a fresh, actively played hole.
+      el.textContent=fmt(r.played+(r.after_hole?0:Math.min(25,r.age+elapsed)));
+    });
+   };
+   clearInterval(timer);tick();timer=setInterval(tick,1000);
+  };
+  async function read(){
+   if(!current()){stopLiveGolf();return}
+   if(document.hidden)return;
+   const id=++seq;
+   try{
+    const res=await adminRpc('dlg_admin_live',{p_exclude:admHideMine()});
+    if(seq!==id)return;
+    if(!admin.is||!isSignedIn()){stopLiveGolf();hideAcct();return}
+    if(!current())return;
+    if(!res.ok||!Array.isArray(res.data))throw Error();
+    paint(res.data);
+    status.className='lgGood';status.textContent='Live · Refreshes every 10s';
+   }catch{
+    if(seq!==id||!current())return;
+    clearInterval(timer);status.className='';status.textContent='Reconnecting…';
+    body.innerHTML='<p class="axEmpty" role="status">Live players unavailable. Retrying in 10 seconds.</p>';
+   }
+   if(seq===id&&current())poll=setTimeout(read,10000);
+  }
+  const visibility=()=>{clear();if(!document.hidden)read()};
+  liveStop=()=>{clear();document.removeEventListener('visibilitychange',visibility)};
+  document.addEventListener('visibilitychange',visibility);
+  read();
+ });
+ return `<section id="liveGolf" class="axCard"><div class="lgBody"><p class="axEmpty">Checking the course…</p></div></section>
+ <p class="axNote">Active time counts play in this round. It pauses in menus, in background tabs and after 90 seconds without input. Disconnected players drop off within a minute.</p>`;
+}
+
 const roundView={seq:0};
 function resetRoundReport(clear=false){
  roundView.seq++;roundView.data=null;roundView.key=null;roundView.error=false;roundView.hole=null;
@@ -14359,9 +14503,10 @@ function roundReport(days,{num,esc,bar,kpi,kpis,grid,row,note,stamp,card,empty,c
 }
 
 
-function resetActivity(){resetRoundReport(true);Object.assign(activityFilter,{tab:'overview',days:7,group:'played',limit:10,mode:'',metric:'rounds',index:null,sort:'starts'})}
+function resetActivity(){stopLiveGolf();resetRoundReport(true);Object.assign(activityFilter,{tab:'overview',days:7,group:'played',limit:10,mode:'',metric:'rounds',index:null,sort:'starts'})}
 resetActivity();
 function activityPanel(){
+ stopLiveGolf();
  if(!admin.is||!admin.stats)return '';
  const f=activityFilter, deep=admin.s2, fixed=['courses','reach'].includes(f.tab);
  const days=fixed?30:f.days, stats=days===30?admin.stats30:admin.stats, roll=admin.stats30;
@@ -14490,15 +14635,15 @@ function activityPanel(){
  }
  const hidden=admHideMine();
  const flag='<svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><ellipse cx="17" cy="28" rx="12" ry="4" stroke="currentColor" stroke-width="1.6"/><path d="M15 27V5l14 5-14 6" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="20" r="2.2" fill="currentColor"/></svg>';
- const content=f.tab==='rounds'?roundReport(days,{num,esc,bar,kpi,kpis,grid,row,note,stamp,card,empty,courses}):f.tab==='players'?players():f.tab==='courses'?coursePanel():f.tab==='reach'?reach():overview();
+ const content=f.tab==='live'?liveGolf(courses):f.tab==='rounds'?roundReport(days,{num,esc,bar,kpi,kpis,grid,row,note,stamp,card,empty,courses}):f.tab==='players'?players():f.tab==='courses'?coursePanel():f.tab==='reach'?reach():overview();
  return `<section id="activityPanel" aria-label="Club analytics">
    <header><div class="axTitle">${flag}<div><small>DUMB LUCK GOLF · ADMIN ${samples}</small><h2>Club activity</h2></div></div>
     <div class="axActions"><button type="button" data-a="go:admin" aria-label="Refresh analytics" title="Refresh analytics">↻</button><button type="button" data-a="close" aria-label="Close admin">×</button></div></header>
-   <nav aria-label="Admin analytics">${[['overview','Overview'],['rounds','Rounds'],['players','Golfers'],['courses','Courses'],['reach','Reach']].map(([v,t])=>btn('tab-'+v,t,v===f.tab)).join('')}</nav>
-   <div class="axToolbar">${fixed?'<strong>Last 30 days · '+period+'</strong>':'<div class="axPill">'+[1,7,30].map(n=>btn(String(n),n===1?'Today':n+' days',days===n)).join('')+'</div>'}
+   <nav aria-label="Admin analytics">${[['overview','Overview'],['live','Live'],['rounds','Rounds'],['players','Golfers'],['courses','Courses'],['reach','Reach']].map(([v,t])=>btn('tab-'+v,t,v===f.tab)).join('')}</nav>
+   <div class="axToolbar">${f.tab==='live'?'<span id="lgStatus" role="status">Checking…</span>':fixed?'<strong>Last 30 days · '+period+'</strong>':'<div class="axPill">'+[1,7,30].map(n=>btn(String(n),n===1?'Today':n+' days',days===n)).join('')+'</div>'}
     <button type="button" data-a="hidemine" aria-pressed="${hidden}" class="axHide"><i></i> Hide my devices</button></div>
    ${content}
-   <footer><span>@${clampName} · Updated ${stamp(now)} ET</span><span>${hidden?'My devices hidden':'All devices included'}</span></footer>
+   <footer><span>@${clampName} · ${f.tab==='live'?'Live players':'Updated '+stamp(now)+' ET'}</span><span>${hidden?'My devices hidden':'All devices included'}</span></footer>
  </section>`;
 }
 document.addEventListener('click',e=>{
@@ -15576,6 +15721,7 @@ function fitFriendNames() {}   // names ellipsize in CSS now; shrinking them mad
 if (typeof MutationObserver !== 'undefined') addEventListener('DOMContentLoaded', () => { const b = document.getElementById('acct'); if (b) new MutationObserver(() => fitFriendNames(b)).observe(b, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); });
 addEventListener('resize', () => fitFriendNames());
 async function showAcct(view, opts) {
+  stopLiveGolf();
   if (!acctEl) return;
   if (!acctEl.classList.contains('on')) acctOpenAt = performance.now();   // v8.37: swallow the ghost click from the tap that opened us
   if (ADMIN_VIEWS[view] && !VIEWS[view]) Object.assign(VIEWS, ADMIN_VIEWS);
