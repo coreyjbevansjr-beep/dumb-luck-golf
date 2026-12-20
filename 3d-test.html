@@ -2321,6 +2321,50 @@ body.inLesson #impactData,body.inLesson:not(.cdFinal) #top:has(.putting) #fly{di
 @media(max-width:855px) and (min-height:541px){
  body.inLesson #targetData{top:calc(var(--shotTop) + var(--readout) + 99px)}
 }
+
+/* Tutorial pointers follow the highlighted control, even when the HUD changes layout. */
+body.inLesson :is(button.cdGlow,#cdAction:not([hidden])){position:relative;overflow:visible}
+body.inLesson :is(button.cdGlow,#bigBall.cdGlow #bigDot,#cdAction:not([hidden]))::before{
+ content:"";position:absolute;pointer-events:none;z-index:4;
+ width:var(--cue-size,36px);height:var(--cue-size,36px);left:50%;bottom:calc(100% + 5px);
+ translate:-50% 0;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M14 3h12v14h10L20 37 4 17h10Z' fill='%23ffda62' stroke='%2308201c' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M17 16V6h6' fill='none' stroke='%23fff4bf' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+ filter:drop-shadow(0 2px 1px #061c1880)
+}
+body.inLesson #tr #fly.cdGlow::before{left:auto;right:calc(100% + 6px);bottom:50%;translate:0 50%;rotate:-90deg}
+body.inLesson #caddie:has(#cdAction:not([hidden])){overflow:visible}
+body.inLesson #caddie:has(#cdAction:not([hidden])) #cdProgress{clip-path:inset(0 0 0 12px round 2px)}
+body.inLesson #caddie #cdAction::before{bottom:auto;top:calc(100% + 4px);rotate:180deg}
+/* Keep the closing cue above the open spin pad. */
+body.inLesson #hud #spinBtn.cdGlow{z-index:9}
+body.inLesson #bigBall.cdGlow #bigDot::before{bottom:calc(50% + 17px);--cue-size:34px}
+body.inLesson #bag #bagChoices button.cdGlow::before,body.inLesson #bag #equip.cdGlow::before{
+ --cue-size:clamp(18px,5.4vw,26px);bottom:50%;left:2px;translate:0 50%;rotate:-90deg
+}
+body.inLesson #bag #equip.cdGlow::before{left:9px}
+/* Keep the cue in a gap above the button, clear of the timing band and key caps. */
+body.inLesson #hud .ctl:has(button.cdGlow){margin-top:26px}
+body.inLesson #hud .ctl button.cdGlow::before{--cue-size:26px;bottom:calc(100% + 3px)}
+body.inLesson #cartUI #cRev.cdGlow::before{content:""}
+body.inLesson #cartUI #cRev.cdGlow small{display:block;order:1}
+body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34px}
+@media(min-height:541px){
+ html:not(.phoneUI) body.inLesson.targeting #lens{bottom:calc(env(safe-area-inset-bottom) + 198px)}
+}
+@media(max-width:855px),(max-height:540px){
+ body.inLesson{--cue-size:29px}
+}
+@media(min-width:856px) and (max-width:1240px) and (min-height:541px){
+ body.inLesson #caddie[data-step=target]{width:min(490px,calc(100vw - 592px))}
+}
+@media(max-width:360px) and (min-height:541px){
+ body.inLesson #tr #fly.cdGlow::before{--cue-size:24px;right:calc(100% + 3px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ body.inLesson :is(button.cdGlow:not(#swing),#cdAction:not([hidden]))::before{animation:cdPoint 1.25s ease-in-out infinite}
+ @keyframes cdPoint{50%{transform:translateY(3px)}}
+}
+
 </style>
 </head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
