@@ -2056,6 +2056,52 @@ body>#cupTag{z-index:2}
 #book.open .chartTop {column-gap:5px}
 #book.open #bookPin {text-align:right}
 #bag .bagCaption span {white-space:normal}
+/* Practice uses the existing course camera, map and club controls. */
+body:not(.practicing) #tr #rangeMap,.practicing #book:not(.open),
+.practicing:is(.showChart,.targeting) :is(#stationBar,#tele,#rangeInvite,#liveShots,#partyBar){display:none!important}
+.practicing #tr #rangeMap svg,.practicing #tr #rangeMap[aria-expanded=true]{color:var(--honey)}
+.practicing #tr #rangeMap[aria-expanded=true]{border-color:var(--honey)}
+.practicing #tr #rangeMap:disabled{opacity:.5}
+.practicing #book.open{z-index:8}
+.practicing #book.open .mapKey{display:none}
+.practicing #book.open #chartLabel{color:#f8da83}
+.practicing.showChart #targetData{visibility:hidden}
+@media(max-width:1220px){
+ .practicing #tr #exitBtn{display:none}
+}
+@media(max-width:1120px) and (min-width:1001px) and (min-height:541px){
+ .practicing #tr .tb{padding-inline:8px;font-size:11px;gap:4px}
+}
+@media(max-width:735px) and (min-height:541px){
+ .practicing #tr .tb{width:46px;gap:3px;font-size:9px;padding:0}
+ .practicing #tr{gap:4px}
+ .practicing #book.open{width:min(82vw,calc((100dvh - var(--shotTop) - 310px)*.625),305px);left:50%;right:auto;transform:translateX(-50%);top:calc(var(--shotTop) + 91px)}
+ .practicing.showChart #lens{visibility:hidden}
+}
+@media(max-width:379px){
+ .practicing #tr .tb{width:42px;font-size:8px}
+ .practicing #tr{gap:2px}
+ .practicing #pill{padding-inline:6px;gap:4px}
+}
+@media(max-height:540px){
+ .practicing #tr .tb{flex-direction:column;font-size:9px;padding:0;width:46px;gap:2px}
+ .practicing #tr{gap:3px}
+ .practicing #book.open{left:50%;right:auto;transform:translateX(-50%);top:calc(var(--shotTop) + 2px);width:min(35vw,calc((100dvh - 185px)*.625))}
+ .practicing #book.open .chartTop{display:none}
+ .practicing #book.open #chartLabel{font-size:9px;padding-block:3px}
+ .practicing #book.open #mapCarry{font-size:9px;padding-top:3px}
+}
+@media(min-width:1001px) and (max-width:1410px) and (min-height:541px){
+ .practicing #tr .tb{padding-inline:10px;gap:5px}
+ .practicing #stationBar:not([hidden]){width:min(435px,100% - 580px);left:48%}
+ .practicing #stationBar button{padding-inline:6px}
+}
+@media(min-width:1001px) and (max-width:1130px) and (min-height:541px){
+ .practicing #tr .tb{padding-inline:7px;gap:4px;font-size:11px}
+ .practicing #stationBar:not([hidden]){left:49%;width:392px}
+}
+.phoneUI body.practicing:not(.rangeRoom) #mPauseP #pRange{display:flex}
+
 </style></head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
@@ -2226,6 +2272,7 @@ body>#cupTag{z-index:2}
  </div>
  <div id="tr">
   <button id="fly" class="tb gp"><span class="targetGlyph"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></span><span class="backGlyph"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h12c4 0 6 2 6 6"/></svg></span><span class="flyGlyph"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 1 15l10-3L8 3l3-1 5 8 5-2q2-1 2 2l-6 5-1 6-2 1-2-6-6 1-2 4z"/></svg></span><span id="viewLabel">TARGET</span></button>
+  <button id="rangeMap" class="tb gp" aria-controls="book" aria-expanded="false" aria-label="Range map"><svg aria-hidden="true" class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>MAP</button>
   <button id="exitBtn" class="tb gp hidden"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h12c4 0 6 2 6 6"/></svg>EXIT</button>
   <button id="menuBtn" class="tb gp"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke-width="2.2"/></svg>MENU</button>
  </div>
@@ -3315,6 +3362,15 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
   apron[i]=slope(edge/12);
  }
  const cups=base.cup,green=intervals.find(([a,b,t])=>t==='green'&&a<=cups&&cups<b);
+ // Per-hole contour axes stay fixed for the whole group and for every pin.
+ // The two ranked dailies keep their original layout and pace.
+ const shaped=!!green&&!dailyKey&&!daily&&!RANGE.on;
+ const stimp=rules.id==='casual'?8:rules.id==='tour'?9.5:8.75;
+ // A level launch of 1.83 m/s rolls stimp feet. Distances here are yards.
+ const greenDrag=shaped?(1.83/.9144)**2/(2*stimp/3):0;
+ const crestAngle=seed*2.39996+course.id.charCodeAt(0);
+ const along=Math.cos(crestAngle),acrossGreen=Math.sin(crestAngle);
+ const swell=rules.id==='casual'?.020:rules.id==='tour'?.041:.034;
  const bend=dogleg(course.id,number);
  // Positive X is right of the tee-to-pin line. Going to a positive elbow
  // means a LEFT turn as the golfer plays from the elbow toward the pin.
@@ -3564,8 +3620,22 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
      y-=(y-floor)*.80*slope(inset/10)*slope((22-ax)/8);
     }
     y+=ramp*(dailyKey?1.24:rules.cut)*(.074*Math.sin((d-cups)*.18+seed)+.038*Math.sin(.21*x-.09*d+seed));
+    // A broad shoulder crossed by a shallower return slope. Blend both
+    // to zero before the fringe. Keep bunker lips and surrounds unchanged.
+    if(shaped&&ramp>0){
+     const edge=slope(-greenEdge(worldX,d)/5);
+     if(edge>0){
+      const u=x*along+(d-cups)*acrossGreen,v=(d-cups)*along-x*acrossGreen;
+      const waves=Math.sin(.49*u+.14*v+seed)+.68*Math.sin(.52*v-.19*u-seed*.47);
+      y+=edge*ramp*(.38*(y-profile[cups])+swell*waves);
+     }
+    }
    }
-   const m=trapMetric(x,z);if(m<1.24)y-=1.53*slope((1.24-m)/1.15);
+   // The slope stencil reaches half a yard each way. Start the descent
+   // inside the sand so the adjacent putting surface stays playable.
+   const m=trapMetric(x,z);
+   if(shaped){if(m<.82)y-=1.53*slope((.82-m)/.80)}
+   else if(m<1.24)y-=1.53*slope((1.24-m)/1.15);
   }else if(t==='sand'){
    const w=sandWidth(d);
    const r=Math.min(1,Math.max(0,(ax-Math.max(0,w-2))/4));
@@ -3835,7 +3905,7 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
  }
  Object.assign(surface,{driveX,crest,forks,laneX,cliffEdge,greenEdge,sandWidth,center,bend,bounds,inside,solid,register,objects,oaks,wings,detours,narrow,traps,shoulders,cutDepth,features,zones,bridges,halfWidth});
  const movers=(base.movers||[]).map(m=>({...m,g0:profile[m.x]}));
- return {course,base,seed,coast,city,casino,mag,profile,lies,intervals,surface,height,movers,rules,dailyKey};
+ return {course,base,seed,coast,city,casino,mag,profile,lies,intervals,surface,height,movers,rules,dailyKey,greenDrag};
 }
 
 function hash(x,z){const h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h);}
@@ -5398,6 +5468,7 @@ function gameHud(){
 }
 function gameLayout(){
  document.body.classList.toggle('rangeGame',!!gameRound);
+ if(RANGE.toys)RANGE.toys.visible=!gameRound;
  const drive=gameRound?.id===1;
  if(drive&&!driveLane)driveLane=buildDriveLane();
  if(driveLane)driveLane.visible=drive;
@@ -5805,6 +5876,200 @@ function markerTexture(yd,active){
  ctx.fillStyle=active?'#132c20':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 91px Arial';ctx.fillText(yd,144,65);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
+// Free practice toys, away from the scoring rings. Static pieces share
+// one mesh per landmark. Only the moving assemblies need extra draws.
+const rangeToys=[
+ {name:'DUNK',x:-32,z:-74,color:0xffb84d,action:'SPLASH!'},
+ {name:'CART',x:34,z:-118,color:0xff724f,action:'SPINOUT!'},
+ {name:'GLASS',x:-42,z:-164,color:0x7cdffb,action:'SMASH!'},
+ {name:'GOAL',x:1,z:-208,color:0xffe36f,action:'IT’S GOOD!'}
+];
+const rangeHits=new WeakSet();
+function buildRangeToys(parent){
+ const rack=RANGE.toys=new THREE.Group();parent.add(rack);
+ const sphere=new THREE.SphereGeometry(1,14,10),box=new THREE.BoxGeometry();
+ const drum=new THREE.CylinderGeometry(1,1,1,32);
+ const obj=new THREE.Object3D(),nrm=new THREE.Matrix3(),v=new THREE.Vector3(),rgb=new THREE.Color();
+ const lit=new THREE.MeshLambertMaterial({vertexColors:true});
+ const navy=0x102536,white=0xfff9dc,red=0xff3e26,gold=0xffc318;
+ for(const t of rangeToys){
+  const pos=[],nor=[],colors=[],ix=[];
+  const part=(g,color,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{
+   obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);
+   obj.updateMatrix();nrm.getNormalMatrix(obj.matrix);rgb.setHex(color);
+   const start=pos.length/3;
+   for(let j=0;j<g.attributes.position.count;j++){
+    v.fromBufferAttribute(g.attributes.position,j).applyMatrix4(obj.matrix);pos.push(v.x,v.y,v.z);
+    v.fromBufferAttribute(g.attributes.normal,j).applyNormalMatrix(nrm);nor.push(v.x,v.y,v.z);
+    colors.push(rgb.r,rgb.g,rgb.b);
+   }
+   for(const i of g.index.array)ix.push(i+start);
+  };
+  t.elapsed=10;t.y=surfaceContact(t.x,t.z);
+  t.base=new THREE.Group();t.base.position.set(t.x,t.y,t.z);rack.add(t.base);
+  const mesh=()=>{
+   const geo=new THREE.BufferGeometry();
+   for(const [key,arr] of [['position',pos],['normal',nor],['color',colors]]){
+    geo.setAttribute(key,new THREE.Float32BufferAttribute(arr,3));arr.length=0;
+   }
+   geo.setIndex(ix.slice());ix.length=0;
+   const m=new THREE.Mesh(geo,lit);t.base.add(m);return m;
+  };
+  const disc=(c,x,y,z,r,d=.2)=>part(drum,c,x,y,z,r,d,r,Math.PI/2);
+  const panel=(c,x,y,z,w,h,d,tilt=0)=>part(box,c,x,y,z,w,h,d,0,0,tilt);
+  if(t.name==='DUNK'){
+   // A boardwalk dunk tank with a drop seat and a loud spectator.
+   part(drum,0x0a658c,0,2.15,0,5.2,4.7,5.2);
+   for(const y of [.6,4.44])part(drum,white,0,y,0,5.38,.35,5.38);
+   part(drum,0x42e5ff,0,4.58,0,5,.15,5);
+   for(const side of [-1,1]){
+    panel(red,side*3.5,6.3,-1.8,.46,5,.53);
+    for(let i=0;i<3;i++)panel(white,side*3.5,5.6+i,-1.8,.49,.45,.57);
+   }
+   for(const [i,c] of [navy,white,red,white,red].entries())disc(c,0,2.28,5.27+i*.11,2.25-i*.43);
+   mesh();
+   // The heckler, striped visor and swinging seat move as one unit.
+   panel(navy,0,7.66,0,7,.38,2);
+   for(const side of [-1,1]){
+    panel(navy,side*.69,6.68,1,.96,2.4,1.28);
+    panel(white,side*.69,5.55,1.38,1.12,.65,1.94);
+    panel(0xbe7242,side*2.25,10.72,0,.75,3.6,.75,-side*.48);
+    part(sphere,0xd38854,side*3.12,12.42,0,.58,.63,.58);
+   }
+   panel(0xf74332,0,9.35,0,3.38,3.25,2.15);
+   panel(white,0,9.6,1.12,3.36,.43,.12);
+   panel(0xd58b55,0,12.12,0,2.66,2.75,2.54);
+   panel(navy,0,12.34,1.32,2.83,.57,.32);
+   panel(0x581d16,0,11.39,1.3,1.12,.56,.13);
+   panel(gold,0,13.66,0,2.97,.99,2.83);panel(white,0,13.2,1.45,3.13,.18,1.9);
+   t.mesh=mesh();
+   const c=document.createElement('canvas');c.width=384;c.height=92;
+   const ctx=c.getContext('2d');ctx.fillStyle='#fff8e3';ctx.beginPath();ctx.roundRect(3,2,378,72,18);ctx.fill();
+   ctx.beginPath();ctx.moveTo(162,70);ctx.lineTo(180,91);ctx.lineTo(207,70);ctx.fill();
+   ctx.fillStyle='#132a21';ctx.textAlign='center';ctx.font='900 40px Arial';ctx.fillText('TRY BOWLING!',192,53,350);
+   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+   t.taunt=new THREE.Sprite(new THREE.SpriteMaterial({map,toneMapped:false,depthWrite:false}));
+   t.taunt.scale.set(12,2.9,1);t.taunt.position.set(0,16,0);t.base.add(t.taunt);
+  }else if(t.name==='CART'){
+   // Mesh cage, roof beacons, front ball picker and a safety stripe.
+   panel(navy,0,1.57,0,9.45,1.24,4.85);
+   panel(0xfd562a,0,2.53,0,9.05,1.64,4.68);
+   panel(white,0,2.67,0,9.12,.44,4.78);
+   panel(0x22616a,-.8,4.51,0,5.02,2.49,4.04);
+   panel(white,-.8,6.08,0,6.62,.52,5.41);
+   panel(gold,-.8,6.65,0,1.09,.7,1.15);
+   for(const s of [-1,1]){
+    panel(navy,1.95*s-.7,4.6,0,.36,2.65,4.37);
+    for(let i=0;i<8;i++)panel(navy,-3+i*.66,4.5,s*2.08,.093,2.55,.09);
+    for(const x of [-3,3]){
+     disc(navy,x,1.27,s*2.37,1.28,.88);disc(white,x,1.27,s*2.86,.64);
+     disc(0x3c4653,x,1.27,s*3.01,.3);
+    }
+    panel(white,4.58,2.62,s*1.69,.33,.68,.8);
+   }
+   panel(navy,5.09,1.28,0,2, .38,6);
+   for(let j=-4;j<=4;j++)disc(gold,6.15,.7,j*.76,.69,.36);
+   t.mesh=mesh();
+  }else if(t.name==='GLASS'){
+   for(const s of [-1,1])panel(navy,4.3*s,4,-.5,.93,9,1.1);
+   for(let i=0;i<36;i++){
+    const a=i*Math.PI/18;
+    panel(i%2?white:0x164c63,9.38*Math.sin(a),10+9.38*Math.cos(a),0,1.72,.59,1.05,-a);
+   }
+   mesh();
+   // Radial glass wedges. The geometry is shared by all the shards.
+   const wedge=new THREE.BufferGeometry(),verts=[],col=[];
+   const point=(r,a,c)=>{verts.push(r*Math.sin(a),r*Math.cos(a),0);rgb.setHex(c);col.push(rgb.r,rgb.g,rgb.b)};
+   const step=Math.PI/9;
+   for(const [a,b,c] of [[0,1.75,red],[1.75,2.65,white],[2.65,4.6,0x42bcf1],[4.6,5.2,white],[5.2,7.1,0x1599d0],[7.1,7.52,white],[7.52,9.14,0x7bddfd]]){
+    point(a,0,c);point(b,0,c);point(b,step,c);point(b,step,c);point(a,step,c);point(a,0,c);
+   }
+   wedge.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));wedge.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+   t.shards=new THREE.InstancedMesh(wedge,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.88,depthWrite:false}),18);
+   t.shards.frustumCulled=false;t.base.add(t.shards);t.piece=new THREE.Object3D();
+  }else{
+   part(drum,gold,0,3,0,.71,6.6,.71);
+   part(drum,0x0e473d,0,2,0,1.25,4.5,1.25);
+   panel(gold,0,6.5,0,25,1,1);
+   for(const side of [-1,1]){
+    part(drum,gold,12*side,17.5,0,.52,22,.52);
+    panel(red,12*side+1.68,28,0,3.5,1.18,.15);
+   }
+   t.mesh=mesh();t.lit=new THREE.MeshBasicMaterial({color:0x66ff9c});
+  }
+ }
+ for(const g of [sphere,box,drum])g.dispose();
+}
+function rangeContact(shot,a,b){
+ if(gameRound||!RANGE.on||!RANGE.toys?.visible||rangeHits.has(shot))return;
+ const dz=b.z-a.z;if(dz>=0)return;
+ for(const t of rangeToys){
+  const front=t.z+(t.name==='DUNK'?5:t.name==='CART'?2.5:0);
+  const k=(front-a.z)/dz;if(k<0||k>1)continue;
+  const x=a.x+(b.x-a.x)*k-t.x,y=a.y+(b.y-a.y)*k-t.y;
+  const hit=t.name==='DUNK'?Math.abs(x)<5.3&&y>=-.25&&y<=4.8:
+   t.name==='CART'?y>=0&&y<=6.4&&Math.abs(x)<(y>3.4?3.2:4.8):
+   t.name==='GLASS'?Math.hypot(x,y-10)<9.12&&t.elapsed>=2:
+   Math.abs(x)<11.48&&y>7&&y<28.5;
+  if(!hit)continue;
+  shot.toy={index:rangeToys.indexOf(t),at:S.playT};
+  rangeReaction(t,shot,true);break;
+ }
+}
+function rangeReaction(t,shot,local){
+  if(!t||gameRound||!RANGE.on||!RANGE.toys?.visible||rangeHits.has(shot))return;
+  rangeHits.add(shot);t.elapsed=0;
+  if(!RM)emit(38,t.x,t.y+(t.name==='GOAL'?7:t.name==='GLASS'?10:4.7),t.z,
+   {cols:t.name==='DUNK'||t.name==='GLASS'?[[.12,.79,1],[.75,1,1]]:[[1,.27,.04],[1,.84,.15]],sp:11,up:11,g:15,life:1.1,size:.69,jit:4});
+  if(local){
+   flashLbl(t.name+' · '+t.action);
+   if(t.name==='CART')snd.horn();
+   else if(t.name==='GLASS')playFX(.13,[[0,.18,3100,1,.7,.07],[.05,.24,2070,2,.5,.04],[.11,.17,4410,4,.51]]);
+   else if(t.name==='DUNK')playFX(.19,[[0,.28,170,2,.6,.15],[.18,.27,440,3,.61,.15]]);
+   else playFX(.15,[[0,.13,530,2,.85],[.11,.16,790,2,.75],[.23,.32,1060,2,.65]]);
+  }
+}
+function moveRangeToys(dt){
+ if(!RANGE.toys?.visible)return;
+ const clock=Date.now()*.001;
+ for(const t of rangeToys){
+  const old=t.elapsed;t.elapsed+=dt;
+  const u=Math.min(1,t.elapsed/2.2);
+  if(t.name==='CART'){
+   const a=clock*.44;
+   t.x=34+13*Math.sin(a);t.y=surfaceContact(t.x,t.z);
+   if(RANGE.mark===t&&S.state==='aim'){
+    const yd=Math.round(Math.hypot(t.x-TEE.x,t.z));
+    if(t.lastYd!==yd){t.lastYd=yd;ui.dist.innerHTML=yd+' <small>YD</small>';}
+   }
+   t.base.position.set(t.x,t.y,t.z);
+   const facing=Math.max(-1,Math.min(1,Math.cos(a)*5));
+   t.mesh.rotation.y=(facing-1)*Math.PI*.5;
+   if(!RM)t.mesh.rotation.y+=Math.PI*2*(u*u*(3-2*u));
+   t.mesh.rotation.z=RM?0:.16*Math.sin(u*4*Math.PI)*(1-u);
+  }else if(t.name==='DUNK'){
+   const drop=THREE.MathUtils.smoothstep(u,0,.13)*(1-THREE.MathUtils.smoothstep(u,.61,1));
+   t.mesh.position.y=-10.2*drop;t.taunt.visible=!S.inspect&&u===1&&S.state==='aim'&&
+    Math.abs(S.yaw-Math.atan2(t.x-TEE.x,-t.z))<.16&&innerHeight>530;
+  }else if(t.name==='GOAL'){
+   if(!t.normal)t.normal=t.mesh.material;
+   t.mesh.material=u<1?t.lit:t.normal;
+  }else if(old<=2.2||!t.built){
+   t.built=true;
+   const fly=RM?0:Math.sin(u*Math.PI);
+   for(let j=0;j<18;j++){
+    const p=t.piece,a=j*Math.PI/9,r=fly*(4+j%4);
+    p.position.set(-r*Math.sin(a),10+r*Math.cos(a)-fly*fly*5,(j%3-1)*r*.48);
+    p.rotation.set(fly*(j%5),fly*(j%4),a+fly*(1+j%3));p.scale.setScalar(1-fly*.68);p.updateMatrix();
+    t.shards.setMatrixAt(j,p.matrix);
+   }
+   t.shards.instanceMatrix.needsUpdate=true;
+   t.shards.visible=!RM||u===1;
+  }
+ }
+}
+
+
 function buildRangeDecor(){
  const group=new THREE.Group(),signs=new THREE.Group();group.add(signs);
  // Batch the practice bays, ball trays, side fences, light towers and tree line.
@@ -5874,6 +6139,7 @@ function buildRangeDecor(){
   const sprite=t.marker=new THREE.Sprite(new THREE.SpriteMaterial({map:t.maps[0],fog:false,toneMapped:false,depthWrite:false}));
   sprite.renderOrder=110;sprite.material.depthTest=false;signs.add(sprite);
  }
+ buildRangeToys(group);
  RANGE.signs=signs;scene.add(group);return group;
 }
 function rangePin(i){
@@ -5890,9 +6156,10 @@ function rangePin(i){
 function rangeSync(){
  if(!RANGE.on&&RANGE.decor)resetRangeGames();
  if(RANGE.on&&!RANGE.decor)RANGE.decor=buildRangeDecor();
+ RANGE.mark=null;if(RANGE.toys){RANGE.toys.visible=RANGE.on&&!gameRound;for(const t of rangeToys){t.elapsed=10;t.built=false;}}
  if(RANGE.decor)RANGE.decor.visible=RANGE.on;
  document.body.classList.toggle('practicing',RANGE.on);teeMk.visible=!RANGE.on;
- $('exitBtn').classList.toggle('hidden',!RANGE.on);$('fly').classList.toggle('hidden',RANGE.on||S.state==='cart');
+ $('exitBtn').classList.toggle('hidden',!RANGE.on);$('fly').classList.toggle('hidden',S.state==='cart');
  $('pRangeL').textContent=RANGE.on?'EXIT RANGE':'DRIVING RANGE';$('pRangeV').textContent=RANGE.on?'↩':'PRACTICE';
  const w=$('windC');
  if(RANGE.on){rangePin(RANGE.index);w.setAttribute('role','button');w.tabIndex=0;}
@@ -5908,30 +6175,32 @@ function practiceWeather(){
 }
 function rangeTarget(i){
  if(!RANGE.on||S.state!=='aim'||SP.open||menuView)return;
- const t=stations[i];rangePin(i);setHole(0);teleHide();
+  RANGE.mark=null; if(gameRound){S.inspect=false;expandChart(false);}
+const t=stations[i];rangePin(i);setHole(0);teleHide();
  S.yaw=yawTo(TEE.x,TEE.z);S.club=t.club;S.camMode='aim';S.shape=0;S.spinX=S.spinB=0;
  S.chosenCarry=S.aimP=S.lastPower=null;placeGolfer();updateDots();updateHUD();practiceUI();
 }
+function practiceKey(){return RANGE.mark&&!gameRound?RANGE.mark.name:RANGE.index;}
 function practiceUI(){
  const active=RANGE.on&&!menuView&&S.state==='aim'&&!SP.open;
  $('stationBar').hidden=!active;$('rangeInvite').hidden=!active||!!crew;
  if(!RANGE.on)return;
- RANGE.signs.visible=!menuView&&['aim','power','accuracy','swing'].includes(S.state);
- for(const [k,b] of Array.from($('targetRow').children).entries())b.setAttribute('aria-pressed',String(k===RANGE.index));
- const shots=RANGE.shots.filter(a=>a.index===RANGE.index);
+ RANGE.signs.visible=!menuView&&!S.inspect&&!RANGE.mark&&['aim','power','accuracy','swing'].includes(S.state);
+ for(const [k,b] of Array.from($('targetRow').children).entries())b.setAttribute('aria-pressed',String(!RANGE.mark&&k===RANGE.index));
+ const shots=RANGE.shots.filter(a=>a.index===practiceKey());
  $('logCount').textContent=shots.length;
  const best=shots.reduce((d,a)=>Math.min(d,a.miss),Infinity);
- $('par').textContent=Number.isFinite(best)?'BEST '+formatMiss(best):'TARGET';
+ $('par').textContent=RANGE.mark?RANGE.mark.name:Number.isFinite(best)?'BEST '+formatMiss(best):'TARGET';
  gameHud();
 }
 function formatMiss(v){
  return v===0?'HOLED':!Number.isFinite(v)?'OUT':v<3?(v*3).toFixed(1)+' FT':v.toFixed(1)+' YD';
 }
 function logPractice(ex,ez,carry,total,lx,lz){
- const t=stations[RANGE.index],dist=Math.hypot(t.x-TEE.x,t.z),u=(t.x-TEE.x)/dist,v=-t.z/dist;
+ const t=RANGE.mark||stations[RANGE.index],dist=Math.hypot(t.x-TEE.x,t.z),u=(t.x-TEE.x)/dist,v=-t.z/dist;
  const dx=ex-t.x,dz=ez-t.z,out=['out','water'].includes(S.sim.outcome);
  const side=dx*v+dz*u,depth=dx*u-dz*v;
- const shot={index:RANGE.index,club:CLUBS[S.club].id,power:Math.round(S.lockP*100),wind:practiceWinds[RANGE.wind][0],
+ const shot={index:practiceKey(),hit:!!S.sim.toy&&rangeToys[S.sim.toy.index]===RANGE.mark,club:CLUBS[S.club].id,power:Math.round(S.lockP*100),wind:practiceWinds[RANGE.wind][0],
   carry,total,miss:out?Infinity:Math.hypot(dx,dz),side,depth};
  RANGE.shots.push(shot);
  const line=[];
@@ -5939,16 +6208,24 @@ function logPractice(ex,ez,carry,total,lx,lz){
  if(Math.abs(depth)>=.5)line.push(Math.round(Math.abs(depth))+'Y '+(depth<0?'SHORT':'LONG'));
  $('resultText').textContent=out?'OUT OF PLAY':shot.miss===0?'HOLE IN ONE':line.join('  ·  ')||'ON TARGET';
  $('resultDistance').textContent=out?'':formatMiss(shot.miss)+(shot.miss?' TO PIN':'');
+ if(RANGE.mark&&!gameRound){
+  $('resultText').textContent=t.name+' · '+(shot.hit?t.action:'MISS');
+  const group=RANGE.shots.filter(a=>a.index===shot.index);
+  $('resultDistance').textContent=group.filter(a=>a.hit).length+' / '+group.length+' HITS';
+ }
  scoreRangeBall({...shot,lx,lz});
  practiceUI();
 }
 function openRangeLog(){
  if(!RANGE.on||S.state!=='aim'||menuView||SP.open)return;
- const shots=RANGE.shots.filter(a=>a.index===RANGE.index),recent=shots.slice(-10);
+ const shots=RANGE.shots.filter(a=>a.index===practiceKey()),recent=shots.slice(-10);
  const valid=recent.filter(a=>Number.isFinite(a.miss));
  const best=valid.reduce((v,a)=>Math.min(v,a.miss),Infinity);
- $('logTitle').textContent=stations[RANGE.index].yd+' yd target';
+ $('logTitle').textContent=RANGE.mark?RANGE.mark.name+' TARGET':stations[RANGE.index].yd+' yd target';
  $('rangeSummary').textContent=shots.length?'Last '+recent.length+' of '+shots.length+' shots'+(valid.length?'  ·  Best '+formatMiss(best)+'  ·  Avg carry '+Math.round(valid.reduce((v,a)=>v+a.carry,0)/valid.length)+' yd':''):'Take a shot to start tracking your finishes at this pin.';
+ $('practiceLog').querySelector('th:last-child').textContent=RANGE.mark?'RESULT':'TO PIN';
+ $('dispersion').style.display=RANGE.mark?'none':'';
+ if(RANGE.mark)$('rangeSummary').textContent='Hits '+shots.filter(a=>a.hit).length+' / '+shots.length+' · '+({DUNK:'Hit the tank',GLASS:'Break the glass',CART:'Lead the cart',GOAL:'Clear the crossbar'})[RANGE.mark.name];
  const c=$('dispersion'),p=c.getContext('2d'),w=c.width,h=c.height;
  const span=Math.max(10,Math.ceil(Math.max(0,...valid.map(a=>a.miss))/10)*10),k=114/span;
  p.clearRect(0,0,w,h);p.save();p.translate(w/2,h/2);
@@ -5970,7 +6247,7 @@ function openRangeLog(){
  for(const a of recent.reverse()){
   const row=document.createElement('tr');
   const yd=n=>Number.isFinite(n)?Math.round(n)+'Y':'—';
-  for(const value of [a.club+' '+a.power+'%',a.wind,yd(a.carry),yd(a.total),formatMiss(a.miss)]){
+  for(const value of [a.club+' '+a.power+'%',a.wind,yd(a.carry),yd(a.total),RANGE.mark?(a.hit?'HIT':'MISS'):formatMiss(a.miss)]){
    const cell=document.createElement('td');cell.textContent=value;row.append(cell);
   }
   $('logRows').append(row);
@@ -7968,6 +8245,10 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
  }
  // Convert mph to yards per second. Drag and lift act on air-relative velocity.
  const wx=wind.x*wind.mph*.488889*windLift,wz=wind.z*wind.mph*.488889*windLift;
+ if(ci===PUTTER&&route?.greenDrag&&lie==='green'){
+  const [gx,gz]=slopeAt(sx,sz),tangent=Math.hypot(1,gx*dx+gz*dz);
+  vx/=tangent;vz/=tangent;
+ }
  const cur=ci===PUTTER||shank?0:acc*(5.6+1.55*bend)+sv.x*SIDEK,px=-dz,pz=dx;
  const launchY=y,events=[],brushes=[];let skipLimb=-1,skipCrown=-1;
  let pads=0,originTime=opt.time??(S.t||0);
@@ -8101,10 +8382,10 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
     const P=SURF[s];
     if(landIdx<0)landIdx=pts.length/3;
     // Resolve impact in the local tangent plane. Sloped ground deflects the bounce.
-    const e=.32,dxh=(H(x+e,z)-H(x-e,z))/(2*e),dzh=(H(x,z+e)-H(x,z-e))/(2*e);
+    const e=route?.greenDrag&&(s==='green'||s==='fringe')?.5:.32,dxh=(H(x+e,z)-H(x-e,z))/(2*e),dzh=(H(x,z+e)-H(x,z-e))/(2*e);
     // Weight the first turf kick less than sustained rolling. Reflect in
     // a unit normal so a bank cannot create extra impact energy.
-    const kickSlope=1+(b===0?.48:0)*gradeResponse(s,dxh*dxh+dzh*dzh);
+    const kickSlope=route?.greenDrag&&(s==='green'||s==='fringe')?1:1+(b===0?.48:0)*gradeResponse(s,dxh*dxh+dzh*dzh);
     const gx=dxh*kickSlope,gz=dzh*kickSlope;
     const norm=Math.hypot(1,gx,gz),nx=-gx/norm,ny=1/norm,nz=-gz/norm;
     const vn=Math.min(0,vx*nx+vy*ny+vz*nz),tx=vx-vn*nx,ty=vy-vn*ny,tz=vz-vn*nz;
@@ -8131,16 +8412,35 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
    if(s==='cliff'&&H(x,z)<WLEVEL){outcome='water';pts.push(x,0,z);break;}
    const P=SURF[s]||SURF.rough,[gx,gz]=slopeAt(x,z);
    const g2=gx*gx+gz*gz,gf=1/(1+g2),gl=Math.sqrt(1+g2);
-   let rolling=(s==='green'||s==='fringe'?5/7:1)*(1+gradeResponse(s,g2));
-   if(s==='green'&&ci===PUTTER&&rules.roll){
-    const down=-(gx*vx+gz*vz)/Math.max(.35,Math.hypot(vx,vz));
-    rolling*=1+rules.roll*THREE.MathUtils.smoothstep(down,0,.023);
+   const oldX=x,oldY=y,oldZ=z;
+   const onTurf=route?.greenDrag&&(s==='green'||s==='fringe');
+   if(onTurf){
+    // Rolling sphere on the local tangent plane (Penner, The physics
+    // of putting). The normal projection accounts for both axes.
+    const ax=-gx*G*gf*(5/7),az=-gz*G*gf*(5/7);
+    const ux=vx,uz=vz;
+    vx+=ax*SIMDT;vz+=az*SIMDT;
+    const speed=Math.hypot(vx,vz,gx*vx+gz*vz);
+    const drag=s==='green'?route.greenDrag:P.mu*G+P.cv*speed;
+    // Resist travel along the surface, with no club or direction bias.
+    // A steep bank can restart a stopped ball if gravity beats resistance.
+    const loss=drag/gl*SIMDT;
+    const scale=speed>loss?1-loss/speed:0;
+    vx*=scale;vz*=scale;
+    x+=(ux+vx)*(.5*SIMDT);z+=(uz+vz)*(.5*SIMDT);
+   }else{
+    let rolling=(s==='green'||s==='fringe'?5/7:1)*(1+gradeResponse(s,g2));
+    if(s==='green'&&ci===PUTTER&&rules.roll){
+     const down=-(gx*vx+gz*vz)/Math.max(.35,Math.hypot(vx,vz));
+     rolling*=1+rules.roll*THREE.MathUtils.smoothstep(down,0,.023);
+    }
+    vx-=gx*G*gf*SIMDT*rolling;vz-=gz*G*gf*SIMDT*rolling;
+    const sp=Math.hypot(vx,vz),mu=s==='cliff'?.45:P.mu,es=.7+.3*Math.min(1,sp/.6),dec=(mu*G/gl*es+(P.cv||0)*sp)*SIMDT;
+    if(sp<0.07&&Math.sqrt(g2)<mu*1.15/gl+0.02){vx=0;vz=0;}
+    else if(sp<=dec){vx=0;vz=0;}else{vx-=vx/sp*dec;vz-=vz/sp*dec;}
+    x+=vx*SIMDT;z+=vz*SIMDT;
    }
-   vx-=gx*G*gf*SIMDT*rolling;vz-=gz*G*gf*SIMDT*rolling;
-   const sp=Math.hypot(vx,vz),mu=s==='cliff'?.45:P.mu,es=.7+.3*Math.min(1,sp/.6),dec=(mu*G/gl*es+(P.cv||0)*sp)*SIMDT;
-   if(sp<0.07&&Math.sqrt(g2)<mu*1.15/gl+0.02){vx=0;vz=0;}
-   else if(sp<=dec){vx=0;vz=0;}else{vx-=vx/sp*dec;vz-=vz/sp*dec;}
-   const oldX=x,oldY=y,oldZ=z;x+=vx*SIMDT;z+=vz*SIMDT;y=H(x,z)+BALL_R;
+   y=H(x,z)+BALL_R;
    if(guard(oldX,oldY,oldZ,i))break;
    if(route){
     const kick=nativeRamp(route,x,oldZ,z,-vz);
@@ -8148,7 +8448,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
    }
    if(opt.obst&&OBST.length){const ob=hitObst(x,y,z);if(ob){const vn=vx*ob.nx+vz*ob.nz;if(vn<0){vx-=1.5*vn*ob.nx;vz-=1.5*vn*ob.nz;vx*=0.7;vz*=0.7;x=ob.px;z=ob.pz;y=H(x,z)+BALL_R;if(-vn>1.5)ric=true;}}}
    rollSteps++;const sp2=Math.hypot(vx,vz);if(sp2<0.6)slowSteps++;else slowSteps=0;
-   if(!opt.preview&&(rollSteps>120*12||slowSteps>120*3.4)&&outcome!=='holed'){vx=0;vz=0;capped=rollSteps>120*12;pts.push(x,y,z);break;}
+   if(!opt.preview&&(onTurf?rollSteps>120*22:rollSteps>120*12||slowSteps>120*3.4)&&outcome!=='holed'){vx=0;vz=0;capped=rollSteps>120*12;pts.push(x,y,z);break;}
    // Resolve the closest point of a rolling segment, not the first frame inside the rim.
    const cd=Math.hypot(x-CUP.x,z-CUP.z);
    if(cd<CUPR+.15||Math.hypot(oldX-CUP.x,oldZ-CUP.z)<CUPR){
@@ -8172,7 +8472,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
      }else{vx*=.87;vz*=.87;}
     }else if(cd>CUPR+.04)lipT=0;
    }else lipT=0;
-   if(Math.hypot(vx,vz)<0.03&&Math.hypot(gx,gz)<P.mu){pts.push(x,y,z);break;}
+   if(onTurf?vx===0&&vz===0:Math.hypot(vx,vz)<0.03&&Math.hypot(gx,gz)<P.mu){pts.push(x,y,z);break;}
   }
   if(!opt.measure)pts.push(x,y,z);
  }
@@ -8211,10 +8511,12 @@ const camPos=new THREE.Vector3(),camTgt=new THREE.Vector3();
 // Stable level-putt scales. Cup position and local grade never enter this calibration.
 const PUTT_RANGES=[12,40,90];
 function levelRun(v){
+ if(route?.greenDrag)return v*v/(2*route.greenDrag);
  const a=SURF.green.mu*G,k=SURF.green.cv;
  return v/k-a/(k*k)*Math.log1p(k*v/a);
 }
 function levelSpeed(feet){
+ if(route?.greenDrag)return Math.sqrt(2*route.greenDrag*feet/3);
  let lo=0,hi=36;
  for(let i=0;i<21;i++){
   const v=(lo+hi)/2;
@@ -8299,7 +8601,7 @@ function desiredCam0(p,t){
   const [fx,fz]=dirOf(S.yaw),h=innerHeight,tan=Math.tan(S.baseFov*Math.PI/360);
   const short=h<=540,stacked=innerWidth<=1000&&!short;
   const top=short?(innerWidth<=735?135:93):stacked?(crew?.practice&&crew.peers.size?246:189):148;
-  const marks=Math.min(stacked&&crew?.practice ? .425 : .395,Math.max(short?.21:.274,top/h));
+  const marks=Math.min(stacked&&crew?.practice ? .425 : .395,Math.max(short ? .21 : gameRound ? .274 : .34,top/h));
   const foot=Math.min(.696,(hudTopPx()-(stacked?104:47))/h);
   const tilt=Math.atan((1-2*marks)*tan),back=short?8:7.45;
   const rise=Math.max(1.72,back*Math.tan(tilt+Math.atan((2*foot-1)*tan)));
@@ -8378,7 +8680,7 @@ function selectCarry(yd,dragging=false){
  S.chosenCarry=S.aimP==null?null:wanted;updateDots();updateHUD();
 }
 function targetToggle(){
- if(S.state!=='aim'||S.club===PUTTER||RANGE.on)return;
+ if(S.state!=='aim'||S.club===PUTTER)return;
  if(SP.open)openSpin(false);
  S.inspect=!S.inspect;if(S.inspect)setLandingLens(1);
  expandChart(false);updateDots();updateHUD();
@@ -8475,7 +8777,11 @@ function updateHUD(){
  dock.classList.toggle('putting',pt);
  $('pill').classList.toggle('putting',pt);
  $('pill').classList.toggle('rangeReadout',RANGE.on);
- $('hn').textContent=RANGE.on?'RANGE':String(holeIdx+1);$('par').textContent=RANGE.on?'NO SCORE':'PAR '+HOLE.par;$('stroke').parentElement.classList.toggle('hidden',RANGE.on);if(RANGE.on)ui.fly.classList.add('hidden');
+ $('hn').textContent=RANGE.on?'RANGE':String(holeIdx+1);$('par').textContent=RANGE.on?'NO SCORE':'PAR '+HOLE.par;$('stroke').parentElement.classList.toggle('hidden',RANGE.on);if(RANGE.on){
+  ui.fly.classList.toggle('hidden',S.club===PUTTER);
+  $('rangeMap').classList.toggle('hidden',S.club===PUTTER);
+  $('rangeMap').disabled=S.state!=='aim'||SP.open;
+ }
  const cc=CLUBS[S.club];
  ui.club.disabled=S.state!=='aim';
  ui.club.setAttribute('aria-label',cc.name+' · Open bag');
@@ -8526,6 +8832,10 @@ function updateHUD(){
  if(crew&&!crew.practice)showTurn(nextGolfer(crew));
  if(RANGE.on)practiceUI();
  targetReadout();
+ if(RANGE.on&&RANGE.mark&&!gameRound){
+  const t=RANGE.mark;
+  $('dist').innerHTML=Math.round(Math.hypot(t.x-TEE.x,t.z))+' <small>YD</small>';
+ }
 }
 function setClubHead(ci){GP.clubMesh.geometry=clubModel(ci,GP.finish);}
 let topSafeC=0,topSafeAt=-1e9;function topSafePx(){const now=performance.now();if(now-topSafeAt>400){const r=$('top').getBoundingClientRect();topSafeC=r.height>0?r.bottom+6:60;topSafeAt=now;}return topSafeC;}
@@ -10917,7 +11227,7 @@ function pinAt(node,point){
 let grab=null,skipChartTap=false;
 const tether=$('dragTether');
 function canGrab(){
- return S.state==='aim'&&S.club!==PUTTER&&!RANGE.on&&!SP.open;
+ return S.state==='aim'&&S.club!==PUTTER&&(!RANGE.on||S.inspect||book.classList.contains('open'))&&!SP.open;
 }
 function projectedSpot(){
  camera.updateMatrixWorld();
@@ -10940,7 +11250,7 @@ function beginGrab(e,mode){
  }
  if(mode==='map'){
   const rect=chart.getBoundingClientRect();
-  g.mapScale=HOLE.len*240/(300*rect.width);
+  g.mapScale=RANGE.on?384/(mapLengthScale*rect.height):HOLE.len*240/(300*rect.width);
   g.sideScale=240/(mapWidthScale*rect.width);
   g.fx=Math.sin(chartAngle);g.fz=-Math.cos(chartAngle);
   const b=ball.position;
@@ -11009,7 +11319,7 @@ function flushGrab(dt=0){
  const setting=dragSetting({...g,dx:g.softX,dy:g.softY});
  if(!setting)return;
  const [yaw,yd]=setting,base=yawTo(ball.position.x,ball.position.z);
- S.yaw=Math.max(base-.6,Math.min(base+.6,yaw));
+ S.yaw=RANGE.on?Math.max(-.72,Math.min(.72,yaw)):Math.max(base-.6,Math.min(base+.6,yaw));
  placeGolfer();selectCarry(yd,dt>0);
 }
 function endGrab(e,cancel=false){
@@ -11125,7 +11435,7 @@ function changeClub(direction){
 }
 onTap($('clubL'),()=>changeClub(-1));
 onTap($('clubR'),()=>changeClub(1));
-const aim=d=>{if(S.state!=='aim')return;const base=yawTo(ball.position.x,ball.position.z);S.yaw=Math.max(base-0.6,Math.min(base+0.6,S.yaw+d));placeGolfer();
+const aim=d=>{if(S.state!=='aim')return;const base=yawTo(ball.position.x,ball.position.z);S.yaw=RANGE.on?Math.max(-.72,Math.min(.72,S.yaw+d)):Math.max(base-0.6,Math.min(base+0.6,S.yaw+d));placeGolfer();
  if(S.club!==PUTTER&&S.aimP!=null){selectCarry(S.chosenCarry??S.aimYd,true);return;}
  updateDots();if(S.club===PUTTER)showGrades();else updateHUD();};
 onTap($('spinBtn'),()=>{if(S.state!=='aim'&&!SP.open)return;snd.click();openSpin(!SP.open);});
@@ -13677,6 +13987,7 @@ function update(dt){
   ballBefore.copy(ball.position);
   ball.position.set(s.pts[i*3]+(s.pts[j*3]-s.pts[i*3])*u,s.pts[i*3+1]+(s.pts[j*3+1]-s.pts[i*3+1])*u,s.pts[i*3+2]+(s.pts[j*3+2]-s.pts[i*3+2])*u);
   const bp=ball.position;
+  if(RANGE.on)rangeContact(s,ballBefore,bp);
   if(S.club!==PUTTER&&s.land>0&&i>=s.land&&!s.heardLanding){
    s.heardLanding=true;
    const lie=surf(s.pts[3*s.land],s.pts[3*s.land+2]);
@@ -13799,7 +14110,87 @@ function paperAxes(len){
  return [Math.max(2.2,Math.min(3.28,y*3.5)),y];
 }
 function unmap(u,v,xScale,yScale){return [u/xScale,v/yScale];}
+// A fixed compass for all practice bays. Retargeting a pin never rotates
+// the map under the player's finger. World +X goes right, -Z goes up.
+function pinCaption(p,x,y){
+  if(p.yd===200)return [31,y-7];
+  if(p.yd===100)return [206,y+5];
+  if(p.yd===50)return [51,y];
+  if(p.yd===250)return [209,y-16];
+  return [70,y];
+}
+function rangeChart(){
+ chartAngle=0;mapWidthScale=1.94;mapLengthScale=1.18;
+ chartPoint=(x,z)=>[120+x*mapWidthScale,354+z*mapLengthScale];
+ const c=paper.getContext('2d');
+ c.save();
+ c.fillStyle='#113c32';c.fillRect(0,0,240,384);
+ for(let i=0;i<16;i++){
+  c.fillStyle=i%2?'#24654c':'#2b7254';c.fillRect(8,354-27*(i+1),224,27);
+ }
+ c.strokeStyle='#add7a966';c.lineWidth=1;
+ c.strokeRect(8,16,224,338);
+ c.textAlign='center';c.textBaseline='middle';
+ for(const p of stations){
+  const [x,y]=chartPoint(p.x,p.z),selected=!RANGE.mark&&RANGE.index===stations.indexOf(p);
+  c.fillStyle=selected?'#fadd70':'#a9da89';
+  c.beginPath();c.ellipse(x,y,p.r*mapWidthScale,p.r*mapLengthScale,0,0,Math.PI*2);c.fill();
+  c.strokeStyle='#12372c';c.stroke();c.lineWidth=1.4;
+  c.beginPath();c.ellipse(x,y,p.r*mapWidthScale*.56,p.r*mapLengthScale*.56,0,0,Math.PI*2);c.stroke();
+  const [tx,ty]=pinCaption(p,x,y);
+  c.fillStyle=selected?'#ffe18b':'#143e31';c.beginPath();c.roundRect(tx-21,ty-10,42,20,5);c.fill();
+  c.fillStyle=selected?'#132f26':'#fffef1';c.font='900 13px Arial';c.fillText(p.yd+'Y',tx,ty+.8);
+ }
+ if(!gameRound){
+  for(const p of rangeToys){
+   const [x,y]=chartPoint(p.x,p.z),color='#'+p.color.toString(16).padStart(6,'0');
+   c.strokeStyle=color;c.lineWidth=2;c.fillStyle=p===RANGE.mark?'#fffce6':'#122f2d';
+   c.beginPath();c.arc(x,y,10,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle=color;c.beginPath();c.arc(x,y,4.6,0,Math.PI*2);c.fill();
+   c.fillStyle='#0c302a';c.beginPath();c.roundRect(x-34,y-32,68,18,5);c.fill();
+   c.fillStyle='#fffce6';c.font='900 10px Arial';
+   c.fillText(p.name+' '+Math.round(Math.hypot(p.x-TEE.x,p.z-TEE.z))+'Y',x,y-22,62);
+  }
+ }
+ c.fillStyle='#102e24';c.fillRect(0,355,240,29);
+ c.fillStyle='#bdd5c2';c.font='bold 10px Arial';c.fillText('PRACTICE BAYS',120,370);
+ for(let i=-3;i<=3;i++){
+  const [x,y]=chartPoint(i*5.7,0);
+  c.fillStyle='#d4e8ad';c.fillRect(x-4.4,y-5,8.8,6);
+ }
+ c.restore();chartHole=HOLE;drawKey='';
+}
+function tapRangeMap(px,py){
+ const b=ball.position;
+ // A tap on a marked target or its caption selects it in free practice.
+ // In a contest only the leader's challenge can change the scoring pin.
+ if(!gameRound){
+  for(const p of [...rangeToys,...stations]){
+   const [x,y]=chartPoint(p.x,p.z);
+   const i=stations.indexOf(p);
+   const [tx,ty]=i<0?[x,y-23]:pinCaption(p,x,y);
+   if(Math.hypot(px-x,py-y)>15&&!(Math.abs(px-tx)<(i<0?34:21)&&Math.abs(py-ty)<11))continue;
+   if(i>=0)rangeTarget(i);
+   RANGE.mark=i<0?p:null;
+   const d=Math.hypot(p.x-b.x,p.z-b.z);
+   S.yaw=Math.atan2(p.x-b.x,b.z-p.z);
+   if(i<0){
+    // Pick a club with room to spare. Let the player read any wind.
+    S.club=({DUNK:6,GLASS:2,CART:5,GOAL:1})[p.name];
+    S.club=Math.max(0,S.club);S.shape=0;S.spinX=S.spinB=0;teleHide();
+   }
+   if(carryAt(1)<d-.2&&S.club>0)S.club--;
+   // The two elevated targets require flight beyond the marked plane.
+   placeGolfer();selectCarry(i>=0?d:p.name==='DUNK'?d-3:p.name==='CART'?d:carryAt(1));
+   return true;
+  }
+ }
+ return false;
+}
+
+
 function prepareChart(){
+ if(RANGE.on){rangeChart();return;}
  const dx=CUP.x-TEE.x,dz=CUP.z-TEE.z;
  chartAngle=Math.atan2(dx,-dz);
  const c=Math.cos(chartAngle),s=Math.sin(chartAngle);
@@ -13951,10 +14342,16 @@ function gapLabels(b){
 
 
 function expandChart(open){
+ $('rangeMap').setAttribute('aria-expanded',String(open&&RANGE.on));
  document.body.classList.toggle('showChart',open);book.classList.toggle('open',open);targetReadout();book.setAttribute('aria-expanded',String(open));
- book.setAttribute('aria-label',open?'Tap or drag map to aim or close below':'Open hole map');
+ book.setAttribute('aria-label',open?'Tap or drag map to aim or close below':RANGE.on?'Open range map':'Open hole map');
  drawKey='';
 }
+$('rangeMap').addEventListener('click',()=>{
+ if(!RANGE.on||S.state!=='aim'||SP.open||S.club===PUTTER||menuView)return;
+ snd.click();expandChart(!book.classList.contains('open'));$('rangeMap').blur();
+});
+ui.fly.addEventListener('click',e=>{if(!e.detail&&RANGE.on)targetToggle();});
 book.addEventListener('pointerdown',()=>{skipChartTap=false;},{capture:true});
 book.addEventListener('click',e=>{
  if(skipChartTap&&e.detail){skipChartTap=false;return;}
@@ -13962,6 +14359,7 @@ book.addEventListener('click',e=>{
  if(!book.classList.contains('open')){expandChart(true);return;}
  if(e.target===chart&&e.detail){
   const r=chart.getBoundingClientRect(),[x,y]=chartPoint(ball.position.x,ball.position.z);
+  if(RANGE.on&&tapRangeMap((e.clientX-r.left)*240/r.width,(e.clientY-r.top)*384/r.height))return;
   const [u,v]=unmap((e.clientX-r.left)*240/r.width-x,y-(e.clientY-r.top)*384/r.height,mapWidthScale,mapLengthScale);
   const yaw=chartAngle+Math.atan2(u,v);
   aim(Math.atan2(Math.sin(yaw-S.yaw),Math.cos(yaw-S.yaw)));
@@ -13978,9 +14376,12 @@ function updateBook(){
    $('flyTitle').lastElementChild.textContent='HOLE '+(holeIdx+1)+'  ·  PAR '+HOLE.par+'  ·  '+HOLE.len+' YD';
   }
  }
- const flying=S.state==='flight'||S.state==='settle',show=!RANGE.on&&!SP.open&&S.club!==PUTTER&&(S.state==='aim'||flying);
- if(!show){if(!book.classList.contains('hidden')){expandChart(false);book.classList.add('hidden');}return;}
- if(chartHole!==HOLE)prepareChart();
+ const flying=S.state==='flight'||S.state==='settle',show=!SP.open&&S.club!==PUTTER&&(RANGE.on?S.state==='aim'&&book.classList.contains('open'):S.state==='aim'||flying);
+ if(!show){if(!book.classList.contains('hidden')||book.classList.contains('open')){expandChart(false);book.classList.add('hidden');}return;}
+ if(RANGE.on){
+  const key=[RANGE.index,TEE.x,TEE.z,!!gameRound,!gameRound&&Math.round(rangeToys[1].x)].join('/');
+  if(chartHole!==HOLE||RANGE.mapKey!==key||RANGE.mapMark!==RANGE.mark){prepareChart();RANGE.mapKey=key;RANGE.mapMark=RANGE.mark;}
+ }else if(chartHole!==HOLE)prepareChart();
  const b=ball.position,key=[S.state,b.x,b.z,S.yaw,book.classList.contains('open'),S.aimYd].join('/');
  if(key===drawKey)return;
  drawKey=key;book.classList.remove('hidden');book.classList.toggle('flying',flying);
@@ -14000,7 +14401,7 @@ function updateBook(){
  }
  const lw=pen.lineWidth;pen.lineWidth=lw+2.8;pen.strokeStyle='#10291ec9';pen.stroke();
  pen.strokeStyle='#fff8c9';pen.lineWidth=lw;pen.stroke();pen.setLineDash([]);
- if(wide&&!flying)gapLabels(b);
+ if(wide&&!flying&&!RANGE.on)gapLabels(b);
  if(!flying||S.sim.heardLanding){
   const [px,py]=flying?chartPoint(S.sim.pts[3*S.sim.land],S.sim.pts[3*S.sim.land+2]):chartPoint(land.position.x,land.position.z);
   pen.strokeStyle='#182419';pen.lineWidth=wide?5:8;pen.beginPath();pen.arc(px,py,wide?7:10,0,2*Math.PI);pen.stroke();
@@ -14008,16 +14409,18 @@ function updateBook(){
   pen.fillStyle='#ffe883';pen.beginPath();pen.arc(px,py,2.3,0,2*Math.PI);pen.fill();
  }
  drawFriends();
- const pole=wide?19:30,flag=wide?14:22,[pinX,pinY]=chartPoint(CUP.x,CUP.z);
+  if(!RANGE.on||!RANGE.mark){
+const pole=wide?19:30,flag=wide?14:22,[pinX,pinY]=chartPoint(CUP.x,CUP.z);
  pen.fillStyle='#153225';pen.fillRect(pinX-2,pinY-pole,4,pole+1);
  pen.fillStyle='#fff';pen.fillRect(pinX-1,pinY-pole,2,pole);
  pen.fillStyle='#ff4836';pen.beginPath();pen.moveTo(pinX+1,pinY-pole);pen.lineTo(pinX+1+flag,pinY-pole*.76);pen.lineTo(pinX+1,pinY-pole*.53);pen.closePath();
  pen.strokeStyle='#852417';pen.lineWidth=1.2;pen.stroke();pen.fill();
- pen.strokeStyle='#142c27';pen.fillStyle='#fff';pen.beginPath();pen.arc(Math.max(7,Math.min(233,x)),Math.max(7,Math.min(377,y)),wide?5.2:8,0,2*Math.PI);pen.lineWidth=wide?2:4;pen.fill();pen.stroke();
+  }
+pen.strokeStyle='#142c27';pen.fillStyle='#fff';pen.beginPath();pen.arc(Math.max(7,Math.min(233,x)),Math.max(7,Math.min(377,y)),wide?5.2:8,0,2*Math.PI);pen.lineWidth=wide?2:4;pen.fill();pen.stroke();
  pen.restore();
  if(wide){
-  $('bookPin').textContent=(pinLocation()||'PIN')+' · '+Math.round(distTo(b.x,b.z))+'Y';
-  $('bookHole').textContent='H'+(holeIdx+1)+(route?.surface.bend?' · DOGLEG '+(route.surface.bend[1]>0?'LEFT':'RIGHT'):'  ·  PAR '+HOLE.par);
+  $('bookPin').textContent=RANGE.on&&RANGE.mark?RANGE.mark.name+' · '+Math.round(Math.hypot(RANGE.mark.x-TEE.x,RANGE.mark.z))+'Y':(RANGE.on?'PIN':pinLocation()||'PIN')+' · '+Math.round(distTo(b.x,b.z))+'Y';
+  $('bookHole').textContent=RANGE.on?'RANGE':'H'+(holeIdx+1)+(route?.surface.bend?' · DOGLEG '+(route.surface.bend[1]>0?'LEFT':'RIGHT'):'  ·  PAR '+HOLE.par);
   const d=land.position;
   $('mapCarry').textContent=Math.round(S.aimYd)+'Y STILL AIR  ·  '+(S.aimOut?'OB':surf(d.x,d.z).toUpperCase());
  }
@@ -14632,10 +15035,11 @@ function claimBay(r){
  setupLie(TEE.x,TEE.z,true);
 }
 function practiceSample(r,until,end){
- return {...flightSample(S.sim,until,0,r.shotNumber,S.club,end),target:RANGE.index,wind:RANGE.wind};
+ return {...flightSample(S.sim,until,0,r.shotNumber,S.club,end),target:RANGE.index,wind:RANGE.wind,toy:S.sim.toy};
 }
 function validRangeShot(f){
- return Number.isSafeInteger(f.no)&&[f.target,f.wind].every(i=>Number.isInteger(i)&&i>=0&&i<5)
+ return (f.toy==null||Number.isInteger(f.toy.index)&&rangeToys[f.toy.index]&&Number.isFinite(f.toy.at)&&f.toy.at>=0&&f.toy.at<30)
+  &&Number.isSafeInteger(f.no)&&[f.target,f.wind].every(i=>Number.isInteger(i)&&i>=0&&i<5)
   &&validFlight(f,0,f.no+(['water','out'].includes(f.end)?1:0));
 }
 function flightButton(p){
@@ -15909,6 +16313,7 @@ function takeFlight(p,f){
  if(a&&a.hole===f.hole&&a.no===f.no){
   if(a.end||f.path.length<a.path.length)return;
   a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;
+  if(crew.practice)a.toy=f.toy;
  }else{
   p.trace??=createTrace(p.pcColor);
   flightButton(p);
@@ -16480,6 +16885,7 @@ function displayShots(dt){
   const prev=sphere.userData;
   ballBefore.copy(sphere.position);
   const v=sampleXYZ(motion,t,sphere.position);
+  if(crew.practice&&motion.toy&&t>=Math.min(motion.toy.at,motion.end?motion.duration:Infinity))rangeReaction(rangeToys[motion.toy.index],motion,false);
   const putt=motion.club===PUTTER;
   const nearHole=distTo(v.x,v.z)<.125,below=nearHole&&v.y<CUPH+BALL_VISUAL-.001;
 
@@ -18321,7 +18727,7 @@ function frame(now){
  const elapsed=(now-last)/1000;last=now;
  const driving=CART.on&&S.state==='cart'&&!S.paused&&!menuView&&!spectator&&!guide&&!$('friends').open&&!$('match').open&&!$('leavePrompt').open;
  const dt=(driving?driveDelta(elapsed):Math.min(.05,elapsed))*S.timeScale;
- if(guide){cupTag.hidden=true;drawGuide(dt);requestAnimationFrame(frame);return;}stepControl(dt);flushPan(dt);flushGrab(dt);if(!S.paused&&(S.state==='flight'||S.state==='settle'||!$('friends').open&&!$('match').open&&!$('leavePrompt').open&&!spectator))update(dt);GP.ntMood=S.state==="aim"?crew?.nt?.mood:null;GP.pose();moveFriends(dt);if(crew){displayShots(dt);displayFriendBalls();}updateBook();trackLanding();coastMotion();nightTick(dt);if(route)moveScenery();chaos.update();renderCourse();chaos.capture(now);requestAnimationFrame(frame);}
+ if(guide){cupTag.hidden=true;drawGuide(dt);requestAnimationFrame(frame);return;}stepControl(dt);flushPan(dt);flushGrab(dt);if(!S.paused&&(S.state==='flight'||S.state==='settle'||!$('friends').open&&!$('match').open&&!$('leavePrompt').open&&!spectator))update(dt);GP.ntMood=S.state==="aim"?crew?.nt?.mood:null;GP.pose();moveFriends(dt);if(crew){displayShots(dt);displayFriendBalls();}if(RANGE.on&&!S.paused)moveRangeToys(dt);updateBook();trackLanding();coastMotion();nightTick(dt);if(route)moveScenery();chaos.update();renderCourse();chaos.capture(now);requestAnimationFrame(frame);}
 applyGear();updateMuteBtn();applyLight();placeFlood();let savedCourse;try{savedCourse=localStorage.getItem('dlg3d_course');}catch(e){}
 const requestedCourse=new URLSearchParams(location.search).get('course');
 loadCourse(COURSES.some(c=>c.id===requestedCourse)?requestedCourse:savedCourse||'countryclub',0);
