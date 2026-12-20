@@ -11506,10 +11506,10 @@ function createRoundClock(config) {
    post().then(r=>{if(!r.ok&&r.status>=500)throw Error()}).catch(()=>{
     if(outcome!=='open'&&permitted())setTimeout(()=>{try{post().catch(()=>{})}catch{}},1200);
    });
-   activeSincePush=0;
+   s.sent=outcome;activeSincePush=0;
   }catch{}
  }
- function tick(){
+ function tick(sync=false){
   if(!run)return;
   const t=now(),elapsed=t-last;
   if(wasPlaying&&elapsed>0&&elapsed<5000){
@@ -11518,7 +11518,11 @@ function createRoundClock(config) {
   }
   last=t;
   wasPlaying=!run.after&&foreground()&&t-lastInput<90000&&config.playing();
-  if(activeSincePush>=45000)emit();
+  // Scene changes (dialogs, idle cutoff, resume) can occur without a focus event.
+  if(sync&&!run.after){
+   const status=wasPlaying?'open':'paused';
+   if(status!==run.sent||activeSincePush>=20000)emit(status);
+  }
  }
  function end(reason){
   if(!run)return;
@@ -11529,7 +11533,7 @@ function createRoundClock(config) {
   try{
    if(!permitted()||!Number.isInteger(hole)||hole<1||hole>30||!config.enabled())return;
    if(run&&(run.course!==course||run.mode!==mode))end('switch');
-   if(run?.hole===hole&&!run.after)return;
+   if(run?.hole===hole&&!run.after){tick(true);return}
    if(!run){
     const id=config.connection().device;
     run={key:crypto.randomUUID(),device:/^[a-zA-Z0-9_-]{8,64}$/.test(id||'')?id:null,
@@ -11537,24 +11541,24 @@ function createRoundClock(config) {
     last=lastInput=now();activeSincePush=0;
    }else tick();
    run.hole=hole;run.mask|=1<<(hole-1);run.after=false;
-   lastInput=now();tick();emit();
+   lastInput=now();tick();emit(foreground()?'open':'paused');
   }catch{}
  }
  function scored(final){
   if(!run)return;
   if(final){end('finish');return}
-  tick();run.after=true;wasPlaying=false;emit();
+  tick();run.after=true;wasPlaying=false;emit(foreground()?'open':'paused');
  }
  const input=()=>{if(!run)return;const t=now();if(t-lastInput>=90000)tick();lastInput=t};
  for(const ev of ['keydown','pointerdown','pointerup','wheel','touchstart'])window.addEventListener(ev,input,{capture:true,passive:true});
- const pause=()=>{if(!run)return;tick();wasPlaying=false;if(activeSincePush>=1000)emit()};
- const resume=()=>{if(run&&foreground()&&!run.after&&config.playing()){last=lastInput=now();tick();emit()}};
+ const pause=()=>{if(!run)return;tick();wasPlaying=false;if(run.sent!=='paused')emit('paused')};
+ const resume=()=>{if(run&&foreground()&&!run.after&&config.playing()&&!wasPlaying){last=lastInput=now();tick(true)}};
  window.addEventListener('pagehide',()=>{suspended=true;pause()});
  window.addEventListener('pageshow',()=>{suspended=false;resume()});
  document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
  window.addEventListener('blur',pause);
  window.addEventListener('focus',resume);
- setInterval(()=>{try{if(run)tick()}catch{}},1000);
+ setInterval(()=>{try{if(run)tick(true)}catch{}},1000);
  return {tee,scored,end,pause,resume,active:()=>!!run};
 }
 
