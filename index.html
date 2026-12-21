@@ -4336,6 +4336,7 @@ const SUN=new THREE.Vector3(-0.82,0.26,-0.5).normalize();
 const hemi=new THREE.HemisphereLight(0xc4dbef,0x5d4a34,1.5);scene.add(hemi);
 const dl=new THREE.DirectionalLight(0xffd29a,3.2); dl.position.copy(SUN).multiplyScalar(200); scene.add(dl);
 renderer.shadowMap.enabled=true;
+renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 dl.castShadow=true;
 dl.shadow.mapSize.set(512,512);
@@ -4461,21 +4462,27 @@ water.rotation.x=-Math.PI/2; scene.add(water);
 let GRASS=null;
 const grassU={uT:{value:0},uWind:{value:10},uWD:{value:new THREE.Vector2(W.x,W.z)},uFogC:{value:FOG},uFN:{value:FN},uFF:{value:FF}};
 function buildGrass(){
- const P=[],A=[],PH=[],CO=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  const base=C(0x30562c),tipA=C(0x95c959),tipB=C(0xbdbe65);
- function clumps(x0,x1,z0,z1,n,per){for(let c=0;c<n;c++){const cx=x0+rnd()*(x1-x0),cz=z0+rnd()*(z1-z0);
+ const group=new THREE.Group(),grassMat=new THREE.ShaderMaterial({uniforms:grassU,vertexShader:sh('sGrassV'),fragmentShader:sh('sGrassF'),side:THREE.DoubleSide});
+ function clumps(x0,x1,z0,z1,n,per){
+  const P=[],A=[],PH=[],CO=[];
+  for(let c=0;c<n;c++){const cx=x0+rnd()*(x1-x0),cz=z0+rnd()*(z1-z0);
   if(route?.city||surf(cx,cz)!=='rough')continue; if(Math.hypot(cx+1,cz)<3.2)continue;if(Math.abs(cx)<5&&cz<0&&cz>-26)continue; if(Math.abs(cx-CUP.x)<2&&Math.abs(cz-CUP.z)<2)continue;
   for(let k=0;k<per;k++){const x=cx+(rnd()-0.5)*1.4,z=cz+(rnd()-0.5)*1.4;const y=H(x,z);if(y<1)continue;
    const t=rnd()*Math.PI,w=0.04+rnd()*0.04,hh=(Math.abs(z)<26?0.16:0.24)+rnd()*0.3,lx=(rnd()-0.5)*0.12,lz=(rnd()-0.5)*0.12,ph=rnd()*6.28;
    P.push(x-Math.cos(t)*w,y,z-Math.sin(t)*w, x+Math.cos(t)*w,y,z+Math.sin(t)*w, x+lx,y+hh,z+lz);
    A.push(0,0,1);PH.push(ph,ph,ph);const tip=tipA.clone().lerp(tipB,rnd()*0.7);
-   CO.push(base.r,base.g,base.b,base.r,base.g,base.b,tip.r,tip.g,tip.b);}}}
+   CO.push(base.r,base.g,base.b,base.r,base.g,base.b,tip.r,tip.g,tip.b);}}
+  if(!P.length)return;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('aH',new THREE.Float32BufferAttribute(A,1));
+  g.setAttribute('aPh',new THREE.Float32BufferAttribute(PH,1));g.setAttribute('aCol',new THREE.Float32BufferAttribute(CO,3));
+  g.computeBoundingSphere();
+  group.add(new THREE.Mesh(g,grassMat));
+ }
  clumps(-32,32,-24,24,650,14);clumps(-15,15,-25,8,640,10); clumps(-36,40,CUP.z-38,CUP.z+36,520,12);
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('aH',new THREE.Float32BufferAttribute(A,1));
- g.setAttribute('aPh',new THREE.Float32BufferAttribute(PH,1));g.setAttribute('aCol',new THREE.Float32BufferAttribute(CO,3));
- const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:grassU,vertexShader:sh('sGrassV'),fragmentShader:sh('sGrassF'),side:THREE.DoubleSide}));
- m.frustumCulled=false; scene.add(m);
- GRASS=m;
+ scene.add(group);
+ GRASS=group;
 }
 buildGrass();
 skyU.uWD=grassU.uWD;skyU.uWind=grassU.uWind;skyU.uNight={value:0};grassU.uTint={value:new THREE.Vector3(1,1,1)};
@@ -7992,6 +7999,7 @@ function buildNativeScenery(){
  }
 
  const obj=new THREE.Object3D(),mat=new THREE.MeshLambertMaterial({flatShading:true});
+ const sceneryClip=[];
  for(const [geo,list] of batch){
   let material=mat;
   if((geo===cone||geo===crown)&&!city&&r.course.id!=='afterhours'&&!RM){
@@ -8000,14 +8008,22 @@ function buildNativeScenery(){
     sh.vertexShader='uniform float ntT,ntW;uniform vec2 ntD;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.xz+=ntD*(.004*ntW)*sin(ntT*1.77+instanceMatrix[3].z*.164+instanceMatrix[3].x*.11)*max(0.,position.y+.41);');
    };
   }
-  const inst=new THREE.InstancedMesh(geo,geo===beaconGeo?new THREE.MeshBasicMaterial({toneMapped:false}):material,list.length);
-  list.forEach(([col,x,y,z,w,t,d,rz,ry,rx],i)=>{
+  const gallery=r.gallery&&(geo===roundedPart||geo===fanShirt||geo===cloth);
+  // Trees are stored from the green back toward the tee. While the camera
+  // looks down the hole, drawing only the prefix leaves the models behind
+  // the lens out of the frame without adding meshes or changing the ones ahead.
+  const clip=!gallery&&(geo===cone||geo===crown||geo===pole||geo===cliff);
+  const part=clip?list.slice().sort((a,b)=>a[3]-b[3]):list;
+  const inst=new THREE.InstancedMesh(geo,geo===beaconGeo?new THREE.MeshBasicMaterial({toneMapped:false}):material,part.length);
+  part.forEach(([col,x,y,z,w,t,d,rz,ry,rx],i)=>{
    obj.position.set(x,y,z);obj.scale.set(w,t,d);obj.rotation.set(rx,ry,rz);obj.updateMatrix();
    inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,C(col));
-  });props.add(inst);
-  if(r.gallery&&(geo===roundedPart||geo===fanShirt||geo===cloth))
-   r.gallery.details.push({mesh:inst,full:geo,low:geo===roundedPart?farRound:farCloth});
+  });
+  if(clip){inst.userData.clipZ=part.map(item=>item[3]);sceneryClip.push(inst);}
+  props.add(inst);
+  if(gallery)r.gallery.details.push({mesh:inst,full:geo,low:geo===roundedPart?farRound:farCloth});
  }
+ r.sceneryClip=sceneryClip;
  for(const m of r.movers){
   const g=m.group=new THREE.Group();props.add(g);
   const part=(color,x,y,z,w,h,d)=>{
@@ -8180,7 +8196,7 @@ function rebuildWorld(){
  terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false);terrFar=buildTerrain(-1100,1100,-1400,400,10,true);scene.add(terrNear);scene.add(terrFar);
  for(let j=0;j<HN;j++)for(let i=0;i<HN;i++){const x=HB.x+(i+0.5)/HN*HB.w,z=HB.z+(j+0.5)/HN*HB.d;const v=Math.max(0,Math.min(1,(H(x,z)+8)/14))*255;const o=(j*HN+i)*4;hd[o]=v;hd[o+1]=v;hd[o+2]=v;}
  htex.needsUpdate=true;
- if(GRASS){scene.remove(GRASS);GRASS.geometry.dispose();GRASS=null;}
+ if(GRASS){scene.remove(GRASS);GRASS.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material?.dispose)o.material.dispose();});GRASS=null;}
  if(CTHEME!=='desert'&&!route?.city)buildGrass();
  LH.visible=CTHEME==='coast'&&!route;
  shadowTrees.length=0;buildProps();applyPalette();
@@ -14728,6 +14744,10 @@ function updateBook(){
  }else if(chartHole!==HOLE)prepareChart();
  const b=ball.position,key=[S.state,b.x,b.z,S.yaw,book.classList.contains('open'),S.aimYd].join('/');
  if(key===drawKey)return;
+ // The 3D ball is the live view. Redrawing the canvas map every flight
+ // frame stalls Safari without changing what the player is watching.
+ if(flying&&!book.classList.contains('open')&&performance.now()-(updateBook.stamp||0)<72)return;
+ updateBook.stamp=performance.now();
  drawKey=key;book.classList.remove('hidden');book.classList.toggle('flying',flying);
  const wide=book.classList.contains('open');
  pen.setTransform(2,0,0,2,0,0);pen.save();
@@ -16017,7 +16037,7 @@ function handleMember(r,m){
  }
  // Position, voice, score and impact data are already applied above.
  // Let roomTick repaint closed party controls at its regular cadence.
- if(m.t==='state'&&m.pos.driving&&CART.on&&S.state==='cart'&&!menuView&&
+ if(m.t==='state'&&!menuView&&(m.pos.driving||m.pos.phase==='flight'||m.pos.phase==='swing'||m.pos.busy)&&
     !$('friends').open&&!$('match').open&&!$('ntSetup').open)return;
  roomUI();
 }
@@ -16086,6 +16106,9 @@ function roomTick(r){
    else{updateVoice(r,p);partySpeaker(p);}
   }
  }
+ // Flight and cart driving already refresh the live 3D view every frame.
+ // Rebuilding party labels on the same cadence is wasted work on a phone.
+ if((S.state==='flight'||S.state==='swing'||S.state==='cart')&&!$('friends').open&&!$('match').open&&!$('ntSetup').open)return;
  roomUI();
 }
 async function enterRoom(){
@@ -17431,6 +17454,26 @@ function trackCup(){
  }
 }
 
+const clipDir=new THREE.Vector3();
+function clipScenery(cam){
+ const list=route?.sceneryClip;
+ if(!list?.length)return;
+ const moving=S.state==='cart'||S.state==='flight'||S.state==='settle';
+ cam.updateMatrixWorld();
+ cam.getWorldDirection(clipDir);
+ const forward=moving&&clipDir.z<-.45;
+ const limit=cam.position.z+42;
+ for(const mesh of list){
+  const zs=mesh.userData.clipZ;
+  let count=zs.length;
+  if(forward){
+   let lo=0,hi=zs.length;
+   while(lo<hi){const m=lo+hi>>1;if(zs[m]<=limit)lo=m+1;else hi=m;}
+   count=Math.max(1,lo);
+  }
+  if(mesh.count!==count)mesh.count=count;
+ }
+}
 // Straight rows of the near terrain are contiguous in the index buffer.
 // Limit only this pass to rows that could intersect the driving camera.
 // Keep the untouched full grid for physics, other cameras and replays.
@@ -17478,6 +17521,9 @@ function renderCourse(){
   }
   const trimmed=CART.on?trimDriveTerrain():null;
   const fans=CART.on?driveGallery():null;
+  clipScenery(camera);
+  const focus=CART.on?CARTM.root.position:golfer.position;
+  renderer.shadowMap.needsUpdate=CART.on||!!menuView||S.state==='aim'||S.state==='swing'||S.state==='power'||S.state==='accuracy'||camera.position.distanceTo(focus)<46;
   try{renderer.render(scene,camera);}finally{
    if(fans)for(const part of fans){part.mesh.geometry=part.full;part.mesh.visible=true;}
    trimmed?.setDrawRange(0,Infinity);
@@ -17514,6 +17560,8 @@ function renderCourse(){
   if(driveLane)driveLane.visible=false;
   signs.visible=false;flagG.position.set(target.x,H(target.x,target.z),target.z);
  }
+ clipScenery(w.cam);
+ renderer.shadowMap.needsUpdate=true;
  try{renderer.render(scene,w.cam);}finally{
   if(crew.practice){
    if(gameRound?.id===0)showScoringRings();
