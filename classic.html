@@ -862,12 +862,14 @@ let W = GW, H = GH, PLAY_H = PLAY0, BASE = BASE0;
 let flyZm = 1;   // v8.78 hole-flyover zoom multiplier (only applied in the intro flyover)
 const cv = document.getElementById('c');
 let ctx = cv.getContext('2d');
-setInterval(() => {   // v8.99.32: keep the under-toolbar strip the same green as the bottom row of the game
-  try { const d = cv.getContext('2d').getImageData(Math.floor(cv.width / 2), cv.height - 1, 1, 1).data;
-    const c = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
-    if (d[3] > 200 && c !== document.documentElement.style.getPropertyValue('--gb')) document.documentElement.style.setProperty('--gb', c); } catch (e) {}
-}, 500);   // swapped briefly when drawing the share card
 ctx.imageSmoothingEnabled = false;
+let CV_BR = null, CV_BR_AT = 0;
+function canvasBr() {   // cache layout reads; iPhone Safari layout flushes are expensive in the 60fps loop
+  const now = performance.now();
+  if (!CV_BR || now - CV_BR_AT > 250) { CV_BR = cv.getBoundingClientRect(); CV_BR_AT = now; }
+  return CV_BR;
+}
+function invalidateCanvasBr() { CV_BR = null; CV_BR_AT = 0; }
 // Fill the safe-area viewport edge-to-edge (no black letterbox). Grow the logical canvas to match
 // the aspect ratio so we extend sky/grass (portrait) or the course sideways (wide), keeping crisp nearest-neighbor pixels. Integer device-pixel snap when it costs <8%.
 function cssPx(v) { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; }
@@ -936,7 +938,7 @@ function safeCssInsets() {
   return { t, r, b, l };
 }
 let SAFE = { t: 0, r: 0, b: 0, l: 0 };   // logical-px safe insets (chrome offsets)
-const LOFT_BAND = () => Math.max(26, Math.ceil(44 / Math.max(0.5, (cv.getBoundingClientRect().height || H) / Math.max(1, H)))) + 4;
+const LOFT_BAND = () => Math.max(26, Math.ceil(44 / Math.max(0.5, (canvasBr().height || H) / Math.max(1, H)))) + 4;
 function resize() {
   const { aw, ah, off } = viewportCssSize();
   const aspect = aw / ah, design = GW / GH;
@@ -955,9 +957,11 @@ function resize() {
     cv.width = W; cv.height = H;
     ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
   }
+  invalidateCanvasBr();
   // Always recompute. A later safe-area inset (iPhone home indicator) must shrink the play
   // area too; skipping this left the loft pills with a negative height, and fillRect then
   // painted their white borders upward over the minimap and the HUD.
+  const prevPlay = PLAY_H, prevBase = BASE;
   const HUD_H = H > W * 1.15 && H >= 380 ? 78 + LOFT_BAND() + SAFE.b : 70;   // v8.26: portrait adds the loft band below meter + club
   PLAY_H = Math.max(150, H - HUD_H);
   const dirtBand = Math.max(PLAY0 - BASE0, 46);            // 14px dirt under tee line (original framing)
@@ -969,6 +973,7 @@ function resize() {
     const want = Math.round(H * 0.64);
     BASE = clamp(want, Math.round(H * 0.58), PLAY_H - Math.max(dirtBand, 28));
   }
+  if (!sizeSame || PLAY_H !== prevPlay || BASE !== prevBase) { try { invalidateDrawCaches(); } catch (e) {} }
   layoutChrome();
   try { pinAcctSafe(); } catch (e) {}
 }
@@ -1047,7 +1052,7 @@ function drawLogoVec(g) {   // logo units (160 x 111)
 }
 function drawLogo(x, y, w, h) {   // logical rect on the game canvas (same rect the bitmap used)
   if (!LOGO_VEC_OK || !document.body) { if (LOGO_BIG.complete) ctx.drawImage(LOGO_BIG, x, y, w, h); return; }
-  const br = cv.getBoundingClientRect(), kx = br.width / W, ky = br.height / H;
+  const br = canvasBr(), kx = br.width / W, ky = br.height / H;
   const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
   if (!logoCv) {
     logoCv = document.createElement('canvas'); logoCv.id = 'logoHD'; logoCv.setAttribute('aria-hidden', 'true');
@@ -1102,6 +1107,19 @@ const easeOutBack = (k, s = 1.70158) => { k = clamp(k, 0, 1) - 1; return 1 + (s 
 const lerp = (a, b, t) => a + (b - a) * t;
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function withCtx(c, fn) { const old = ctx; ctx = c; try { fn(); } finally { ctx = old; } }
+let TITLE_FAIR_C = null, TITLE_FAIR_KEY = '';
+let SKY_HILL_C = null, SKY_HILL_KEY = '';
+let TITLE_CLOUD_KEY = '', TITLE_CLOUD_LIST = null;
+const GND_CACHE = { hl: null, key: '', c: null, x0: 0 };
+function invalidateDrawCaches() {
+  TITLE_FAIR_C = null; TITLE_FAIR_KEY = '';
+  SKY_HILL_C = null; SKY_HILL_KEY = '';
+  GND_CACHE.hl = null; GND_CACHE.key = ''; GND_CACHE.c = null;
+  TITLE_CLOUD_KEY = '';
+  try { V94.clear(); } catch (e) {}
+  try { V93.lay.clear(); } catch (e) {}
+}
 function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
 
 /* ---------------- player look + name (saved on this device) ---------------- */
@@ -3986,15 +4004,42 @@ function drawFlagCrest(x0, y0) {   // x0,y0 = top-left of the 17x9 red cloth
   ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, 17, 9); ctx.clip(); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(flagCrestSprite(), x0 + 3, y0 - 0); ctx.restore();
 }
-function text3(g, str, x, y, col) { g.fillStyle = col; let cx = Math.round(x); for (const ch of String(str)) { const f = FONT3[ch]; if (f) for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (f[r][c] === '#') g.fillRect(cx + c, Math.round(y) + r, 1, 1); cx += 4; } }
+const ATLAS = new Map();
+function fontAtlas(kind, col, sx, sy) {
+  const key = kind + '|' + col + '|' + sx + '|' + sy;
+  let a = ATLAS.get(key);
+  if (a) return a;
+  if (ATLAS.size > 400) ATLAS.clear();
+  const font = kind === '3' ? FONT3 : FONT, fw = kind === '3' ? 3 : 5, fh = kind === '3' ? 5 : 7;
+  const chars = Object.keys(font), cw = fw * sx, ch = fh * sy;
+  const c = mk(Math.max(1, chars.length * cw), ch), g = c.getContext('2d');
+  g.imageSmoothingEnabled = false; g.fillStyle = col;
+  const map = Object.create(null);
+  chars.forEach((ch0, i) => {
+    map[ch0] = i * cw;
+    const rows = font[ch0];
+    for (let r = 0; r < fh; r++) for (let k = 0; k < fw; k++) if (rows[r][k] === '#') g.fillRect(i * cw + k * sx, r * sy, sx, sy);
+  });
+  a = { c, map, cw, ch }; ATLAS.set(key, a); return a;
+}
+function text3(g, str, x, y, col) {
+  const a = fontAtlas('3', col, 1, 1);
+  let cx = Math.round(x); y = Math.round(y);
+  for (const ch of String(str)) {
+    const x0 = a.map[ch];
+    if (x0 != null) g.drawImage(a.c, x0, 0, a.cw, a.ch, cx, y, a.cw, a.ch);
+    cx += 4;
+  }
+}
 const text3W = str => String(str).length * 4 - 1;
 function textW(str, sx = 1) { return String(str).length * 6 * sx - sx; }
 function drawText(str, x, y, col, sx = 1, sy = sx) {
-  str = String(str).toUpperCase(); ctx.fillStyle = col;
+  str = String(str).toUpperCase();
+  const a = fontAtlas('F', col, sx, sy);
   let cx = Math.round(x); y = Math.round(y);
   for (const ch of str) {
-    const g = FONT[ch];
-    if (g) for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '#') ctx.fillRect(cx + c * sx, y + r * sy, sx, sy);
+    const x0 = a.map[ch];
+    if (x0 != null) ctx.drawImage(a.c, x0, 0, a.cw, a.ch, cx, y, a.cw, a.ch);
     cx += 6 * sx;
   }
 }
@@ -7251,7 +7296,7 @@ function layoutChrome() {
   // chrome hugs the safe content box (canvas itself is full-bleed so grass reaches the home indicator)
   const st = SAFE.t || 0, sl = SAFE.l || 0, sr = SAFE.r || 0;
   // ≥44 CSS px hit targets, padded below the status-bar safe inset (standalone PWA taps)
-  const cssSy = Math.max(0.5, (cv.getBoundingClientRect().height || H) / Math.max(1, H));
+  const cssSy = Math.max(0.5, (canvasBr().height || H) / Math.max(1, H));
   const tap = Math.max(22, Math.ceil(44 / cssSy));
   const pad = Math.max(2, Math.round(4 / cssSy));
   const gap = Math.max(2, Math.round(4 / cssSy));
@@ -7393,7 +7438,7 @@ function layoutChrome() {
   // Extra height stays as sky above the hat. TEE OFF sits just above the bottom safe area, same width as the board.
   // Landscape: golfer in the left column; name, board and TEE OFF stack in the right column.
   {
-    const sy = Math.max(0.5, (cv.getBoundingClientRect().height || H) / Math.max(1, H));
+    const sy = Math.max(0.5, (canvasBr().height || H) / Math.max(1, H));
     const top = SAFE.t || 0, bot = H - (SAFE.b || 0);
     const minPitch = Math.max(Math.ceil(44 / sy), 22);   // >=44 CSS px rows; scale-2 labels (14px) never touch
     let P = minPitch;
@@ -10707,9 +10752,18 @@ function caStartMur() {   // two copies of the murmur 5 s apart, panned wide, re
     : [caLoopStart(CA.buf.murmur, caPan(-0.55, CA.mur), o), caLoopStart(CA.buf.murmur, caPan(0.55, CA.mur), o + 5.3)]; } catch (e) {}
 }
 function caStartAir() { if (CA.airS || !CA.buf.air || !CA.air) return; try { CA.airS = caLoopStart(CA.buf.air, CA.air, Math.random() * CA.buf.air.duration); } catch (e) {} }
+const CA_RAW = {};
+function caPrefetch() {   // fetch bytes before the first tap so iOS decode is the only remaining hitch
+  for (const k in CA_FILES) {
+    if (CA_RAW[k]) continue;
+    CA_RAW[k] = fetch(caUrl(CA_FILES[k])).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).catch(() => { CA_RAW[k] = null; return null; });
+  }
+}
+try { caPrefetch(); } catch (e) {}
 function caLoad() { if (CA.loading || !AC) return; CA.loading = true;
-  for (const k in CA_FILES) fetch(caUrl(CA_FILES[k])).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
-    .then(ab => new Promise((res, rej) => { const p = AC.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }))   // callback form for older iOS Safari
+  try { caPrefetch(); } catch (e) {}
+  for (const k in CA_FILES) (CA_RAW[k] || fetch(caUrl(CA_FILES[k])).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then(ab => { if (!ab) return Promise.reject('audio'); return new Promise((res, rej) => { const p = AC.decodeAudioData(ab.slice(0), res, rej); if (p && p.catch) p.catch(rej); }); })   // callback form for older iOS Safari; slice so a cached buffer can be decoded again
     .then(b => { const lp = k === 'murmur' || k === 'air'; CA.buf[k] = lp ? caLoopBuf(b, k) : b; if (k === 'murmur') caStartMur(); if (k === 'air') caStartAir(); }).catch(() => {});
   try { cc0Load(); } catch (e) {}
 }
@@ -11616,15 +11670,71 @@ function v94Ridge(th, hl, L) {
   for (let x = 0; x < w; x++) { const y = ridge(x); g.fillStyle = col; g.fillRect(x, y, 1, h - y); g.fillStyle = rim; g.fillRect(x, y, 1, 1); }
   V94.set(key, c); return c;
 }
+function fillRidgeRuns(cam, land, rim) {   // same per-column ridge as before, batched into runs of equal height
+  let sx = 0;
+  while (sx < W) {
+    const hh = courseRidge(cam * 0.4 + sx);
+    let sx2 = sx + 1;
+    while (sx2 < W && courseRidge(cam * 0.4 + sx2) === hh) sx2++;
+    ctx.fillStyle = land; ctx.fillRect(sx, hh, sx2 - sx, PLAY_H - hh);
+    ctx.fillStyle = rim; ctx.fillRect(sx, hh, sx2 - sx, 1);
+    sx = sx2;
+  }
+}
 function v94Back(th, hl, cam) {   // returns true when it drew the near hills itself
   const tk = (hl && hl.theme) || 'day'; if (th.bg || V93_NODEPTH[tk]) return false;
   for (const L of [0, 1]) { const img = v94Ridge(th, hl, L), f = L === 0 ? 0.1 : 0.22; let x = -Math.round(cam * f) % 512; if (x > 0) x -= 512; for (; x < W; x += 512) ctx.drawImage(img, x, 0); }
   const k = v94Ctx(th, hl), rim = hdMix(k.land, k.night ? '#8c9cd8' : k.hw ? '#fca070' : '#fffaf0', 0.22);
-  ctx.fillStyle = k.land;
-  for (let sx = 0; sx < W; sx++) { const hh = courseRidge(cam * 0.4 + sx); ctx.fillRect(sx, hh, 1, PLAY_H - hh); }
-  ctx.fillStyle = rim;
-  for (let sx = 0; sx < W; sx++) ctx.fillRect(sx, courseRidge(cam * 0.4 + sx), 1, 1);
+  fillRidgeRuns(cam, k.land, rim);
   return true;
+}
+function paintGroundCol(hl, wx, sx, C, t, animate) {
+  const s = surfAt(hl, wx), gh = groundH(hl, wx), gy = Math.round(BASE - gh);
+  if (s === 'water') {
+    rect(sx, gy, 1, PLAY_H - gy, C.waterD); rect(sx, gy, 1, 3, C.water);
+    if (animate) {
+      if (((wx + Math.floor(t * 6)) % 10) < 3) rect(sx, gy, 1, 1, C.white);
+      if (((wx * 3 + Math.floor(t * 4)) % 23) === 0) rect(sx, gy + 6, 2, 1, C.water);
+    }
+    return;
+  }
+  rect(sx, gy, 1, PLAY_H - gy, C.dirt);
+  for (let k = 0; k < 4; k++) { const yy = gy + 6 + Math.floor(hash(wx * 4 + k) * (PLAY_H - gy)); if (yy < PLAY_H) rect(sx, yy, 1, 1, k % 2 ? C.dirtD : C.dirtL); }
+  let top = C.grass, depth = 4;
+  if (s === 'fair' || s === 'tee') top = ((wx >> 4) & 1) ? C.grass : C.fair2;
+  else if (s === 'green') { top = ((wx >> 3) & 1) ? C.green : C.green2; }
+  else if (s === 'rough' || s === 'ob') { top = C.grassD; depth = 5; }
+  else if (s === 'sand') { top = C.sand; depth = 5; }
+  rect(sx, gy, 1, depth, top);
+  if (s === 'sand' && hash(wx * 13) < 0.3) rect(sx, gy + 1 + Math.floor(hash(wx) * 3), 1, 1, C.sandD);
+  rect(sx, gy + depth, 1, 1, C.dirtD);
+  rect(sx, gy - 1, 1, 1, '#000');
+  if (C.glow && s !== 'rough' && s !== 'ob') { rect(sx, gy - 2, 1, 1, C.glow); if (hash(wx * 5 + 11) < 0.14) rect(sx, gy, 1, 1, C.wet); }
+  if ((s === 'rough' || s === 'ob') && !(hl.def && hl.def.street)) {
+    const bh = 1 + Math.floor(hash(wx * 7 + 3) * 5);
+    if (wx % 2 === 0) { rect(sx, gy - 1 - bh, 1, bh, C.grassD); rect(sx, gy - 2 - bh, 1, 1, '#000'); if (bh > 2) rect(sx, gy - bh, 1, 1, C.grass); }
+  }
+}
+function groundCacheKey(hl, C) {
+  return [PLAY_H, BASE, hl.len, hl.theme || '', nightOn() ? 1 : 0, halloweenOn() ? 1 : 0, C.dirt, C.grass, C.fair2, C.green, C.water, C.sand, C.glow || '', hl.def && hl.def.street ? 1 : 0].join('|');
+}
+function drawGroundCached(hl, cam, C, t) {
+  const key = groundCacheKey(hl, C);
+  if (GND_CACHE.hl !== hl || GND_CACHE.key !== key || !GND_CACHE.c) {
+    const x0 = Math.floor(CAM_MIN) - 8, x1 = Math.ceil(hl.len + 96), w = x1 - x0 + 1;
+    const c = mk(w, PLAY_H), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    withCtx(g, () => { for (let wx = x0; wx <= x1; wx++) paintGroundCol(hl, wx, wx - x0, C, 0, false); });
+    GND_CACHE.hl = hl; GND_CACHE.key = key; GND_CACHE.c = c; GND_CACHE.x0 = x0;
+  }
+  const cam0 = Math.floor(cam);
+  ctx.drawImage(GND_CACHE.c, cam0 - GND_CACHE.x0, 0, W, PLAY_H, 0, 0, W, PLAY_H);
+  for (let sx = 0; sx < W; sx++) {
+    const wx = cam0 + sx;
+    if (surfAt(hl, wx) !== 'water') continue;
+    const gy = Math.round(BASE - groundH(hl, wx));
+    if (((wx + Math.floor(t * 6)) % 10) < 3) rect(sx, gy, 1, 1, C.white);
+    if (((wx * 3 + Math.floor(t * 4)) % 23) === 0) rect(sx, gy + 6, 2, 1, C.water);
+  }
 }
 function drawCourse(hl, cam) {
   const th = themeOf(hl), now = performance.now() / 1000, C = th.C || COL;   // v8.39: per-theme ground palette
@@ -11647,11 +11757,12 @@ function drawCourse(hl, cam) {
   if (th.clouds) for (const [cx, cy] of CLOUDS) { let x = Math.round(cx - cam * 0.15 - drift) % 512; if (x < -40) x += 512; if (x < W) drawCloud(x, cy); }
   // far hills (parallax); v8.39 themes with a painted backdrop draw one cached image instead
   let v94 = false; try { v94 = v94Back(th, hl, cam); } catch (e) {}   // v8.94 distant ridges + harmonised near hills
-  if(th.bg){drawBackdrop(th,cam);if(hl.def.street)streetSkyMotion(hl,cam,now);} else if (!v94) for (let sx = 0; sx < W; sx++) {
-    const wx = cam * 0.4 + sx;
-    const hh = courseRidge(wx);
-    rect(sx, hh, 1, PLAY_H - hh, th.hill); rect(sx, hh, 1, 1, '#000');
-    if ((Math.floor(wx) * 7) % 11 === 0) rect(sx, hh + 3, 1, 2, th.hillL);
+  if(th.bg){drawBackdrop(th,cam);if(hl.def.street)streetSkyMotion(hl,cam,now);} else if (!v94) {
+    fillRidgeRuns(cam, th.hill, '#000');
+    for (let sx = 0; sx < W; sx++) {
+      const wx = cam * 0.4 + sx, hh = courseRidge(wx);
+      if ((Math.floor(wx) * 7) % 11 === 0) rect(sx, hh + 3, 1, 2, th.hillL);
+    }
   }
   if (!th.bg) drawCart('course', cam * 0.4);
   if (hl === hole) drawCrowd(hl, cam, C, 'back');   // v8.99.6: fans standing behind scenery, drawn before it
@@ -11759,34 +11870,8 @@ function drawCourse(hl, cam) {
   }
   const hwHole = halloweenOn() && !/^(hr|nyc)/.test(hl.theme || '');   // v8.69/v8.75: HIGH ROLLER + BIG APPLE stay clean (no seasonal props/tint)
   if (hwHole) hwDrawCourseDeco(hl, cam);   // v8.41: pumpkins, gravestones, bare trees (decoration only)
-  // ground columns
-  for (let sx = 0; sx < W; sx++) {
-    const wx = Math.floor(cam) + sx;
-    const s = surfAt(hl, wx), gh = groundH(hl, wx), gy = Math.round(BASE - gh);
-    if (s === 'water') {
-      rect(sx, gy, 1, PLAY_H - gy, C.waterD); rect(sx, gy, 1, 3, C.water);
-      if (((wx + Math.floor(t * 6)) % 10) < 3) rect(sx, gy, 1, 1, C.white);
-      if (((wx * 3 + Math.floor(t * 4)) % 23) === 0) rect(sx, gy + 6, 2, 1, C.water);
-      continue;
-    }
-    // dirt under everything
-    rect(sx, gy, 1, PLAY_H - gy, C.dirt);
-    for (let k = 0; k < 4; k++) { const yy = gy + 6 + Math.floor(hash(wx * 4 + k) * (PLAY_H - gy)); if (yy < PLAY_H) rect(sx, yy, 1, 1, k % 2 ? C.dirtD : C.dirtL); }
-    let top = C.grass, depth = 4;
-    if (s === 'fair' || s === 'tee') top = ((wx >> 4) & 1) ? C.grass : C.fair2;
-    else if (s === 'green') { top = ((wx >> 3) & 1) ? C.green : C.green2; }
-    else if (s === 'rough' || s === 'ob') { top = C.grassD; depth = 5; }
-    else if (s === 'sand') { top = C.sand; depth = 5; }
-    rect(sx, gy, 1, depth, top);
-    if (s === 'sand' && hash(wx * 13) < 0.3) rect(sx, gy + 1 + Math.floor(hash(wx) * 3), 1, 1, C.sandD);
-    rect(sx, gy + depth, 1, 1, C.dirtD);
-    rect(sx, gy - 1, 1, 1, '#000');
-    if (C.glow && s !== 'rough' && s !== 'ob') { rect(sx, gy - 2, 1, 1, C.glow); if (hash(wx * 5 + 11) < 0.14) rect(sx, gy, 1, 1, C.wet); }   // v8.92 BIG APPLE night: neon edge glow + wet sheen
-    if ((s === 'rough' || s === 'ob') && !hl.def.street) {           // tall grass tufts
-      const bh = 1 + Math.floor(hash(wx * 7 + 3) * 5);
-      if (wx % 2 === 0) { rect(sx, gy - 1 - bh, 1, bh, C.grassD); rect(sx, gy - 2 - bh, 1, 1, '#000'); if (bh > 2) rect(sx, gy - bh, 1, 1, C.grass); }
-    }
-  }
+  // ground columns — static turf/dirt/sand/water painted once per hole, then blitted; water sparkle stays live
+  drawGroundCached(hl, cam, C, t);
   if (hl.rh) drawRushStreet(hl, cam, performance.now() / 1000);   // v8.99.19: street over the ground strip
   streetDetails(hl,cam);
   // tee sign: DLG + hole number
@@ -12548,8 +12633,7 @@ function outlined(str, x, y, col, s = 1) {
 function drawTextR(str, xr, y, col) { drawText(str, xr - textW(str), y, col); }
 
 /* Title fairway scenery — pixel props on the striped grass (cosmetic; desktop + portrait). */
-function drawTitleFairwayScenery() {   // v8.99.32: layered title ground - rough lip, slanted mowing stripes, distant green + flag (dog only, no props)
-  if (halloweenOn()) return;
+function paintTitleFairwayScenery() {   // v8.99.32: layered title ground - rough lip, slanted mowing stripes, distant green + flag (dog only, no props)
   const f = TITLE_FAIR, gh = H - f + 2, A = '#6cc83c', B = '#58b030';
   for (let yy = 0; yy < gh; yy++) {                       // mowing stripes that lean outward as they come toward you
     const off = Math.round(yy * 0.6);
@@ -12569,23 +12653,28 @@ function drawTitleFairwayScenery() {   // v8.99.32: layered title ground - rough
     rect(gx - 1, gy + 1, 2, 1, '#103010');
   }
 }
+function drawTitleFairwayScenery() {
+  if (halloweenOn()) return;
+  const key = W + 'x' + H + 'f' + TITLE_FAIR;
+  if (!TITLE_FAIR_C || TITLE_FAIR_KEY !== key) {
+    TITLE_FAIR_C = mk(W, H);
+    const g = TITLE_FAIR_C.getContext('2d'); g.imageSmoothingEnabled = false;
+    withCtx(g, paintTitleFairwayScenery);
+    TITLE_FAIR_KEY = key;
+  }
+  ctx.drawImage(TITLE_FAIR_C, 0, 0);
+}
 
 const TITLE_CLOUDS = [[8, 8], [210, 14], [20, 168], [200, 160]];
-function drawSkyScene(fairTop, noCart, avoid) {
-  if (fairTop == null) fairTop = TITLE_FAIR;
-  const hwOn = halloweenOn();   // v8.41
-  if (hwOn) hwSky(fairTop); else rect(0, 0, W, H, COL.sky);
-  // slow cloud drift behind the logo (wrap)
-  const drift = (st * 3.2) % W;
+function titleClouds(fairTop) {
+  const key = W + 'x' + H + 'f' + fairTop;
+  if (TITLE_CLOUD_LIST && TITLE_CLOUD_KEY === key) return TITLE_CLOUD_LIST;
   const clouds = TITLE_CLOUDS.slice();
   if (W > 280) { clouds.push([W - 60, 18], [Math.round(W * 0.45), 10]); }
   if (H > 280) { clouds.push([40, Math.round(Math.min(fairTop * 0.2, H * 0.12))], [W - 90, Math.round(Math.min(fairTop * 0.28, H * 0.18))]); }
-  if (!hwOn) for (const [x, y] of clouds) {
-    const cx = ((x - drift) % W + W) % W;
-    const cy = Math.min(y, Math.max(6, fairTop - 40));
-    if (avoid && cx < avoid.x + avoid.w + 4 && cx + 26 > avoid.x - 4 && cy - 4 < avoid.y + avoid.h && cy + 8 > avoid.y - 6) continue;
-    drawCloud(cx, cy);
-  }
+  TITLE_CLOUD_LIST = clouds; TITLE_CLOUD_KEY = key; return clouds;
+}
+function paintSkyHills(fairTop, hwOn) {
   const ridgeBase = (fairTop === TITLE_FAIR) ? TITLE_RIDGE : Math.max(8, fairTop - 26);
   for (let sx = 0; sx < W; sx++) {                       // distant hills (sit above the fairway)
     // Do not let ridge peaks climb above ridgeBase into the board/sky gap
@@ -12594,6 +12683,28 @@ function drawSkyScene(fairTop, noCart, avoid) {
     rect(sx, hh, 1, fairTop - hh, hwOn ? '#2c1c44' : COL.hill); rect(sx, hh, 1, 1, '#000');
     if ((sx * 7) % 11 === 0) rect(sx, hh + 3, 1, 2, hwOn ? '#4c2c6c' : COL.hillL);
   }
+}
+function drawSkyScene(fairTop, noCart, avoid) {
+  if (fairTop == null) fairTop = TITLE_FAIR;
+  const hwOn = halloweenOn();   // v8.41
+  if (hwOn) hwSky(fairTop); else rect(0, 0, W, H, COL.sky);
+  // slow cloud drift behind the logo (wrap)
+  const drift = (st * 3.2) % W;
+  const clouds = titleClouds(fairTop);
+  if (!hwOn) for (const [x, y] of clouds) {
+    const cx = ((x - drift) % W + W) % W;
+    const cy = Math.min(y, Math.max(6, fairTop - 40));
+    if (avoid && cx < avoid.x + avoid.w + 4 && cx + 26 > avoid.x - 4 && cy - 4 < avoid.y + avoid.h && cy + 8 > avoid.y - 6) continue;
+    drawCloud(cx, cy);
+  }
+  const hillKey = W + 'x' + H + 'f' + fairTop + 'r' + TITLE_RIDGE + 'h' + (hwOn ? 1 : 0);
+  if (!SKY_HILL_C || SKY_HILL_KEY !== hillKey) {
+    SKY_HILL_C = mk(W, H);
+    const g = SKY_HILL_C.getContext('2d'); g.imageSmoothingEnabled = false;
+    withCtx(g, () => paintSkyHills(fairTop, hwOn));
+    SKY_HILL_KEY = hillKey;
+  }
+  ctx.drawImage(SKY_HILL_C, 0, 0);
   if (!noCart) drawCart('scene', 0);
   rect(0, fairTop - 1, W, 1, '#000');                    // fairway strip — fills to canvas bottom (full viewport)
   const grassH = Math.max(1, H - fairTop + 2);            // +2 covers subpixel / rounding so no body-blue fringe
@@ -13783,7 +13894,7 @@ function syncWindInd() {   // v8.99: bigger bold number + arrow, streaks flowing
   if (!windIndEl) return;
   const show = windHud && !!hole && !paused && !ov && !LAB.on && !msg && !roundTip && !['board', 'card', 'title', 'intro', 'done'].includes(state) && !(acctEl && acctEl.classList.contains('on'));   // the centre-top message slot wins while it is up
   let key = 'off';
-  const r = show ? cv.getBoundingClientRect() : null, sc = r ? r.height / H : 1;
+  const r = show ? canvasBr() : null, sc = r ? r.height / H : 1;
   if (show) {
     const top = Math.round(r.top + Math.max((SAFE.t || 0) + 4, MC.y + MC.h + 5) * sc);   // just under the pause button / mini scorecard row (clear of the notch)
     key = wind + '|' + top + '|' + Math.round(sc * 10);
@@ -13842,6 +13953,8 @@ function syncPageBg() {
     if (top !== pageTopCol) { pageTopCol = top; const gt = document.getElementById('gtop'); if (gt) gt.style.backgroundColor = top; }   // v8.99.39: the top colour goes on the fixed #gtop sky layer only
     if (col !== pageBgCol) document.documentElement.style.backgroundColor = col;
     // v8.99.40: the strip below the canvas continues the real mowed grass - the canvas bottom row, stretched down, on #gbot and the html bottom half
+    { const i = (w + Math.floor(w / 2)) * 4; if (d[i + 3] > 200) { const gb = '#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      if (gb !== document.documentElement.style.getPropertyValue('--gb')) document.documentElement.style.setProperty('--gb', gb); } }
     if (now - (syncPageBg.rowAt || 0) > 900) { syncPageBg.rowAt = now;
       const rc = syncPageBg.rc || (syncPageBg.rc = document.createElement('canvas')); if (rc.width !== w) { rc.width = w; rc.height = 1; }
       const rx = rc.getContext('2d'); rx.clearRect(0, 0, w, 1); rx.drawImage(cv, 0, h - 1, w, 1, 0, 0, w, 1);
@@ -16786,7 +16899,9 @@ const TIME_SCALE = (location.hash.match(/speed=(\d+)/) || [0, 1])[1] * 1;
 let last = performance.now(), lastRenderAt = 0, lastInputAt = 0;
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'touchstart', 'wheel', 'resize']) addEventListener(t, () => { lastInputAt = performance.now(); }, { passive: true, capture: true });
 function frame(now) {
-  const dt = clamp((now - last) / 1000, 0, 1 / 20) * TIME_SCALE; last = now;   // rAF time can be a hair before 'last' on the first frame
+  let raw = (now - last) / 1000; if (!(raw > 0)) raw = 0;
+  // Keep 60Hz and 120Hz ProMotion in lockstep: never advance more than 50ms after a hitch, never go negative.
+  const dt = Math.min(raw, 1 / 20) * TIME_SCALE; last = now;
   if (LAB.on) { labFrame(now); requestAnimationFrame(frame); return; }   // v8.74: admin LAB putting view owns the screen
   const pre = state;
   if (!paused) { update(dt); updateCart(dt); }
