@@ -234,6 +234,8 @@ body.scout #flyTitle{display:block;animation:sup .4s ease-out}
 /* The target pin and first-bounce mark keep a legible size on a phone. */
 #carryPin,#ballPointer,#bounceMark{position:fixed;left:0;top:0;z-index:2;will-change:transform;pointer-events:none}
 #carryPin{pointer-events:auto;cursor:grab;border:0;padding:0;width:68px;height:48px;margin:-45px 0 0 -34px;background:none;touch-action:none;display:flex;align-items:center;flex-direction:column;justify-content:flex-end}
+#carryPin.flagClear{height:67px;margin-top:-64px}
+#carryPin.flagClear:after{margin-bottom:22px}
 #carryPin[hidden]{display:none}
 #carryPin span{display:flex;align-items:center;gap:4px;padding:5px 7px;color:white;font:850 11px/1 var(--f);letter-spacing:.02em;border:1px solid #ffe6a7;border-radius:8px;background:#10271ff2;box-shadow:0 2px 5px #05140d50}
 #carryPin svg{width:12px;height:12px;color:#ffdf85}
@@ -1391,6 +1393,7 @@ body.rangeGame #windC{cursor:default}
 #menu #mCoursesP button[aria-pressed=true]{color:#0d2c22;background:var(--gold);border-color:var(--gold)}
 #menu #mCoursesP #playFromHere{justify-content:space-between;font-size:18px;padding:0 16px;height:clamp(47px,7.8dvh,63px)}
 #tourDeck{position:absolute;bottom:calc(4dvh + env(safe-area-inset-bottom));left:calc(50% + (var(--col) + var(--indent))*.5);transform:translateX(-50%);padding:5px 5px 0;width:min(324px,45vw);background:#08221fe8;border:var(--edge);border-radius:20px;box-shadow:0 4px 24px #03101140}
+#menu #perspective button[hidden]{display:none}
 #perspective,#flightBar{display:flex;gap:4px;align-items:center}
 #menu #perspective button{border-radius:14px;justify-content:center;flex:1;height:38px;background:none;border:0;padding:0 3px;font-size:14px}
 #flightBar{height:41px;padding:0 10px 0 0;gap:8px}
@@ -3025,7 +3028,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <span id="guideTee" class="guideMark" hidden>Tee</span><span id="guideCup" class="guideMark" hidden>Pin</span>
  <div id="tourDeck">
   <div id="perspective" role="group" aria-label="Preview camera">
-   <button data-angle="tee">Tee</button>
+   <button data-angle="vista" hidden>Vista</button><button data-angle="tee">Tee</button>
    <button data-angle="plan">Layout</button>
    <button data-angle="fly">Flyover</button>
    <button data-angle="green">Green</button>
@@ -3099,7 +3102,7 @@ varying vec3 vW; varying float vFog; varying float vBank;
 void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; vBank=uv.y; vec4 mv=viewMatrix*w; vFog=-mv.z; gl_Position=projectionMatrix*mv; }
 </script>
 <script type="x-shader" id="sWaterF">
-uniform float uRain,uMetro;uniform vec3 uRing;uniform float uT,uWind; uniform vec2 uWD; uniform vec3 uSun,uDeep,uMid,uFoam,uSunCol,uSky,uFogC; uniform float uFN,uFF; uniform sampler2D uHM; uniform vec4 uHB;
+uniform float uRain,uMetro,uPerch;uniform vec3 uRing;uniform float uT,uWind; uniform vec2 uWD; uniform vec3 uSun,uDeep,uMid,uFoam,uSunCol,uSky,uFogC; uniform float uFN,uFF; uniform sampler2D uHM; uniform vec4 uHB;
 varying vec3 vW; varying float vFog; varying float vBank;
 NOISE
 float waves(vec2 p){
@@ -3166,6 +3169,23 @@ void main(){
  float shore=smoothstep(-2.6,0.0,th);
  float band=0.5+0.5*sin(th*2.4-uT*1.8+vn(p*0.3)*5.0);
  col=mix(col,uFoam,shore*smoothstep(0.55,0.95,band)*0.7+shore*shore*0.25);
+ if(uPerch>.5 && abs(vW.y)<.04){
+  // Broken reflections around the plunge pool and under the timber span.
+  vec2 q=p-vec2(-26.,-95.);
+  vec2 shore=vec2(.8*q.x-.6*q.y,.6*q.x+.8*q.y);
+  float froth=vn(p*vec2(.6,1.4)+uT*.56)+.34*vn(p*4.-uT*1.3);
+  float radP=length(shore*vec2(.57,1.));
+  float plume=1.-smoothstep(4.,11.,radP+3.*(froth-.55));
+  float shadow=1.-smoothstep(2.,6.,abs(p.x-15.+.5*h0));
+  float reflectFall=(1.-smoothstep(4.,10.,abs(q.x+3.*h0)))*(1.-smoothstep(-2.,26.,q.y));
+  float streak=smoothstep(.4,.83,vn(vec2(p.x*.24,p.y*2.1+uT*.7)));
+  vec3 turquoise=mix(vec3(.006,.155,.215),vec3(.016,.51,.52),.23+.52*vn(p*.042)+.14*h0);
+  col=mix(col,turquoise,.59)+vec3(.02,.05,.045)*streak;
+  col*=1.-.35*shadow;
+  col=mix(col,vec3(.57,.87,.97),reflectFall*streak*.63);
+  col=mix(col,vec3(.84,.98,1.),clamp(plume*(.31+.82*froth)+.24*smoothstep(.87,.995,sin(radP*2.8-uT*4.+froth*4.))*(1.-smoothstep(5.,17.,radP)),0.,1.));
+ }
+
  col=mix(col,uFogC,smoothstep(uFN,uFF,vFog));
  gl_FragColor=vec4(col,1.0);
  #include <tonemapping_fragment>
@@ -3631,6 +3651,19 @@ function levelStorage(id){
 function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.day){
  // Replace the 2D sliding barriers with street-scale vehicles in their own lanes.
  const base={...h.source,movers:(h.source.movers||[]).filter(m=>m.kind!=='slide')};
+ // Sky Perch. Only replace the regular Country Club route. Ranked
+ // dailies keep their existing terrain, pin and scoring conditions.
+ const falls=course.id==='countryclub'&&base.number===2&&!dailyKey&&!daily;
+ if(falls){
+  base.elevation=-11;
+  // Station zero is 12 yards behind the ball. Keep the pin shelf 33 ft
+  // below the tee. A short apron on the right gives a safe angle in.
+  base.perchFalls=true;
+  base.pts=[[0,'tee',17],[21,'rough',17],[55,'rough',10.3],[95,'rough',6],[109,'fair',6],
+    [130,'green',6],[190,'rough',6],[206,'sand',4],[224,'rough',4],[248,'end',6]];
+  base.bunkers=base.bunkers.map(b=>({...b,height:4}));
+  base.deco=[];
+ }
  const profile=new Float32Array(base.len+1),lies=[];
  let j=0;
  for(let i=0;i<=base.len;i++){
@@ -3729,7 +3762,8 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
    for(const [station,guard,kind,depth] of plan){
     sweep+=side===guard?-depth*.78*pocket(i,station-7,42):depth*pocket(i,station+4,52);
    }
-   const normal=city?19:Math.max(narrow?7.6:10.4,centerWidth+(narrow?.59:1)*wave+elbow+sweep+carry);
+   const throat=falls?(side<0?6.5*pocket(i,92,37):5.8*pocket(i,113,34)):0;
+   const normal=city?19:Math.max(narrow?7.6:10.4,centerWidth+(narrow?.59:1)*wave+elbow+sweep+carry-throat);
    cuts[j][i]=rules.cut?competitionWidth(i,side,normal,seed,bend,finish,h.par,rules,dailyKey,narrow):normal;
   }
  }
@@ -3754,6 +3788,13 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
   const width=shape===0?1:shape===1?.85+.4*v*v:shape===2?1+.26*v:1-.22*v;
   const waist=1-(shape===1?.13:.068)*Math.exp(-21*(v-.11*turnSide)**2);
   const u=(x/rx-bow)/Math.max(.55,width*waist);
+
+  if(falls&&d<cups){
+   const dist=(Math.sqrt(u*u+v*v)-1)*Math.min(rx,rz);
+   const separation=(10-bankGap(x,d))*.82;
+   const blend=Math.max(0,3-Math.abs(dist-separation));
+   return Math.max(dist,separation)+blend*blend/12;
+  }
   return (Math.sqrt(u*u+v*v)-1)*Math.min(rx,rz);
  }
 
@@ -3763,7 +3804,7 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
   // Leave different run-up lanes open: a staggered front pair, one
   // flanking pocket, or a sweeping bunker guarding the back shelf.
   const setting=(seed+Math.floor(number/4))%4;
-  const guards=[
+  const guards=falls?[[12,1,4.9,9.8],[-10.6,9.8,5.7,5.1]]:[
    [[11.8,-10,5.1,8.5],[-12.9,4,5.6,9],[7.9,12,4.4,5.9]],
    [[12.5,1,5.2,12],[-9.6,-10,4.2,7.9]],
    [[10,-11,4.8,7.4],[-12.4,-6,5.35,8.2],[8,12,4.1,6.1]],
@@ -3850,6 +3891,11 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
    }
   }
  }
+
+ if(falls){
+  const x=15,a=51,b=119;
+  bridges.push({x,a,b,bow:0,sweep:false,start:height(x,12-a)+.09,end:height(x,12-b)+.09});
+ }
  // A second crossing stays out of the way of swinging obstacles and
  // the shot centerline. Both decks share rail, map and penalty physics.
  const twin=({afterhours:{1:64,2:48,5:69,8:80,9:53},unfairgrounds:{1:54,3:45,6:61,7:68,9:64},countryclub:{5:34,8:104,12:159,18:42},concretejungle:{14:168},
@@ -3867,7 +3913,16 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
   const v=2*(d-bed[0])/(bed[1]-bed[0])-1;
   return (8+4*Math.cos(phase(d)*2))*Math.sqrt(Math.max(0,1-v*v))*(1+.08*Math.sin(v*5+seed));
  }
+
+ // Distance to the nearer bank. Map, carry markers, cart and ball all
+ // sample this function. The far lip runs diagonally into the left cove.
+ function bankGap(x,d){
+  const start=61+2.9*Math.sin(.14*x)+2.6*Math.sin(.29*x);
+  const end=130-19*Math.tanh(x*.102)+1.55*Math.sin(.29*x)+3*Math.sin(.14*x);
+  return Math.max(start-d,d-end,Math.abs(x)-71+5*Math.sin(d*.17));
+ }
  function lake(x,d){
+  if(falls)return bankGap(x,d)<=0;
   return club&&number===5&&d>=136&&d<194&&Math.abs(x)>13+15*Math.sqrt(Math.max(0,1-((d-165)/29)**2));
  }
  function surface(x,z){
@@ -3875,6 +3930,7 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
   const d=12-z,i=Math.floor(d),across=x-center(d),ax=Math.abs(across),t=lies[i];
   if(!t)return 'rough';
   if(t==='water')return 'water';
+  if(falls&&d>90&&d<155&&bankGap(x,d)<6.2)return 'rough';
   if(t==='tee'&&ax>7)return 'rough';
   if(t==='green'){
    if(trapMetric(x,z)<1)return 'bunker';
@@ -3892,7 +3948,7 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
  function cliffEdge(d){return 29+4*Math.sin(.08*d+seed)+2*Math.sin(.21*d);}
  function height(x,z){
   const d=Math.max(0,Math.min(base.len,12-z)),i=Math.min(base.len-1,Math.floor(d)),t=lies[i];
-  if(lake(x,d))return profile[34];
+  if(lake(x,d))return falls?0:profile[34];
   const worldX=x;
   x-=center(d);const ax=Math.abs(x);
   let y=profile[i]+(profile[i+1]-profile[i])*(d-i);
@@ -3944,6 +4000,9 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
    y+=weight*(crown*(1.48*waves+.56)+banks*(2.75+2.45*Math.sin(d*.069-x*.085+seed)))*slope((d-17)/22);
    // Shape a collection hollow with a raised far shoulder. Leave the
    // central route, bridge entries and the putting surface undisturbed.
+   if(falls){
+    y+=weight*(2.3*pocket(d,91,31)*pocket(x,-15,11)-1.6*pocket(d,111,22)*pocket(x,11,9));
+   }
    const bank=seed%2?1:-1;
    const apronRun=pocket(d,finish-47-(seed%4)*9,37);
    y+=weight*apronRun*(1.36*pocket(x,-bank*13,9)-1.02*pocket(x,bank*12,9));
@@ -3958,6 +4017,19 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
    if(b<1.31)y-=1.36*slope((1.31-b)/1.16);
   }
   if(course.id!=='afterhours'&&!city&&!coast&&ax>25)y+=Math.min(1,(ax-25)/75)*(8+10*Math.sin(d*.025+seed)+8*Math.cos(x*.038));
+
+  if(falls){
+   const gap=bankGap(worldX,d);
+   // Make a smooth landing at each end of the deck. Leave a modest
+   // amount of rough between the right approach and the front bunker.
+   if(d<130){
+    const merge=slope((d-24)/17)*slope((130-d)/12);
+    y+=(profile[i]+(profile[i+1]-profile[i])*(d-i)-y)*merge;
+   }
+   y*=slope(gap/(d<90?8:7));
+   if(d>135&&d<184)y+=1.9*pocket(d,159,24)*pocket(x,21,8);
+   if(d>174)y+=slope((d-174)/21)*(2.5+1.7*Math.sin(x*.13+d*.16));
+  }
   return Math.max(-6,y);
  }
  for(const f of features)for(let i=Math.floor((f.z-5)/12);i<=Math.floor((f.z+5)/12);i++){
@@ -4453,7 +4525,7 @@ function courseWind(r){
 }
 function setWind(m,a){W.mph=m;W.ang=a;W.x=Math.sin(a);W.z=-Math.cos(a);}
 setWind(10,2.2);
-const waterU={uRain:{value:0},uMetro:{value:0},uRing:{value:new THREE.Vector3(0,0,-100)},uT:{value:0},uWind:{value:10},uWD:{value:new THREE.Vector2(W.x,W.z)},uSun:{value:SUN},uDeep:{value:C(0x0f4561)},uMid:{value:C(0x2a8f9c)},
+const waterU={uPerch:{value:0},uRain:{value:0},uMetro:{value:0},uRing:{value:new THREE.Vector3(0,0,-100)},uT:{value:0},uWind:{value:10},uWD:{value:new THREE.Vector2(W.x,W.z)},uSun:{value:SUN},uDeep:{value:C(0x0f4561)},uMid:{value:C(0x2a8f9c)},
  uFoam:{value:C(0xf5f1ea)},uSunCol:{value:C(0xffd59a)},uSky:{value:C(0xe7c9a8)},uFogC:{value:FOG},uFN:{value:FN},uFF:{value:FF},uHM:{value:htex},uHB:{value:new THREE.Vector4(HB.x,HB.z,HB.w,HB.d)}};
 const water=new THREE.Mesh(new THREE.PlaneGeometry(7000,7000),new THREE.ShaderMaterial({uniforms:waterU,vertexShader:sh('sWaterV'),fragmentShader:sh('sWaterF')}));
 water.rotation.x=-Math.PI/2; scene.add(water);
@@ -4636,10 +4708,10 @@ const flagGeo=new THREE.PlaneGeometry(0.8,0.48,12,4);flagGeo.translate(0.4,0,0);
 function crestPath(x,cx,cy,k,col){/* DLG horseshoe + 4-point spark (same geometry as the #dlgCrest symbol) */
  x.save();x.translate(cx,cy);x.scale(k,k);x.strokeStyle=col;x.fillStyle=col;x.lineWidth=46;x.beginPath();x.arc(0,0,267,-Math.PI/2+0.524,-Math.PI/2-0.524+Math.PI*2);x.stroke();
  x.translate(4,6);x.rotate(28*Math.PI/180);x.beginPath();x.moveTo(0,-112);x.quadraticCurveTo(14,-14,112,0);x.quadraticCurveTo(14,14,0,112);x.quadraticCurveTo(-14,14,-112,0);x.quadraticCurveTo(-14,-14,0,-112);x.fill();x.restore();}
-function flagTex(){const c=document.createElement('canvas');c.width=320;c.height=192;const x=c.getContext('2d');x.fillStyle='#14462D';x.fillRect(0,0,320,192);
+function flagTex(falls=false){const c=document.createElement('canvas');c.width=320;c.height=192;const x=c.getContext('2d');x.fillStyle=falls?'#ed3824':'#14462D';x.fillRect(0,0,320,192);
  x.fillStyle='#f0c756';x.fillRect(0,0,320,10);x.fillRect(0,182,320,10);x.fillRect(308,0,12,192);crestPath(x,161,96,.277,'#ffe28c');
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
-const FLAGT=flagTex();
+const FLAGT=flagTex(),fallsPennant=flagTex(true);
 const flag=new THREE.Mesh(flagGeo,new THREE.MeshLambertMaterial({map:FLAGT,emissiveMap:FLAGT,emissive:0xffffff,emissiveIntensity:0,side:THREE.DoubleSide,transparent:true}));flag.position.y=2.14;flagG.add(flag);
 // DLG tee markers: minimal black + gold, two per tee box (current hole)
 const teeMk=new THREE.Group();scene.add(teeMk);
@@ -6656,6 +6728,8 @@ function buildNativeScenery(){
  const block=(...args)=>put(box,...args);
  const greens=h.theme==='autumn'?[0xd58735,0xaa4931,0xffb842,0x935037]:mag?[0x125233,0x226331,0x457734]:[0x0a4938,0x1a6850,0x438c4b,0x78a148];
  function tree(x,z,size,type){
+
+  if(h.perchFalls&&((z<1&&z>-177&&Math.abs(x)<48)||(z<0&&Math.abs(x)<15)))return;
   if(!city&&x< -4&&x> -14&&z> -22&&z< -10)x=-17;
   const y=H(x,z);
   if(h.name==='THE ISLAND'&&z<-123&&z>-180||y<1||surf(x,z)==='water'||r.surface.features.some(f=>f.kind==='mill'&&Math.abs(f.z-z)<8&&Math.abs(f.x-x)<13))return;
@@ -6746,7 +6820,7 @@ function buildNativeScenery(){
     strip(u-.145,u+.145,0,.18,0x81502e,0x573624,s,e);
     strip(u-.078,u+.078,.875,1.025,0x8d5d38,0x603e25,s,e);
     if(!pier)continue;
-    const leg=Math.max(1.15,y-H(x+u,z)+.6);
+    const leg=h.perchFalls ? .53 : Math.max(1.15,y-H(x+u,z)+.6);
     block(0x503521,x+u,y+.58-leg*.5,z,.274,leg+1.16,.275);
     block(b.alternate?0x5bf4ec:0xe5bd79,x+u,y+1.18,z,.315,.085,.32);
     block(0xf6d989,x+u,y+.53,z,.282,.083,.284);
@@ -7160,7 +7234,7 @@ function buildNativeScenery(){
 
    if(ny===6){const z=-105;register("rock",-19,z,4,6,H(-19,z)-7,H(-19,z)+7,true);put(cliff,0x804b2b,-19,H(-19,z),z,4,6,14,.25);put(pole,0x583427,-19,H(-19,z)+8,z,.3,17,.3,.23);}
   }
-  if(mag||r.casino||r.course.id==='countryclub'){
+  if(mag||r.casino||r.course.id==='countryclub'&&!h.perchFalls){
    const end=-h.yardage-54,base=H(0,end);
    register('clubhouse',0,end,21.5,6,base-1,base+11);
    for(let j=-4;j<=4;j++)register('post',j*4+2,end+9,.4,.4,base-.4,base+10,true);
@@ -7415,8 +7489,9 @@ function buildNativeScenery(){
  }
  for(const side of [-1,1]){
   // Keep the tee sponsor in a separate bay from the gallery on every hole.
-  stand(side,23,8,city?14.85:side<0?13.5:r.surface.bridges.some(b=>b.alternate&&b.a<62)?11:6.1);
-  stand(side,h.cup-11,17,city?18.5:21.5);
+  stand(side,23,8,city?14.85:h.perchFalls?(side>0?17:10):side<0?13.5:r.surface.bridges.some(b=>b.alternate&&b.a<62)?11:6.1);
+  if(h.perchFalls)stand(side,h.cup+(side<0?-3:-9),side<0?10:14,side<0?18.6:21.5);
+  else stand(side,h.cup-11,17,city?18.5:21.5);
  }
  if(r.surface.bend)stand(Math.sign(r.surface.bend[1]),r.surface.bend[0],15,21);
  const finale=ny%9===0;
@@ -7515,6 +7590,7 @@ function buildNativeScenery(){
      const x=center(d)+side*(edge+2*Math.sin(.32*k)+dice()*1.9),z=19-d-k*1.33;
      const y=H(x,z),sz=.68+1.12*dice();
      if(y<1||surf(x,z)!=='rough'||Math.abs(x-r.surface.driveX(12-z))<4.5)continue;
+     if(h.perchFalls&&(r.surface.solid(x,z,y,y+1,sz+.42)||Math.abs(H(x,z-1)-H(x,z+1))>.96))continue;
      put(crown,0x1b5735,x,y+.08,z,sz,sz*.68,sz*.87);
      for(let q=0;q<(mag?6:3);q++){
       const a=2.4*q,t=q<4?.56:.24;
@@ -7583,10 +7659,272 @@ function buildNativeScenery(){
  }
  {
   const twinAtTee=r.surface.bridges.some(b=>b.alternate&&b.a<62);
-  const side=city?1:-1,x=side*(city?8.6:twinAtTee?10.0:8.2),z=city?-21:twinAtTee?-9.3:-12.9;
+  const side=city?1:-1,x=side*(city?8.6:h.perchFalls?10.5:twinAtTee?10.0:8.2),z=city?-21:twinAtTee?-9.3:-12.9;
   let y=H(x,z)+(city?1.52:1.05);
   for(let k=-4;k<=4;k++)y=Math.max(y,H(x+k,z+k*.32*side)+.77);
-  clubBoard(x,z,city?6.1:5.52,y,side);
+  if(!h.perchFalls)clubBoard(x,z,city?6.1:5.52,y,side);
+ }
+
+ if(h.perchFalls){
+  // The falls lie against an angled rock face, facing the tee and the green.
+  // Use the course's static batches for rocks, vegetation and the bridge.
+  let rs=451703;
+  const rnd=()=>((rs=rs*16807%2147483647)/2147483647),one=a=>a[Math.floor(rnd()*a.length)];
+  const tau=Math.PI*2;
+  const rock=[0x576675,0x78868d,0x4d616b,0x697a83,0x7f8882,0x414f5a];
+  const foliage=[0x184c3c,0x276843,0x498a46,0x74a743];
+  const ash=[0xb4492a,0xe56826,0xf3a423,0xffcb49];
+  const gold=[0xb06a1d,0xe6961c,0xffbf26,0xffdb56];
+  function fir(x,y,z,size,palette=foliage){
+   put(pole,0x583a2c,x,y+size*.31,z,.028*size,size*.69,.03*size);
+   for(let i=0;i<4;i++){
+    const w=(.211-i*.031)*size;
+    put(cone,palette[i],x,y+size*(.35+.164*i),z,w,size*(.45-.035*i),w,0,i*2.4);
+   }
+  }
+  function maple(x,y,z,size,tone){
+   put(pole,0x532f23,x,y+.26*size,z,.041*size,.66*size,.044*size);
+   for(let i=0;i<10;i++){
+    const a=i*2.4,high=i/10,w=size*(.22+.12*rnd()),rad=size*(1-high)*.28;
+    put(crown,tone[Math.floor(high*4)],x+Math.sin(a)*rad,y+size*(.46+.45*high),z+Math.cos(a)*rad,w,w*.87,w*.95,.07,a);
+   }
+  }
+  function pineAt(x,z,k,palette,broad=false){
+   const y=H(x,z);
+   if(y<.65||surf(x,z)==='water')return;
+   (broad?maple:fir)(x,y-.22,z,k,palette);
+   shadowTrees.push([x,z,k,broad?'oak':'tree']);
+   if(Math.abs(x)<46&&z>-196){
+    const w=(broad?.39:.19)*k;
+    register('trunk',x,z,k*.04,k*.04,y-.3,y+.57*k,true);
+    register('leaves',x,z,w,w,y+k*.19,y+1.03*k,true);
+   }
+  }
+  function crag(x,z,top,w,depth,angle,alpine=false){
+   const foot=-2;
+   // Break the basalt into ledges. Keep the canted faces below the turf.
+   const az=angle+Math.sin(x*z)*.12;
+   for(let i=1;i<=3;i++){
+    const t=(i+.36*Math.sin(i*x+z))*.221;
+    put(crown,rock[(i+Math.floor(Math.abs(3*x+z)))%rock.length],x,top*t,z,w*(1.16-.19*t),top*.261,depth*(1.16-.18*t),.09*Math.sin(x+i),az);
+   }
+   put(cliff,one(rock),x,(foot+top)/2,z,w,top-foot,depth,0,angle);
+   put(cliff,alpine?0x597e4a:0x516d45,x,top-.14,z,w*.72,.95,depth*.72,0,angle);
+   if(Math.abs(x)-w<44&&z+depth>-196)register('rock',x,z,w*.82,depth*.82,foot,top,true);
+  }
+  const pool=new THREE.Mesh(new THREE.PlaneGeometry(158,121),water.material);
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,.018,-94);props.add(pool);
+  const face=(u,v)=>{
+   const k=Math.max(0,u-11);
+   return [-36+.8*u+.6*v-.99*k,-107-.6*u+.8*v-.61*k];
+  };
+  // A split cornice with narrow shelves, little pines and a warm tree line.
+  for(let i=-10;i<=10;i++){
+   const u=i*4.35,span=Math.abs(u),cap=span<11?36:(u>0?19:29)+8*Math.sin(.15*u+1.8)+rnd()*7;
+   const [x,z]=face(u,-6.5-.09*span);
+   crag(x,z,cap,6.6,7.4,.644,true);
+   if(span>10)fir(x,cap,z-1,6+rnd()*10,rnd()<.21?gold:foliage);
+   if(span<10)continue;
+   for(let j=0;j<3;j++){
+    const [px,pz]=face(u+1.5*rnd(),j*4+rnd()*2-2);
+    const ht=(cap*(.83-.24*j))*(.76+rnd()*.38);
+    crag(px,pz,ht,3.6+rnd()*3.1,4.5+rnd()*1.7,.32+rnd()*.65);
+    if(rnd()<.66)fir(px,ht,pz,3+rnd()*6,rnd()<.28?gold:foliage);
+   }
+  }
+  for(let i=-5;i<=5;i++){
+   const [x,z]=face(i*2.7,4.3);
+   crag(x,z,14.8+rnd()*.36,3.8,4.6,.64);
+  }
+  for(let j=1;j<=5;j++){
+   const [x,z]=face(0,-8-7*j);
+   crag(x,z,35.5,12,11,.644);
+   for(const side of [-1,1]){
+    const [px,pz]=face(side*13,-8-7*j);
+    crag(px,pz,37+j*1.8,8,9,.644);
+    fir(px,37+j*1.8,pz,7+rnd()*9);
+   }
+  }
+  const headwater=new THREE.Mesh(new THREE.PlaneGeometry(17,42),water.material);
+  headwater.rotation.order='YXZ';headwater.rotation.set(-Math.PI/2,.644,0);
+  headwater.position.set(-36-.6*22.3,36.88,-107-.8*22.3);props.add(headwater);
+  // Each curtain arcs out from a lip and accelerates as it falls. UVs
+  // carry a time-of-flight coordinate, shared with the splash particles.
+  const cascade=new THREE.ShaderMaterial({
+   side:THREE.DoubleSide,uniforms:{t:waterU.uT},
+   vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 v;uniform float t;
+    float hash(float p){return fract(sin(p*127.1)*43758.5453);}
+    float noise(float p){float f=fract(p);return mix(hash(floor(p)),hash(floor(p)+1.),f*f*(3.-2.*f));}
+    void main(){
+     float u=v.x+.028*sin(7.*v.y-3.*t+v.x*5.)+.012*sin(v.y*18.-6.*t);
+     float r=noise(u*4.2)+.44*noise(u*13.);
+     float a=noise((v.y-.64*t)*15.+r*2.2+floor(u*4.));
+     float veil=.37*r+.36*a+.25*noise(u*1.1)+.27*smoothstep(.52,1.,v.y);
+     vec3 col=mix(vec3(.037,.36,.54),vec3(.7,.96,1.),smoothstep(.22,.99,veil));
+     col=mix(col,vec3(1.),.24*smoothstep(.77,1.,a)+.55*smoothstep(.77,1.,v.y));
+     gl_FragColor=vec4(col,1.);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+    }`
+  });
+  const spray=[];
+  function ribbon(mid,w,start,drop,reach,top){
+   const strips=Math.ceil(w*2.2),rows=20,geo=new THREE.PlaneGeometry(w,drop,strips,rows);
+   const pos=geo.attributes.position,uv=geo.attributes.uv;
+   for(let i=0;i<pos.count;i++){
+    const a=uv.getX(i)-.5,b=1-uv.getY(i);
+    const u=mid+a*w*(.91+.22*b*b)+.14*Math.sin(15*a+mid);
+    const y=top-drop*b*b+.22*Math.sin(u*3.7)*b;
+    const v=start+reach*b+.17*Math.sin(3.2*u+b*4);
+    const [x,z]=face(u,v);pos.setXYZ(i,x,y,z);uv.setXY(i,u,b);
+   }
+   props.add(new THREE.Mesh(geo,cascade));
+   for(let i=0;i<Math.ceil(w*4.5);i++){
+    const a=mid+(rnd()-.5)*w*1.16,b=start+reach+rnd()*2.8-1.3;
+    const [x,z]=face(a,b);
+    spray.push([x,top-drop+.48,z,rnd(),rnd()*tau,.4+rnd()*1.85]);
+   }
+  }
+  ribbon(-3.8,7,-1.8,22.1,8.6,36.9);
+  ribbon(2.4,4.2,-1.7,22.1,8.1,36.9);
+  ribbon(7.2,1.46,-1.4,22.1,8.4,36.9);
+  ribbon(-1,19.8,5.7,16.1,9.3,15.55);
+  ribbon(10.7,2.54,5.7,16.1,8.9,15.5);
+  for(let i=0;i<68;i++){
+   const [x,z]=face((rnd()-.5)*23,4+rnd()*3.3);
+   put(crown,one([0x7bcddf,0xe8fffa,0xa0dee9]),x,15.27,z,.62+rnd(),.37+rnd()*.47,1.2,.03,.64);
+  }
+  const mist=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1),new THREE.MeshBasicMaterial({color:0xe1faff,transparent:true,opacity:.49,depthWrite:false}),spray.length);
+  props.add(mist);mist.frustumCulled=false;
+  const stamp=new THREE.Object3D();
+  // Red suspension span. Cables and hangers follow the playable road.
+  const bridge=r.surface.bridges[0],red=0xe14429,brick=0xa0201a,bronze=0xffbc60;
+  const beam=(col,x,y,z,u,v,w,width)=>{
+   const a=u-x,b=v-y,c=w-z;
+   put(box,col,x+a*.5,y+b*.5,z+c*.5,width,Math.hypot(a,b,c),width,-Math.atan2(Math.hypot(a,c),b),Math.atan2(-c,a));
+  };
+  const bx=bridge.x,arch=[63,107],baseY=d=>deckAt(bridge,d);
+  for(const d of arch){
+   const y=baseY(d),z=12-d;
+   for(const side of [-1,1]){
+    const x=bx+side*3.04;
+    block(0x677684,x,.8,z,2.44,3.4,2.84);
+    block(0xdbdfcf,x,2.31,z,2.62,.35,3.04);
+    block(brick,x,y*.5+7.9,z,1.01,y+12,1.1);
+    block(red,x,y*.5+7.9,z+.53,1.12,y+12,.24);
+    for(const dh of [-.3,8.66,13.9])block(red,x,y+dh,z,1.35,.42,1.52);
+    block(bronze,x,y+14.35,z,.84,.42,.76);
+    register('post',x,z,.53,.62,0,y+14.55);
+   }
+   for(const dh of [8.64,12.9]){
+    block(red,bx,y+dh,z,6.5,.81,.86);
+    block(brick,bx,y+dh-.42,z,6.32,.18,.89);
+    register('bridge',bx,z,3.24,.45,y+dh-.5,y+dh+.43);
+   }
+   for(const sign of [-1,1])beam(brick,bx+2.72*sign,y+9,z,bx-2.72*sign,y+12.56,z,.32);
+  }
+  const wire=d=>baseY(d)+(d<63?1+13*(d-51)/12:d>107?1+13*(119-d)/12:3.8+10.2*((d-85)/22)**2);
+  for(const side of [-1,1]){
+   const x=bx+side*2.84;
+   for(let d=51;d<119;d+=2){
+    beam(red,x,wire(d),12-d,x,wire(d+2),10-d,.265);
+    if(d%4===1)block(brick,x,(baseY(d)+wire(d))/2,12-d,.113,wire(d)-baseY(d),.113);
+    beam(brick,x,baseY(d)-.37,12-d,x,baseY(d+2)-.37,10-d,.52);
+   }
+  }
+  // Talus along the banks, and a few freestanding firs beyond the ropes.
+  for(let i=0;i<91;i++){
+   const near=i%3===0,xx=rnd()*87-43;
+   if(Math.abs(xx-bx)<5||(!near&&xx>-6&&xx<21))continue;
+   let lo=near?19:85,hi=near?84:165;
+   for(let j=0;j<9;j++){
+    const mid=(lo+hi)/2;
+    if((surf(xx,12-mid)==='water')===near)hi=mid;else lo=mid;
+   }
+   const z=12-lo+(near?1:-1)*(rnd()*2-1.3),w=.56+rnd()*1.9;
+   if(!near&&xx>-19&&xx<21)continue;
+   put(crown,one(rock),xx,.13,z,w,w*.78,w*.88,rnd()*.4,rnd()*tau);
+   if(w>1)register('rock',xx,z,w*.96,w*.85,-.5,.1+w*.72,true);
+  }
+  // Smaller stones sit below the play surface at the foot of the bank.
+  for(let x=-17;x<4;x+=1.4){
+   let d=103;while(d<157&&surf(x,12-d)==='water')d+=.25;
+   const w=.75+.68*Math.sin(x*4)**2;
+   const z=12.85-d+.32*Math.sin(x*3);
+   put(crown,rock[Math.floor(Math.abs(x))%rock.length],x,.02,z,w,.87*w,w*.87,.42,x);
+  }
+  for(let i=0;i<45;i++){
+   const x=33+rnd()*35,z=-37-rnd()*103,high=7+rnd()*13+Math.sin(i*4)*5;
+   const lateral=x+Math.max(0,60-x)*.35;
+   crag(lateral,z,high,7,10,rnd()*2);
+   fir(lateral,high,z,6+rnd()*14,rnd()<.18?gold:foliage);
+  }
+  for(const side of [-1,1]){
+   for(let i=0;i<39;i++){
+    const z=-141-rnd()*76,x=side*(25+rnd()*29),k=5+rnd()*14;
+    pineAt(x,z,k,rnd()<.22?gold:foliage);
+   }
+   for(let i=0;i<10;i++)pineAt(side*(11+i*2.4),-177-rnd()*12,5+rnd()*13,rnd()<.33?gold:foliage);
+   for(let i=0;i<9;i++)pineAt(side*(21+rnd()*18),-7-rnd()*35,5+rnd()*11,rnd()<.25?gold:foliage);
+  }
+  for(const [x,z,k] of [[-21,-161,10],[-14,-170,10],[18,-171,8],[26,-142,12],[23,-116,7],[-23,-29,8],[25,-27,9]])pineAt(x,z,k,x>0?gold:ash,true);
+  // Shared, irregular silhouettes. Snow follows the individual ridges.
+  const mountain=[],tints=[];
+  function facet(a,b,c,tint,light){
+   const rgb=new THREE.Color(tint).multiplyScalar(light);
+   for(const p of [a,b,c]){mountain.push(...p);tints.push(rgb.r,rgb.g,rgb.b)}
+  }
+  for(const [x,z,w,peak] of [[-190,-397,120,92],[-46,-431,108,125],[117,-414,145,89],[227,-472,178,138],[7,-328,89,67],[72,-389,80,103],[-104,-351,92,82]]){
+   const summit=[x,peak,z],side=one([0x879dad,0x768ca2,0x8699aa]);
+   let last,first;
+   for(let n=0;n<=14;n++){
+    const angle=tau*n/14,dx=w*Math.sin(angle),dz=w*Math.cos(angle);
+    const edge=.62+.16*rnd(),slope=1.1-.34*rnd();
+    const ridge=[x+dx*(1-edge)*slope,peak*edge,z+dz*(1-edge)*slope];
+    const rock=[x+dx*.52*slope,peak*.43,z+dz*.56*slope];
+    const base=[x+dx,-11,z+dz];
+    if(!first)first={ridge,rock,base};
+    if(n===14){ridge.splice(0,3,...first.ridge);rock.splice(0,3,...first.rock);base.splice(0,3,...first.base)}
+    if(last){
+     const li=.66+.27*Math.sin(angle-.9)+rnd()*.2;
+     facet(summit,last.ridge,ridge,0xfafcff,li+.24);
+     facet(last.ridge,ridge,rock,side,li*1.1);
+     facet(last.rock,last.ridge,rock,side,li);
+     facet(last.rock,rock,base,side,li*.82);
+     facet(last.rock,base,last.base,side,li*.86);
+    }
+    last={ridge,rock,base};
+   }
+  }
+  const rangeGeo=new THREE.BufferGeometry();
+  rangeGeo.setAttribute('position',new THREE.Float32BufferAttribute(mountain,3));
+  rangeGeo.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
+  props.add(new THREE.Mesh(rangeGeo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  // Tuck the headwater into the hills and shade the valley behind the green.
+  for(let n=0;n<42;n++){
+   const x=-63-rnd()*49,z=-100-rnd()*94,k=12+25*rnd();
+   crag(x,z,k,10,12,rnd()*2);
+   fir(x,k,z,4+rnd()*10,rnd()<.21?gold:foliage);
+  }
+  for(let i=0;i<28;i++){
+   const x=12+4.1*i,z=-242-rnd()*29;
+   fir(x,H(x,z)-.3,z,8+rnd()*21);
+  }
+  for(let i=0;i<4;i++){
+   const [x,z]=face(-6+4*i,-43);
+   crag(x,z,42+rnd()*4,6,7,rnd());
+  }
+  r.landmark=t=>{
+   for(let i=0;i<spray.length;i++){
+    const [x,y,z,phase,a,size]=spray[i],age=(phase+t*(.64+size*.28))%1;
+    const scale=size*(.2+Math.sin(age*Math.PI))*.72;
+    stamp.position.set(x+Math.cos(a)*age*1.8,y+age*(1.8+size),z+age*2.5);
+    stamp.rotation.y=phase+age;stamp.scale.set(scale,scale*.77,scale);
+    stamp.updateMatrix();mist.setMatrixAt(i,stamp.matrix);
+   }
+   mist.instanceMatrix.needsUpdate=true;
+  };
  }
 
  let beaconGeo=null;
@@ -8190,7 +8528,7 @@ function buildProps(){
   for(let i=0;i<40;i++){const x=-110+rnd()*220,z=40-rnd()*460;if(!ok(x,z))continue;const rr=0.6+rnd()*1.2;const r=new THREE.Mesh(new THREE.DodecahedronGeometry(rr,0),rock);OBST.push({t:'rock',x,z,y:H(x,z)+0.2,r:rr});r.position.set(x,H(x,z)+0.2,z);r.rotation.set(rnd()*3,rnd()*3,rnd()*3);props.add(r);}
  }
 }
-function applyPalette(){water.visible=COURSE.water;applyLight();}
+function applyPalette(){waterU.uPerch.value=route?.base.perchFalls?1:0;water.visible=COURSE.water;applyLight();}
 function rebuildWorld(){
  scene.remove(terrNear);terrNear.geometry.dispose();scene.remove(terrFar);terrFar.geometry.dispose();
  terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false);terrFar=buildTerrain(-1100,1100,-1400,400,10,true);scene.add(terrNear);scene.add(terrFar);
@@ -8321,7 +8659,9 @@ function setHole(i){
  TEE.x=h.tee[0];TEE.z=h.tee[1];CUP.x=h.cup[0];CUP.z=h.cup[1];HOLE=h;
  if(h.source){
   route=compileRoute(COURSE,h);
-  const pin=pinFor(route,h,pinSeries(),dayRun);
+  const previewCut=route.base.perchFalls&&guide&&!guide.lobby&&!crew&&!insideLesson;
+  const pin=pinFor(route,h,previewCut?sessionPins+'/'+(cutTurn+1):pinSeries(),dayRun);
+  if(previewCut)h.previewCut=true;
   CUP.x=pin[0];CUP.z=pin[1];h.cup=pin;
   h.len=Math.round(Math.hypot(CUP.x-TEE.x,CUP.z-TEE.z));
   CTHEME=route.coast?'coast':route.casino||h.source.theme==='desert'?'desert':'park';
@@ -8330,6 +8670,9 @@ function setHole(i){
   water.position.y=WLEVEL;
   rebuildWorld();
  }
+
+ flag.material.map=flag.material.emissiveMap=route?.base.perchFalls?fallsPennant:FLAGT;
+ flag.scale.setScalar(1);pole.scale.set(1,1,1);
  CUPH=H(CUP.x,CUP.z);flagG.position.set(CUP.x,CUPH,CUP.z);seatCup();
  h.len=Math.round(Math.hypot(CUP.x-TEE.x,CUP.z-TEE.z));placeFlood();placeTeeMk();
 }
@@ -8835,6 +9178,7 @@ function autoClub(x,z){
  if(lie==='green'||lie==='fringe')return PUTTER;
  if(lie==='bunker')return 6;
  if(lie==='tee'){
+  if(route?.base.perchFalls)return 4;
   if(HOLE.practiceClub!=null)return HOLE.practiceClub;
   const bend=route?.surface?.bend;
   return bend?bend[2]:HOLE.par===3?3:0;
@@ -8878,6 +9222,7 @@ function placeGolfer(){
 function setupLie(x,z,cut){
  const arrived=!cut&&(CART.on||S.state==='cart'||S.state==='regroup');
  cartLieHook();S.inspect=false;S.shape=0;
+ $('carryPin').classList.toggle('flagClear',!!route?.base?.perchFalls&&Math.hypot(x,z)<1);
  ball.position.set(x,seatBall(x,z,H(x,z)+BALL_R),z);ball.visible=true;S.yaw=addressYaw(x,z);S.club=availableClub(autoClub(x,z));if(S.club===PUTTER)computePut();
  S.camMode=S.club===PUTTER?'putt':'aim';S.state='aim';S.power=0;S.spinX=0;S.spinB=0;if(SP.open)openSpin(false);S.swingT=-1;arms.rotation.x=0;arms.rotation.y=0;celClear();S.hbK=1;S.aimP=null;placeGolfer();updateDots();updateHUD();
  if(cut){desiredCam(camPos,camTgt);}
@@ -8944,6 +9289,12 @@ function desiredCam0(p,t){
   const rise=Math.max(1.72,back*Math.tan(tilt+Math.atan((2*foot-1)*tan)));
   p.set(b.x-fx*back-fz*.28,b.y+rise,b.z-fz*back+fx*.28);
   t.set(b.x+fx*60,p.y-(back+60)*Math.tan(tilt),b.z+fz*60);
+ }
+
+ else if(S.camMode==='aim'&&route?.base.perchFalls&&Math.hypot(b.x,b.z)<.4){
+  const [fx,fz]=dirOf(S.yaw),pt=innerWidth/innerHeight<.8,back=pt?8.3:8,side=pt?.24:1;
+  p.set(b.x-fx*back-fz*side,b.y+(pt?3.9:3.6),b.z-fz*back+fx*side);
+  t.set(b.x+fx*60,b.y-(pt?12.4:8.5),b.z+fz*60);
  }
  else if(S.camMode==='aim'&&route?.midway&&Math.hypot(b.x,b.z)<.4){
   // Lower the address angle so riders and openings remain in frame.
@@ -11353,7 +11704,7 @@ function displaySignature(course,i){
  key.lastElementChild.textContent='Signature hole  ·  '+String(n).padStart(2,'0');
  key.title='Preview '+displayName(course.holes[n-1].name);
  key.classList.toggle('here',current);
- $('playNote').textContent=course.holes[i].source.tip||(current?note:'');
+ $('playNote').textContent=route?.base.perchFalls?'The lake narrows on the right, just short of the bunker.':course.holes[i].source.tip||(current?note:'');
  $('holeNumber').textContent=(current?'★ ':'')+'Hole '+String(i+1).padStart(2,'0');
  const b=$('holeGrid').children[n-1];
  b.classList.add('signature');
@@ -11389,7 +11740,7 @@ function renderCourses(){
 function closeGuide(commit=false){
  const old=guide;if(!old)return;
  guide=null;
- if(!commit&&(old.origin!==COURSE||old.index!==holeIdx)){
+ if(!commit&&(old.origin!==COURSE||old.index!==holeIdx||HOLE.previewCut)){
   COURSE=old.origin;RANGE.on=COURSE===RANGE_C;
   if(RANGE.on)buildPracticeWorld(COURSE);
   setHole(old.index);
@@ -11401,7 +11752,7 @@ function closeGuide(commit=false){
 function chooseVista(course,i){
  const g=guide;
  if(!g||i<0||i>=course.holes.length)return;
- if(COURSE!==course||holeIdx!==i){
+ if(COURSE!==course||holeIdx!==i||route?.base.perchFalls&&!!HOLE.previewCut===!!g.lobby){
   COURSE=course;RANGE.on=false;setHole(i);
  }
  teeMk.visible=true;
@@ -11411,7 +11762,7 @@ function chooseVista(course,i){
  const h=HOLE,turn=dogleg(COURSE.id,i+1);
  $('holeNumber').textContent='Hole '+String(i+1).padStart(2,'0');
  $('holeTitle').textContent=displayName(h.name);
- $('holeFacts').textContent='Par '+h.par+'   ·   '+h.len+' yd'+(turn?'   ·   Dogleg '+(turn[1]>0?'left':'right'):'')+(h.source.pts.some(p=>p[1]==='water'&&p[0]<h.source.cup)?'   ·   Water':'');
+ $('holeFacts').textContent='Par '+h.par+'   ·   '+h.len+' yd'+(turn?'   ·   Dogleg '+(turn[1]>0?'left':'right'):'')+(route.base.perchFalls||h.source.pts.some(p=>p[1]==='water'&&p[0]<h.source.cup)?'   ·   Water':'');
  $('playFromHere').firstElementChild.textContent=(g.lobby?'Select hole ':'Play hole ')+(i+1);
  if(grid.dataset.course!==course.id){
   grid.dataset.course=course.id;
@@ -11445,12 +11796,15 @@ function chooseVista(course,i){
  for(const [d,,t] of h.source.walls||[])g.clearance.push([d-12,route.profile[d]+t+6]);
  g.read=-1;
  g.cut=true;
- guideView(['green','plan'].includes(g.angle)?g.angle:'tee');
+ const scenic=!!route?.base.perchFalls;
+ g.w=-1;
+ $('perspective').querySelector('[data-angle="vista"]').hidden=!scenic;
+ guideView(['green','plan'].includes(g.angle)?g.angle:scenic?'vista':'tee');
 }
 function guideView(mode){
  const g=guide;if(!g)return;
  g.angle=mode;g.playing=mode==='fly';
- if(mode==='tee'||mode==='plan'||mode==='fly'&&g.u>=.999)g.u=0;
+ if(mode==='vista'||mode==='tee'||mode==='plan'||mode==='fly'&&g.u>=.999)g.u=0;
  if(mode==='green')g.u=1;
  if(mode!=='fly'||g.u===0)g.cut=true;
  syncGuide();
@@ -11504,6 +11858,27 @@ function drawGuide(dt){
  const k=g.cut||g.playing?1:1-Math.exp(-6.7*dt);
  g.pos.lerp(tv.set(x,clear,z),k);
  g.aim.lerp(tv2.set(center(focus),aimY,-focus),k);
+
+ if(route?.base.perchFalls){
+  const fov=portrait?(g.angle==='vista'?82:69):56;
+  if(eye.fov!==fov){eye.fov=fov;eye.updateProjectionMatrix()}
+  if(g.angle==='vista'){
+   g.pos.set((portrait?-4:-3)+drift*1.7,(portrait?27:29)+drift*.65,portrait?5:-31);
+   g.aim.set(portrait?-13:-5,portrait?17:18,-108);
+  }else if(g.angle==='fly'){
+   // Absolute positions keep a paused or scrubbed flyover steady. Begin
+   // at address height, bank out over the water and finish over the apron.
+   const lift=ease(u,0,.32),pass=ease(u,.28,.75),turn=ease(u,.64,1);
+   const dx=portrait?27:24;
+   const left=portrait?-13:-9;
+   const finishX=-11+drift*2;
+   g.pos.set(lerp(1.6+drift*.6+3.3*lift,finishX,turn),
+    lerp(lerp(H(0,0)+(portrait?5.2:4.4),31,lift)-8*pass,CUPH+(portrait?24:20),turn),
+    10-(10+HOLE.len-dx)*along);
+   g.aim.set(left*lift*(1-turn),lerp(lerp(H(0,0)-5,16,lift),CUPH,pass),
+    -lerp(Math.min(80,.54*HOLE.len),HOLE.len,along));
+  }
+ }
  frameSignature(g,u,portrait);
  g.cut=false;eye.position.copy(g.pos);eye.lookAt(g.aim);
  const read=Math.round(u*1000);
@@ -13077,7 +13452,7 @@ function cartBlocked(x,z){
  if(route&&!route.surface.inside(x,z,1.48))return 'boundary';
  if(bridgeAt(x,z)||chaos.causeway(x,z))return null;
  if(route?.coast&&Math.abs(x-route.surface.center(12-z))>Math.max(24,route.surface.cliffEdge(12-z)))return 'cliff';
- if(route&&route.surface.bridges.some(b=>12-z>b.a+1.93&&12-z<b.b-1.97))return 'water';
+ if(route&&!route.base.perchFalls&&route.surface.bridges.some(b=>12-z>b.a+1.93&&12-z<b.b-1.97))return 'water';
  const s=surf(x,z);return H(x,z)<WLEVEL+.05?'water':s==='water'||s==='cliff'||s==='green'?s:null;}
 function cartReach(ox,oz,bx,bz){const d=Math.hypot(bx-ox,bz-oz),n=Math.max(2,Math.ceil(d));let cl=0;
  for(let i=1;i<n;i++){const u=i/n,x=ox+(bx-ox)*u,z=oz+(bz-oz)*u,s=surf(x,z);if(s==='water'||H(x,z)<WLEVEL+0.05){
@@ -14299,9 +14674,18 @@ function midwayFX(type,x,y,z){
  for(const side of [-1,1])emit(clean?15:6,x+side*(clean?1.2:.15),y,z,{cols,sp:clean?5:2.4,up:3.4,g:12,life:clean?.73:.38,size:clean?.16:.1,jit:.45});
 }
 function waveFlag(time,mph,wx,wz){
+
+ if(route?.base.perchFalls){
+  const eye=guide?guide.eye:camera;
+  const d=eye.position.distanceTo(flagG.position);
+  // Visibility at distance only. Neither the pin nor the cup collider changes.
+  const k=THREE.MathUtils.smoothstep(d,32,138);
+  pole.scale.set(1+3*k,1,1+3*k);
+  flag.scale.set(1+1.35*k,1+.84*k,1);
+ }
  // flag
  const fa=flagGeo.attributes.position.array,amp=0.04+mph*0.006,sp=4+mph*0.35;
- for(let i=0;i<fa.length;i+=3){const x=flagBase[i];fa[i+2]=Math.sin(x*7-time*sp)*amp*(x/0.8);fa[i]=x*(0.92+0.08*Math.cos(time*sp*0.5));}
+ for(let i=0;i<fa.length;i+=3){const x=flagBase[i];fa[i+2]=Math.sin(x*7-time*sp)*amp*(x/0.8)+(route?.base.perchFalls ? .16*Math.sin(x*4):0);fa[i]=x*(0.92+0.08*Math.cos(time*sp*0.5));}
  flagGeo.attributes.position.needsUpdate=true;flagGeo.computeVertexNormals();flag.rotation.y=Math.atan2(-wz,wx);
 }
 function update(dt){
