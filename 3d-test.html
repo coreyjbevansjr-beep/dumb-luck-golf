@@ -2366,6 +2366,53 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
 }
 
 </style>
+<script>
+/* Sentry error tracking for the 3D page (errors only, no tracing/replay/profiling). Never loaded in #test, on localhost, or from file:. */
+(function(){
+ try{
+  var blocked=function(){
+   try{
+    if(/(?:^|[#&?])test(?:[=&]|$)/.test(location.hash||'')||/(?:^|[?&])test(?:[=&]|$)/.test(location.search||''))return true;
+    if(location.protocol==='file:')return true;
+    var h=String(location.hostname||'');
+    return !h||h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='[::1]'||/\.local$/.test(h);
+   }catch(e){return true;}
+  };
+  if(blocked())return;
+  var s=document.createElement('script');
+  s.src='https://browser.sentry-cdn.com/8.47.0/bundle.min.js';
+  s.async=true;s.crossOrigin='anonymous';
+  s.onload=function(){
+   try{
+    if(blocked()||!window.Sentry||typeof Sentry.init!=='function')return;
+    Sentry.init({
+     dsn:'https://9e3f51f1858df2e805187c1e91f446d6@o4512468427341824.ingest.us.sentry.io/4512468480688128',
+     environment:'production',
+     tracesSampleRate:0,
+     initialScope:{tags:{game:'3d-test'}},
+     beforeSend:function(event){
+      try{
+       if(blocked())return null;
+       var vals=(event&&event.exception&&event.exception.values)||[];
+       var top=vals[0]||{};
+       var msg=String(top.value||(event&&event.message)||'');
+       var frames=(top.stacktrace&&top.stacktrace.frames)||[];
+       if(msg==='Script error.'&&!frames.length)return null;
+       var files=frames.map(function(f){return String((f&&f.filename)||'');}).join(' ');
+       if(/chrome-extension:|moz-extension:|safari-extension:|safari-web-extension:|webkit-masked-url:|iabjs:/i.test(files))return null;
+       if(/Java object is gone|Java bridge method/i.test(msg))return null;
+      }catch(e){}
+      return event;
+     }
+    });
+   }catch(e){}
+  };
+  s.onerror=function(){};
+  var go=function(){try{if(!blocked())document.head.appendChild(s);}catch(e){}};
+  if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true});
+ }catch(e){}
+})();
+</script>
 </head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
