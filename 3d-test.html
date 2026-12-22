@@ -24,6 +24,8 @@ button{font-family:var(--f);color:inherit;-webkit-appearance:none;appearance:non
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hidden{display:none!important}
 .gp,.glass{background:var(--gl);backdrop-filter:blur(18px) saturate(1.15);-webkit-backdrop-filter:blur(18px) saturate(1.15);border:1px solid var(--hl);box-shadow:0 6px 20px rgba(0,0,0,.26)}
+@media (pointer:coarse){.gp,.glass{backdrop-filter:blur(6px) saturate(1.1);-webkit-backdrop-filter:blur(6px) saturate(1.1)}}
+html[data-perf="low"] .gp,html[data-perf="low"] .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(8,29,23,.88)}
 .ball{position:relative;display:block;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0,#f2f2ec 42%,#c4c7bf 100%);box-shadow:inset -2px -3px 6px rgba(0,0,0,.22)}
 .ballCover{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none}
 .sdot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#1f6b45;box-shadow:0 0 0 1.5px var(--au)}
@@ -4484,23 +4486,26 @@ let modeIndex=0;
 try{modeIndex=Math.max(0,displayModes.indexOf(localStorage.getItem('dlg3d_quality')))}catch{}
 // Recover GPU headroom on slow drives only. Never resize on one hitch or
 // change saved quality. High opts out. HTML controls stay at native size.
+const isTouchDevice=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
 let driveScale=1,driveSamples=0,driveElapsed=0,driveFast=0;
+let shadowDirty=true,shadowTick=0,lastShadowKey='';
+function farTerrainStep(){return modeIndex===1?22:modeIndex===2?12:18;}
 function resetDriveScale(){
  driveFast=driveElapsed=driveSamples=0;
  if(driveScale!==1){driveScale=1;renderer.setPixelRatio(drawScale());}
 }
-function driveDelta(seconds){
+function driveDelta(seconds,canAdapt=true){
  if(document.hidden||seconds>.5){driveElapsed=driveSamples=0;return document.hidden?0:.05;}
- if(modeIndex!==2&&seconds>0){
+ if(canAdapt&&modeIndex!==2&&seconds>0){
   driveElapsed+=seconds;driveSamples++;
-  if(driveElapsed>=1.3){
+  if(driveElapsed>=1.2){
    const ms=driveElapsed*1000/driveSamples;
    driveElapsed=driveSamples=0;
    // One slow window can reduce load. Require two fast windows to
    // restore detail, so crossing a ridge cannot toggle quality each frame.
-   driveFast=ms<21&&driveScale<1?driveFast+1:0;
-   if(ms>32&&driveScale>.72||driveFast>=2){
-    driveScale=driveFast>=2?(driveScale===.72?.86:1):(driveScale===1?.86:.72);
+   driveFast=ms<19&&driveScale<1?driveFast+1:0;
+   if(ms>28&&driveScale>.72||driveFast>=2){
+    driveScale=driveFast>=2?(driveScale===.72?.85:1):(driveScale===1?.85:.72);
     driveFast=0;
     const ratio=drawScale();
     if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
@@ -4513,16 +4518,22 @@ function driveDelta(seconds){
 }
 
 function drawScale(){
- const budget=[2190000,1160000,4800000][modeIndex];
+ const budget=[isTouchDevice?1750000:2190000,1160000,4800000][modeIndex];
  const ratio=Math.sqrt(budget/Math.max(innerWidth*innerHeight,1));
- return Math.max(.52,Math.min(window.devicePixelRatio||1,[1.6,1.15,2][modeIndex],ratio)*driveScale);
+ return Math.max(.52,Math.min(window.devicePixelRatio||1,[isTouchDevice?1.45:1.6,1.15,2][modeIndex],ratio)*driveScale);
 }
 function setQuality(){
  resetDriveScale();
+ document.documentElement.dataset.perf=modeIndex===1?'low':modeIndex===2?'high':'bal';
+ shadowDirty=true;
  const size=[768,384,1024][modeIndex];
  if(dl.shadow.mapSize.x!==size){
   dl.shadow.map?.dispose();dl.shadow.map=null;
   dl.shadow.mapSize.set(size,size);dl.shadow.needsUpdate=true;
+ }
+ if(typeof terrFar!=='undefined'&&terrFar&&terrFar.parent){
+  scene.remove(terrFar);terrFar.geometry.dispose();
+  terrFar=buildTerrain(-1100,1100,-1400,400,farTerrainStep(),true);scene.add(terrFar);
  }
  $('qualityHome').lastElementChild.textContent=$('qualityName').textContent=displayModes[modeIndex];$('qualityHome').setAttribute('aria-label','Graphics: '+displayModes[modeIndex]+'. Change graphics quality');resize();
 }
@@ -4619,20 +4630,42 @@ function buildTerrain(x0,x1,z0,z1,step,far){
  const nr=g.attributes.normal,col=new Float32Array(pos.count*3);
  for(let i=0;i<pos.count;i++){const c=colorAt(pos.getX(i),pos.getZ(i),pos.getY(i),nr.getY(i));col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
  g.setAttribute('color',new THREE.BufferAttribute(col,3));
- const edges=new Float32Array(pos.count*4),mw=new Float32Array(pos.count*4);if(!far||true)for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);mw[i*4+3]=100;if(x<NB.x0-5||x>NB.x1+5||z<NB.z0-5||z>NB.z1+5)continue;const m=mowAt(x,z);mw[i*4]=m[0];mw[i*4+1]=m[1];mw[i*4+2]=route?.surface.center(12-z)||0;
-  mw[i*4+3]=route?route.surface.greenEdge(x,12-z):100;
-  if(route){
-   const d=12-z,r=route.surface;
-   edges[i*4]=r.halfWidth(d,-1);edges[i*4+1]=r.halfWidth(d,1);
-   let track=r.driveX(d);
-   for(const o of r.detours){
-    const k=Math.min(1,Math.max(0,(26-Math.max(o.a-d,d-o.b,0))/21));
-    track+=(o.side-track)*k;
+ const edges=new Float32Array(pos.count*4),mw=new Float32Array(pos.count*4);
+ if(far){
+  for(let i=0;i<pos.count;i++)mw[i*4+3]=100;
+ }else if(route){
+  const r=route.surface,city=route.city,cupMax=route.base.cup-15,detours=r.detours;
+  let lastZ=1e9,rowCenter=0,rowHwL=0,rowHwR=0,rowTrack=0,rowTrackOk=false;
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i),o=i*4;
+   mw[o+3]=100;
+   if(x<NB.x0-5||x>NB.x1+5||z<NB.z0-5||z>NB.z1+5)continue;
+   const d=12-z;
+   if(z!==lastZ){
+    lastZ=z;rowCenter=r.center(d);rowHwL=r.halfWidth(d,-1);rowHwR=r.halfWidth(d,1);
+    let track=r.driveX(d);
+    for(let k=0;k<detours.length;k++){
+     const det=detours[k],blend=Math.min(1,Math.max(0,(26-Math.max(det.a-d,d-det.b,0))/21));
+     track+=(det.side-track)*blend;
+    }
+    rowTrack=track;rowTrackOk=d>18&&d<cupMax;
    }
-   edges[i*4+2]=x-track;
-   edges[i*4+3]=!far&&d>18&&d<route.base.cup-15&&
-    ['fairway','rough','hardpan'].includes(r(x,z))?1:0;
-  }}
+   const s=r(x,z);
+   mw[o]=s==='fairway'?(city?0:1):s==='green'?.48:s==='tee'?.59:0;
+   mw[o+1]=(x-rowCenter)*.68+z*.73;
+   mw[o+2]=rowCenter;
+   mw[o+3]=r.greenEdge(x,d);
+   edges[o]=rowHwL;edges[o+1]=rowHwR;edges[o+2]=x-rowTrack;
+   edges[o+3]=rowTrackOk&&(s==='fairway'||s==='rough'||s==='hardpan')?1:0;
+  }
+ }else{
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i),o=i*4;
+   mw[o+3]=100;
+   if(x<NB.x0-5||x>NB.x1+5||z<NB.z0-5||z>NB.z1+5)continue;
+   const m=mowAt(x,z);mw[o]=m[0];mw[o+1]=m[1];
+  }
+ }
  g.setAttribute('aMow',new THREE.BufferAttribute(mw,4));g.setAttribute('aEdges',new THREE.BufferAttribute(edges,4));
  if(far&&route){
   const index=g.index.array,kept=[];
@@ -4646,11 +4679,11 @@ function buildTerrain(x0,x1,z0,z1,step,far){
  }
  const terrain=new THREE.Mesh(g,terrMat);terrain.receiveShadow=!far;return terrain;
 }
-let terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false),terrFar=buildTerrain(-1100,1100,-1400,400,10,true);
+let terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false),terrFar=buildTerrain(-1100,1100,-1400,400,farTerrainStep(),true);
 scene.add(terrNear);scene.add(terrFar);
 
 // water + height texture
-const HB={x:-600,z:-900,w:1200,d:1100},HN=320;
+const HB={x:-600,z:-900,w:1200,d:1100},HN=192;
 const hd=new Uint8Array(HN*HN*4);
 for(let j=0;j<HN;j++)for(let i=0;i<HN;i++){const x=HB.x+(i+0.5)/HN*HB.w,z=HB.z+(j+0.5)/HN*HB.d;const v=Math.max(0,Math.min(1,(H(x,z)+8)/14))*255;const o=(j*HN+i)*4;hd[o]=v;hd[o+1]=v;hd[o+2]=v;hd[o+3]=255;}
 const htex=new THREE.DataTexture(hd,HN,HN,THREE.RGBAFormat); htex.magFilter=THREE.LinearFilter; htex.minFilter=THREE.LinearFilter; htex.needsUpdate=true;
@@ -4685,7 +4718,7 @@ function buildGrass(){
   for(let k=0;k<per;k++){const x=cx+(rnd()-0.5)*1.4,z=cz+(rnd()-0.5)*1.4;const y=H(x,z);if(y<1)continue;
    const t=rnd()*Math.PI,w=0.04+rnd()*0.04,hh=(Math.abs(z)<26?0.16:0.24)+rnd()*0.3,lx=(rnd()-0.5)*0.12,lz=(rnd()-0.5)*0.12,ph=rnd()*6.28;
    P.push(x-Math.cos(t)*w,y,z-Math.sin(t)*w, x+Math.cos(t)*w,y,z+Math.sin(t)*w, x+lx,y+hh,z+lz);
-   A.push(0,0,1);PH.push(ph,ph,ph);const tip=tipA.clone().lerp(tipB,rnd()*0.7);
+   A.push(0,0,1);PH.push(ph,ph,ph);tmp.copy(tipA).lerp(tipB,rnd()*0.7);const tip=tmp;
    CO.push(base.r,base.g,base.b,base.r,base.g,base.b,tip.r,tip.g,tip.b);}}
   if(!P.length)return;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('aH',new THREE.Float32BufferAttribute(A,1));
@@ -9296,7 +9329,7 @@ function buildNativeScenery(){
   const inst=new THREE.InstancedMesh(geo,geo===beaconGeo?new THREE.MeshBasicMaterial({toneMapped:false}):material,part.length);
   part.forEach(([col,x,y,z,w,t,d,rz,ry,rx],i)=>{
    obj.position.set(x,y,z);obj.scale.set(w,t,d);obj.rotation.set(rx,ry,rz);obj.updateMatrix();
-   inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,C(col));
+   inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,tmp.set(col));
   });
   if(clip){inst.userData.clipZ=part.map(item=>item[3]);sceneryClip.push(inst);}
   props.add(inst);
@@ -9472,13 +9505,15 @@ function buildProps(){
 function applyPalette(){waterU.uPerch.value=route?.base.perchFalls?1:0;water.visible=COURSE.water;applyLight();}
 function rebuildWorld(){
  scene.remove(terrNear);terrNear.geometry.dispose();scene.remove(terrFar);terrFar.geometry.dispose();
- terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false);terrFar=buildTerrain(-1100,1100,-1400,400,10,true);scene.add(terrNear);scene.add(terrFar);
- for(let j=0;j<HN;j++)for(let i=0;i<HN;i++){const x=HB.x+(i+0.5)/HN*HB.w,z=HB.z+(j+0.5)/HN*HB.d;const v=Math.max(0,Math.min(1,(H(x,z)+8)/14))*255;const o=(j*HN+i)*4;hd[o]=v;hd[o+1]=v;hd[o+2]=v;}
- htex.needsUpdate=true;
+ terrNear=buildTerrain(NB.x0,NB.x1,NB.z0,NB.z1,NBSTEP,false);terrFar=buildTerrain(-1100,1100,-1400,400,farTerrainStep(),true);scene.add(terrNear);scene.add(terrFar);
+ if(COURSE.water){
+  for(let j=0;j<HN;j++)for(let i=0;i<HN;i++){const x=HB.x+(i+0.5)/HN*HB.w,z=HB.z+(j+0.5)/HN*HB.d;const v=Math.max(0,Math.min(1,(H(x,z)+8)/14))*255;const o=(j*HN+i)*4;hd[o]=v;hd[o+1]=v;hd[o+2]=v;}
+  htex.needsUpdate=true;
+ }
  if(GRASS){scene.remove(GRASS);GRASS.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material?.dispose)o.material.dispose();});GRASS=null;}
  if(CTHEME!=='desert'&&!route?.city)buildGrass();
  LH.visible=CTHEME==='coast'&&!route;
- shadowTrees.length=0;buildProps();applyPalette();
+ shadowTrees.length=0;buildProps();applyPalette();shadowDirty=true;
 }
 // Daily challenge shares the 2D par-three shuffle, pin and wind seeds.
 // Its 3D distance, shot lock and record book are deliberately independent.
@@ -19014,11 +19049,11 @@ const clipDir=new THREE.Vector3();
 function clipScenery(cam){
  const list=route?.sceneryClip;
  if(!list?.length)return;
- const moving=S.state==='cart'||S.state==='flight'||S.state==='settle';
+ const canClip=!S.inspect&&S.state!=='flyover';
  cam.updateMatrixWorld();
  cam.getWorldDirection(clipDir);
- const forward=moving&&clipDir.z<-.45;
- const limit=cam.position.z+42;
+ const forward=canClip&&clipDir.z<-.38;
+ const limit=cam.position.z+34;
  for(const mesh of list){
   const zs=mesh.userData.clipZ;
   let count=zs.length;
@@ -19031,7 +19066,7 @@ function clipScenery(cam){
  }
 }
 // Straight rows of the near terrain are contiguous in the index buffer.
-// Limit only this pass to rows that could intersect the driving camera.
+// Limit only this pass to rows that could intersect the active camera.
 // Keep the untouched full grid for physics, other cameras and replays.
 const driveCorner=new THREE.Vector3();
 function trimDriveTerrain(){
@@ -19043,8 +19078,9 @@ function trimDriveTerrain(){
   const z=driveCorner.set(x,y,1).unproject(camera).z;
   lo=Math.min(lo,z);hi=Math.max(hi,z);
  }
- const first=Math.max(0,Math.floor((lo-origin)*rows/height)-1);
- const last=Math.min(rows,Math.ceil((hi-origin)*rows/height)+1);
+ const pad=CART.on?2:4;
+ const first=Math.max(0,Math.floor((lo-origin)*rows/height)-pad);
+ const last=Math.min(rows,Math.ceil((hi-origin)*rows/height)+pad);
  g.setDrawRange(first*stride,Math.max(0,last-first)*stride);
  return g;
 }
@@ -19075,11 +19111,21 @@ function renderCourse(){
    b.y+=S.club===0?.036:.019;
    teePeg.position.set(b.x,b.y-BALL_VISUAL-.021,b.z);teePeg.visible=true;
   }
-  const trimmed=CART.on?trimDriveTerrain():null;
+  const trimmed=(CART.on||(!S.inspect&&S.state!=='flyover'&&!menuView))?trimDriveTerrain():null;
   const fans=CART.on?driveGallery():null;
   clipScenery(camera);
   const focus=CART.on?CARTM.root.position:golfer.position;
-  renderer.shadowMap.needsUpdate=CART.on||!!menuView||S.state==='aim'||S.state==='swing'||S.state==='power'||S.state==='accuracy'||camera.position.distanceTo(focus)<46;
+  const sKey=((focus.x*10)|0)+','+((focus.z*10)|0)+','+((S.yaw*50)|0)+','+S.club+','+S.state+','+(CART.on?1:0)+','+(menuView||'');
+  const activeMotion=S.state==='swing'||(CART.on&&Math.abs(CART.v||0)>.05);
+  let needShadow=false;
+  if(shadowDirty||activeMotion||sKey!==lastShadowKey){
+   needShadow=true;shadowDirty=false;lastShadowKey=sKey;
+  }else if(CART.on||!!menuView||S.state==='aim'||S.state==='power'||S.state==='accuracy'){
+   needShadow=((++shadowTick)&3)===0;
+  }else if(camera.position.distanceTo(focus)<46){
+   needShadow=((++shadowTick)&1)===0;
+  }
+  renderer.shadowMap.needsUpdate=needShadow;
   try{renderer.render(scene,camera);}finally{
    if(fans)for(const part of fans){part.mesh.geometry=part.full;part.mesh.visible=true;}
    trimmed?.setDrawRange(0,Infinity);
@@ -20678,7 +20724,8 @@ function frame(now){
  if(!crew&&menuView==='main'&&($('clubPanel').open||$('tipsPanel').open||$('golferPanel').open||$('installPanel').open||$('optionsBox').open||$('daySheet').open||now-last<1000/32)){requestAnimationFrame(frame);return}
  const elapsed=(now-last)/1000;last=now;
  const driving=CART.on&&S.state==='cart'&&!S.paused&&!menuView&&!spectator&&!guide&&!$('friends').open&&!$('match').open&&!$('leavePrompt').open;
- const dt=(driving?driveDelta(elapsed):Math.min(.05,elapsed))*S.timeScale;
+ const canAdapt=driving||(!S.paused&&!menuView&&!spectator&&!guide&&(S.state==='aim'||S.state==='flight'||S.state==='settle'));
+ const dt=(canAdapt?driveDelta(elapsed,true):Math.min(.05,elapsed))*S.timeScale;
  if(guide){cupTag.hidden=true;drawGuide(dt);requestAnimationFrame(frame);return;}stepControl(dt);flushPan(dt);flushGrab(dt);if(!S.paused&&(S.state==='flight'||S.state==='settle'||!$('friends').open&&!$('match').open&&!$('leavePrompt').open&&!spectator))update(dt);GP.ntMood=S.state==="aim"?crew?.nt?.mood:null;GP.pose();moveFriends(dt);if(crew){displayShots(dt);displayFriendBalls();}if(RANGE.on&&!S.paused)moveRangeToys(dt);updateBook();trackLanding();coastMotion();nightTick(dt);if(route)moveScenery();chaos.update();if(caddie?.active)caddie.tick();renderCourse();chaos.capture(now);requestAnimationFrame(frame);}
 applyGear();updateMuteBtn();applyLight();placeFlood();let savedCourse;try{savedCourse=localStorage.getItem('dlg3d_course');}catch(e){}
 const requestedCourse=insideLesson?'countryclub':new URLSearchParams(location.search).get('course');
