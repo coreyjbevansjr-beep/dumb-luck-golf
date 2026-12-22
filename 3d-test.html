@@ -4935,6 +4935,29 @@ function surfaceContact(x,z){
  surfaceNormal.set(-gx/dx,1,-gz/dz).normalize();
  return upper?A+gx*s+gz*t:E+gx*(s-1)+gz*(t-1);
 }
+// Bridge decks carry the ball. Terrain under a span is the canyon or water below it.
+function deckUnder(x,z){
+ const b=bridgeAt(x,z);if(!b)return null;
+ const deck=deckAt(b,12-z);return deck>H(x,z)?deck:null;
+}
+// Top of the bridge structure under (x,z): the planks, or the raised rail beside them.
+function bridgeTop(x,z){
+ if(!route?.surface.bridges.length)return null;
+ const d=12-z;let top=null;
+ for(const b of route.surface.bridges){
+  if(d<b.a||d>b.b)continue;
+  const side=Math.abs(x-deckX(b,d));if(side>2.72)continue;
+  const deck=deckAt(b,d);if(deck<=H(x,z))continue;
+  const t=side>2.29?deck+1.07:deck;
+  if(top==null||t>top)top=t;
+ }
+ return top;
+}
+function ballLie(x,z,y){
+ const deck=deckUnder(x,z);
+ if(deck!=null&&y>=deck+BALL_R-.12)return 'fairway';
+ return surf(x,z);
+}
 function seatBall(x,z,y){
  const h=surfaceContact(x,z);
  return Math.max(y,h+BALL_VISUAL/Math.max(.74,surfaceNormal.y)+.001);
@@ -9741,7 +9764,8 @@ function courseContact(r,x,y,z,ex,ey,ez,t,skipCrown,skipLimb){
     const d=12-pz,side=Math.abs(px-deckX(b,d));
     if(d<b.a||d>b.b||side>2.72)continue;
     const h=py-deckAt(b,d);
-    if(d>b.a+2&&d<b.b-2&&h>-.34&&h<(side>2.29?1.1:.07)){kind='bridge';break;}
+    // The deck top carries the ball (see deckUnder). Only the raised rails bounce it.
+    if(d>b.a+2&&d<b.b-2&&side>2.29&&h>-.34&&h<1.1){kind='bridge';break;}
    }
   }
   if(!kind)kind=nativeContact(r,px,py,pz,t);
@@ -9841,7 +9865,7 @@ function sinkPath(pts,x,z,dx,dz,pace,miss,pinned){
 
 function simulate(sx,sz,ci,yaw,power,acc,opt){
  opt=opt||{};const wind=opt.noWind?{x:0,z:0,mph:0}:W;
- const pts=[];let x=sx,z=sz,y=H(sx,sz)+BALL_R;const lie=surf(sx,sz);const club=CLUBS[ci];const sel=opt.shape??S.shape??0,f=FLIGHTS[flightOK(sel,ci)?sel:0];
+ const pts=[];let x=sx,z=sz;const startDeck=bridgeTop(sx,sz);let y=(startDeck??H(sx,sz))+BALL_R;const lie=startDeck!=null?'fairway':surf(sx,sz);const club=CLUBS[ci];const sel=opt.shape??S.shape??0,f=FLIGHTS[flightOK(sel,ci)?sel:0];
  const rough=lie==='rough',depth=rough?roughDepth(sx,sz):0,rules=playRules();
  const windLift=f===FLIGHTS[4]?1.12*rules.high:f===FLIGHTS[2]?rules.high:1;
  const control=lie==='bunker'?.32:rough?.84-.44*depth:1;
@@ -9897,7 +9921,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
  const cur=ci===PUTTER||shank?0:acc*(5.6+1.55*bend)+sv.x*SIDEK,px=-dz,pz=dx;
  const launchY=y,events=[],brushes=[];let skipLimb=-1,skipCrown=-1;
  let pads=0,originTime=opt.time??(S.t||0);
- let cupStart=-1,drop=null,lipT=0,outcome='rest',b=0,inAirFromShot=air,rollSteps=0,slowSteps=0,ric=false,landIdx=-1,capped=false;pts.push(x,y,z);
+ let bridgeStill=0,cupStart=-1,drop=null,lipT=0,outcome='rest',b=0,inAirFromShot=air,rollSteps=0,slowSteps=0,ric=false,landIdx=-1,capped=false;pts.push(x,y,z);
  let pin=null,cue=null;
  function guard(ox,oy,oz,i){
   if(ci!==PUTTER&&(!route||route.surface?.inside)&&!(opt.preview&&route?.course?.id==='unfairgrounds')){
@@ -9997,7 +10021,8 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
    vy-=G*SIMDT;x+=vx*SIMDT;y+=vy*SIMDT;z+=vz*SIMDT;
    if(guard(ox,oy,oz,i))break;
    if(opt.obst&&OBST.length){const ob=hitObst(x,y,z);if(ob){const vn=vx*ob.nx+vy*ob.ny+vz*ob.nz;if(vn<0){vx-=1.4*vn*ob.nx;vy-=1.4*vn*ob.ny;vz-=1.4*vn*ob.nz;vx*=0.62;vz*=0.62;vy*=0.7;x=ob.px;y=ob.py;z=ob.pz;if(-vn>1.5)ric=true;inAirFromShot=false;}}}
-   let gh=H(x,z);
+   let gh=H(x,z),onDeck=false;
+   if(route?.surface.bridges.length){const deck=bridgeTop(x,z);if(deck!=null&&deck>gh&&oy>=deck+BALL_R-.02){gh=deck;onDeck=true;}}
    if(gh<WLEVEL&&y<=WLEVEL-0.3){outcome='water';y=0;pts.push(x,y,z);break;}
    // A rising ball can hit a faster-rising hillside before its apex.
    // Clip the crossing to first contact so the slope response, preview
@@ -10015,7 +10040,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
     }
     if(landIdx<0)landIdx=pts.length/3;
     if(opt.preview){pts.push(x,gh+BALL_R,z);break;}
-    const s=surf(x,z);
+    const s=onDeck?'fairway':surf(x,z);
     if(s==='water'){outcome='water';pts.push(x,0,z);break;}
     if(lie==='bunker'&&vy>=0){
      // A rising ball that runs into a steep sand face cannot tunnel through it.
@@ -10064,8 +10089,14 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
     // Only the speed leaving the slope separates a hop from a roll.
     if(vx*nx+vy*ny+vz*nz<.9){vy=0;air=false;}
    }
+   // A ball that comes to rest on a bridge rail stays in the air above the canyon
+   // floor and never reaches a stop test. End the shot once it has stopped moving.
+   if(air&&route?.surface.bridges.length&&bridgeTop(x,z)!=null&&y>H(x,z)+BALL_R+.3&&Math.hypot(vx,vy,vz)<.3){
+    if(++bridgeStill>60){vx=vy=vz=0;pts.push(x,y,z);break;}
+   }else bridgeStill=0;
   }else{
-   const s=surf(x,z);
+   const rollDeck=bridgeTop(x,z),rollingDeck=rollDeck!=null&&y>=rollDeck+BALL_R-.12;
+   const s=rollingDeck?'fairway':surf(x,z);
    if(s==='water'){outcome='water';pts.push(x,y,z,x,0,z);break;}
    if(s==='cliff'&&H(x,z)<WLEVEL){outcome='water';pts.push(x,0,z);break;}
    const P=SURF[s]||SURF.rough,[gx,gz]=slopeAt(x,z);
@@ -10098,7 +10129,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
     else if(sp<=dec){vx=0;vz=0;}else{vx-=vx/sp*dec;vz-=vz/sp*dec;}
     x+=vx*SIMDT;z+=vz*SIMDT;
    }
-   y=H(x,z)+BALL_R;
+   y=rollingDeck?(bridgeTop(x,z)??H(x,z))+BALL_R:H(x,z)+BALL_R;
    if(guard(oldX,oldY,oldZ,i))break;
    if(route){
     const kick=nativeRamp(route,x,oldZ,z,-vz);
@@ -10205,12 +10236,12 @@ function puttPace(p){
 function standY(x,z,bx,bz){let m=H(x,z);for(let i=0;i<6;i++){const a=i*1.0472;const v=H(x+Math.cos(a)*.3,z+Math.sin(a)*.3);if(v>m)m=v;}return bx===undefined?m:Math.min(m,H(bx,bz)+.6);}
 function placeGolfer(){
  if(S.state==='aim')ball.rotation.set(-.86,-S.yaw,ball.material.userData.skin==='split_lime'?0:Math.PI/2,'YXZ');
- const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,standY(gx,gz,ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
+ const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;const gDeck=deckUnder(ball.position.x,ball.position.z),onDeck=gDeck!=null&&ball.position.y>=gDeck+BALL_R-.12;golfer.position.set(gx,onDeck?Math.max(standY(gx,gz,ball.position.x,ball.position.z),deckUnder(gx,gz)??gDeck):standY(gx,gz,ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
 function setupLie(x,z,cut){
  const arrived=!cut&&(CART.on||S.state==='cart'||S.state==='regroup');
  cartLieHook();S.inspect=false;S.shape=0;
  $('carryPin').classList.toggle('flagClear',!!route?.base?.perchFalls&&Math.hypot(x,z)<1);
- ball.position.set(x,seatBall(x,z,H(x,z)+BALL_R),z);ball.visible=true;S.yaw=addressYaw(x,z);S.club=availableClub(autoClub(x,z));if(S.club===PUTTER)computePut();
+ const lieDeck=bridgeTop(x,z),keepDeck=lieDeck!=null&&(Math.hypot(ball.position.x-x,ball.position.z-z)>.25||ball.position.y>=lieDeck-.35);ball.position.set(x,keepDeck?Math.max(lieDeck+BALL_R,Math.hypot(ball.position.x-x,ball.position.z-z)<=.25?ball.position.y:0):seatBall(x,z,H(x,z)+BALL_R),z);ball.visible=true;S.yaw=addressYaw(x,z);S.club=availableClub(autoClub(x,z));if(S.club===PUTTER)computePut();
  S.camMode=S.club===PUTTER?'putt':'aim';S.state='aim';S.power=0;S.spinX=0;S.spinB=0;if(SP.open)openSpin(false);S.swingT=-1;arms.rotation.x=0;arms.rotation.y=0;celClear();S.hbK=1;S.aimP=null;placeGolfer();updateDots();updateHUD();
  if(cut){desiredCam(camPos,camTgt);}
  if(arrived)followAtBall();
@@ -10444,7 +10475,7 @@ function spinAxes(x,y){
 const ui={dist:$('dist'),club:$('club'),stroke:$('stroke'),elev:$('elev'),wind:$('wind'),warrow:$('warrow'),swing:$('swing'),fill:$('fill'),needle:$('needle'),tick:$('tick'),fly:$('fly')};
 const LIEN={fairway:'FAIRWAY',rough:'ROUGH',bunker:'BUNKER',green:'GREEN',fringe:'FRINGE',tee:'TEE',hardpan:'HARDPAN',cliff:'ROCKS',water:'WATER'};
 function updateHUD(){
- const b=ball.position,d=distTo(b.x,b.z),s=surf(b.x,b.z),pt=S.club===PUTTER;
+ const b=ball.position,d=distTo(b.x,b.z),s=ballLie(b.x,b.z,b.y),pt=S.club===PUTTER;
  const atTee=Math.hypot(b.x-TEE.x,b.z-TEE.z)<1&&S.state!=='flight';
  const feet=!atTee&&(pt||s==='green'||d<10);
  const yards=atTee?HOLE.len:route?.base.elbow?.approach(b.x,b.z)?blockYards(route.base.elbow,b.x,b.z,CUP):Math.round(d);
@@ -15933,7 +15964,7 @@ function update(dt){
    bp.y+=cupM.position.y;
    spinRollingBall(ballBefore,bp,ball,dt);
   }else if(!(s.outcome==='water'&&i>=s.n-2)){
-   bp.y=seatBall(bp.x,bp.z,bp.y);spinRollingBall(ballBefore,bp,ball,dt);
+   bp.y=seatBall(bp.x,bp.z,bp.y);const deck=bridgeTop(bp.x,bp.z);if(deck!=null&&bp.y<deck+BALL_R&&bp.y>deck-.2)bp.y=deck+BALL_R;spinRollingBall(ballBefore,bp,ball,dt);
   if(!done)closeShotPulse(bp);
   }
   if(S.club!==PUTTER&&!s.heardLanding){const last=trPts[trPts.length-1];if(!last||Math.hypot(last.x-ball.position.x,last.y-ball.position.y,last.z-ball.position.z)>0.5){trPts.push({x:ball.position.x,y:ball.position.y,z:ball.position.z,age:0});if(trPts.length>TRN)trPts.shift();}}
