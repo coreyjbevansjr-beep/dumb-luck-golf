@@ -1,0 +1,376 @@
+/* Printed round cards, shared by the main game and the 3D test page. */
+#card, #mPauseP {
+  --ink: #123d30;
+  --green: #124b39;
+  --paper: #fbf7ea;
+  --rule: #d4cfb9;
+  --brass: #a07939;
+  --display: Georgia, "Times New Roman", serif;
+  --gutter: clamp(17px, 5.5vw, 30px);
+}
+#card, #menu:has(#mPauseP:not(.hidden)) {
+  background: radial-gradient(ellipse, #06291e35, #031d1680);
+}
+#card {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+           max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+/* Remove the inactive swing controls and the following shot number at hole-out. */
+#hud[data-phase="done"], body:has(#hud[data-phase="done"]) #top { visibility: hidden }
+#card .in, #menu #mPauseP {
+  color: var(--ink);
+  background: radial-gradient(ellipse at top, #fffdf5, transparent 72%), var(--paper);
+  border-radius: 10px;
+  border: 6px solid var(--paper);
+  outline: 1px solid #b39357;
+  outline-offset: -7px;
+  box-shadow: 0 3px 0 #d1c3a4, 0 8px 20px #00150740, 0 30px 80px #021a1440;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#card .in {
+  width: min(100%, 452px);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "result" "scores" "badge" "share" "actions" "links" "brand";
+  padding: 17px calc(var(--gutter) - 5px) 9px;
+  text-align: center;
+  animation: sup .24s ease-out;
+}
+#card .cardIntro { display: contents }
+#card .result { grid-area: result }
+#sc, #cardGroup { grid-area: scores }
+#pbb { grid-area: badge }
+#roundStory { grid-area: share }
+#card .cbtns { grid-area: actions }
+#card .cardLinks { grid-area: links }
+#cardBrand { grid-area: brand }
+#card .result::before {
+  content: "";
+  display: block;
+  margin: 0 auto 12px;
+  width: min(85%, 292px);
+  aspect-ratio: 340/88;
+  background: url("links-vignette.svg?v=1") center/contain no-repeat;
+}
+#cardHole {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #795c2a;
+  text-transform: uppercase;
+  font: 700 11px/1.35 var(--f);
+  letter-spacing: .17em;
+  text-wrap: balance;
+}
+#cardHole::before, #cardHole::after {
+  content: "";
+  width: 40px;
+  height: 1px;
+  background: #ba9c63;
+}
+#cardT {
+  font: italic 400 clamp(38px,12vw,54px)/1.05 var(--display);
+  letter-spacing: -.04em;
+  text-wrap: balance;
+  margin: 5px 0 4px;
+}
+#card .resultLine {
+  font: 550 14px/1.35 var(--f);
+  color: #476151;
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+#cardRound:not(:empty) {
+  display: inline-block;
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid #bdab7a;
+  line-height: 1.05;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Fine rules, a brass highlight on the current hole, and pencil marks for scores. */
+#sc { margin: 0 0 20px; font-variant-numeric: tabular-nums }
+#sc table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+  font: 550 clamp(12px,3.6vw,14px)/1 var(--f);
+}
+#sc table + table { margin-top: 9px }
+#sc th, #sc td {
+  height: 33px;
+  border: solid var(--rule);
+  border-width: 0 1px 1px 0;
+  padding: 0;
+}
+#sc th[scope=row], #sc td:last-child { background: #1449330b; font-weight: 750 }
+#sc th[scope=row], #sc th:last-child {
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  font-size: clamp(9px,2.6vw,10px);
+}
+#sc th[scope=row] { width: 14%; border-left-width: 1px }
+#sc tr > :last-child { width: 11% }
+#sc tr:first-child > * {
+  height: 29px;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: #ffffff29;
+}
+#sc th[scope=col]:not(:last-child) { font-size: 12px; font-weight: 650 }
+#sc tr:first-child .current { background: #e3c381; color: #152f23 }
+#sc td.current { background: #f6eacb }
+#sc tr:nth-child(3) td:not(.empty) { font-weight: 750 }
+#sc tr:nth-child(3) td:last-child { background: #e1eadc }
+#sc .empty { color: #acb4a5; font-weight: 450 }
+#sc tr:nth-child(4) { color: #786031; font-size: 12px }
+#sc :is(.under,.over) { position: relative }
+#sc :is(.under,.over)::after {
+  content: "";
+  position: absolute;
+  width: min(85%, 22px);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%) rotate(-7deg);
+  border: 1.5px solid #ab432e;
+  border-radius: 52% 46% 55% 49%;
+  box-sizing: border-box;
+}
+#sc .over::after { border-radius: 1px; border-color: #415d52; transform: translate(-50%,-50%) rotate(3deg) }
+#sc .multiple::after { border-style: double; border-width: 3px }
+#pbb {
+  color: #876021;
+  font: 750 11px/1.25 var(--f);
+  letter-spacing: .12em;
+  margin: -6px 0 14px;
+}
+#cardGroup {
+  padding: 12px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+#card .cbtns, #card .cardLinks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+#card button, #mPauseP .pbtn, #mPauseP .sgrid button {
+  border: 1px solid #6b8877;
+  border-radius: 5px;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  padding: 6px;
+  min-height: 48px;
+  font: 650 14px/1.2 var(--f);
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
+#card button:not([hidden],#cardScore,#cardWatch) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+#card button svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#card button.primary, #mPauseP .pbtn.pri {
+  background: var(--green);
+  color: #fffdf4;
+  border-color: #0d3b2d;
+  box-shadow: inset 0 0 0 3px var(--green), inset 0 0 0 4px #f3da995e, 0 2px 3px #0d40211a;
+}
+#card .primary svg { color: #f4d698 }
+#card #roundStory { width: 100%; min-height: 44px; margin: 0 0 10px }
+#card .cbtns:has(#cardWatch[hidden] + #next:not(.hidden)) :is(#cardScore,#next) { grid-column: auto }
+#card :is(#cardScore,#cardWatch) { font-size: 12px; letter-spacing: .045em }
+#card .cardLinks { grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 8px; gap: 0 }
+#card .cardLinks button { min-height: 44px; border: 0; font-size: 13px; color: #395747 }
+#card .cardLinks svg:not(.ccrest) { width: 16px; height: 16px }
+#card .ccrest, #mPauseP .ccrest { width: 20px; height: 20px; color: var(--brass) }
+#cardBrand { border-top: 1px solid var(--rule); padding: 10px 0 5px }
+#cardBrand .tag { color: #675933; font-size: 14px }
+
+/* Keep Resume in reach even when the list scrolls. */
+#menu #mPauseP {
+  width: min(452px, 100% - 20px);
+  top: calc(50% + (env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  padding: 2px calc(var(--gutter) - 5px) 16px;
+  scroll-padding-top: 78px;
+}
+#mPauseP .shd {
+  z-index: 1;
+  position: sticky;
+  top: -1px;
+  padding: 13px 0;
+  margin: 0;
+  background: var(--paper);
+  border-bottom: 2px solid var(--brass);
+}
+#mPauseP .stitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font: italic 30px/1 var(--display);
+  letter-spacing: -.04em;
+}
+#mPauseP .pbtn { padding: 0 16px; min-height: 44px; font-size: 13px }
+#mPauseP .srow {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 7px 4px;
+  min-height: 44px;
+  height: auto;
+  gap: 8px;
+  margin: 0;
+  font: 600 15px/1.15 var(--f);
+  letter-spacing: 0;
+  text-align: left;
+}
+#mPauseP > .srow { border-bottom: 1px solid var(--rule) }
+#mPauseP .srow b {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  text-align: right;
+  color: #786034;
+}
+#mPauseP #reset b { font-size: 20px }
+#mPauseP #pauseLeave > *, #mPauseP #pinQuit { color: #9c3722 }
+#mPauseP .sgrid { margin-top: 14px; gap: 10px }
+#mPauseP .srow:disabled { opacity: .64 }
+#card button:focus-visible, #mPauseP button:focus-visible { outline: 3px solid #ad7720; outline-offset: 2px }
+@media (hover:hover) {
+  #card button:enabled:hover, #mPauseP button:enabled:hover { background-color: #eae8d6 }
+  #card button.primary:hover, #mPauseP .pbtn.pri:hover { background-color: #1c614a }
+}
+#card button:active, #mPauseP button:enabled:active { transform: translateY(1px) }
+
+/* Match the in-play panels without moving any of the shot controls. */
+#top #pill, #top #tr .tb, #hud, #book:not(.open) {
+  background: linear-gradient(155deg, #154535fa, #092e26fa 85%);
+  border-color: #e4cd9085;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 3px #06271f44, 0 4px 14px #03181038;
+}
+#top #holeName { text-transform: none; font-weight: 650; letter-spacing: .005em }
+#top .holeFacts, #top #tr .tb, #hud .sq small { font-weight: 700 }
+@media (min-width: 375px) and (min-height: 541px) {
+  #top #holeName:not(.long) { font-size: 12px }
+}
+@media (min-width: 900px) and (min-height: 541px) {
+  #top #holeName:not(.long) { font-size: 14px }
+  #top #holeName.long { font-size: 12px }
+}
+#hud :is(.sq, .club, #swing, #club) { border-radius: 6px }
+#hud #swing:not(.off,.watchTurn), .phoneUI #top #tr #menuBtn {
+  color: #14382c;
+  background: linear-gradient(#f7e0a6, #e8c579);
+  border-color: #fff0bf;
+  box-shadow: inset 0 -2px #bb8d3866, 0 2px 4px #061d1733;
+}
+
+@media (max-width: 410px) {
+  #cardT { font-size: 42px }
+  #cardHole { font-size: 10px; letter-spacing: .12em; gap: 8px }
+  #cardHole::before, #cardHole::after { width: 22px }
+  #card button:not([hidden],#cardScore,#cardWatch) { gap: 6px }
+  #card button, #mPauseP .sgrid button { font-size: 13px }
+  #card .cardLinks button { font-size: 12px }
+  #mPauseP .stitle { font-size: 26px; gap: 6px }
+  #menu #mPauseP .shd .pbtn { padding-inline: 10px }
+}
+@media (max-width: 355px) {
+  #card .in, #menu #mPauseP { --gutter: 14px }
+  #mPauseP .stitle .ccrest { display: none }
+  #mPauseP .srow { font-size: 14px }
+  #card button svg { width: 15px; height: 15px }
+  #sc th[scope=col]:not(:last-child) { font-size: 11px }
+}
+@media (max-height: 765px) and (min-height: 541px) {
+  #card .in:has(#sc table + table) .result::before { width: 205px; margin-bottom: 6px }
+  #card .in:has(#sc table + table) #cardT { font-size: 38px }
+  #sc:has(table + table) :is(th, td) { height: 28px }
+}
+@media (max-height: 680px) {
+  #card .result::before { width: 194px; margin-bottom: 6px }
+  #card .in { padding-block: 10px 5px }
+  #cardT { font-size: 38px }
+  #card .resultLine, #sc { margin-bottom: 12px }
+  #card .cardLinks { margin-top: 3px }
+  #sc th, #sc td, #sc tr:first-child > * { height: 26px }
+  #card .cbtns { gap: 6px }
+  #card #roundStory { margin-bottom: 6px }
+}
+@media (max-height: 635px) and (min-height: 541px) {
+  #card .in:has(#sc table + table) .result::before { display: none }
+  #card .in:has(#sc table + table) #cardT { font-size: 32px }
+  #cardBrand { padding: 4px 0 1px }
+}
+@media (max-height: 540px) and (min-width: 540px) {
+  #card .in {
+    width: min(100%, 700px);
+    grid-template-columns: 32% minmax(0, 1fr);
+    grid-template-areas: "intro scores" "intro actions" "intro links";
+    align-items: center;
+    gap: 6px 18px;
+    padding-inline: 15px;
+  }
+  #card .cardIntro { display: block; grid-area: intro }
+  #card .result::before { width: 100% }
+  #cardHole { font-size: 10px; letter-spacing: .1em }
+  #cardHole::before, #cardHole::after { display: none }
+  #cardT { font-size: 32px }
+  #card .resultLine, #sc, #cardGroup, #card .cardLinks { margin: 0 }
+  #card .resultLine { font-size: 12px }
+  #cardRound:not(:empty) { padding-left: 6px; margin-left: 6px }
+  #pbb { margin: 10px 0 0 }
+  #card #roundStory { margin: 10px 0 0; font-size: 12px }
+  #card button { min-height: 44px; font-size: 13px }
+  #cardBrand { border: 0; padding: 5px 0; text-wrap: balance }
+  #sc table + table { margin-top: 6px }
+  #cardBrand .tag { font-size: 12px }
+  #cardGroup { padding: 6px }
+  #cardGroup .mStand:not(.mHead) { min-height: 36px }
+}
+@media (max-height: 370px) and (min-width: 540px) {
+  #card .in { row-gap: 2px; padding-block: 6px 2px }
+  #sc:has(table + table) tr > :is(th,td), #sc:has(table + table) tr:first-child > * { height: 22px }
+  #sc :is(.under,.over)::after { width: min(90%, 19px) }
+  #cardGroup .mStand:not(.mHead) { min-height: 31px; line-height: 1 }
+  #cardGroup .mStand small { line-height: 1.2 }
+}
+@media (prefers-reduced-motion:reduce) {
+  #card .in, #menu #mPauseP { animation: none }
+}
