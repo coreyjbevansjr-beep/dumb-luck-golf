@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=306"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=d8e2042"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=d8e2042"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -3332,7 +3332,8 @@ varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 <dialog id="quickPicker" aria-labelledby="qTitle" aria-describedby="qFacts"></dialog>
 <script type="module">
 import {quickPicker,quickCard} from './quick3/quick.js?v=307';
-import * as Street from './streetwear.js?v=306';
+import * as Street from './streetwear.js?v=308';
+import {golfAudio} from './golf-audio.js?v=308';
 async function loadThree(){
  const primary=import('./three.r160.min.js');
  let timer;
@@ -10590,7 +10591,7 @@ function swingValue(plan,t){
 function stepSwing(dt){
  if(S.swingT<0||!S.motion)return;
  const plan=S.motion;
- if(!plan.putt&&S.swingT<plan.hit-.12&&S.swingT+dt>=plan.hit-.12)snd.swish();
+ if(!plan.putt&&S.swingT<plan.hit-.12&&S.swingT+dt>=plan.hit-.12)snd.swish(S.lockP,S.club<2);
  S.swingT+=dt;
  S.swingArc=swingValue(plan,S.swingT);
  if(S.state==='swing'&&S.swingT>=plan.hit){
@@ -10920,7 +10921,7 @@ function playFX(peak,layers){
  src.connect(SFX.master);src.onended=()=>src.disconnect();src.start();
 }
 const snd={
- pin(k=.65){playFX(.105+.17*k,[[0,.04,2750,3,.52],[0,.155,1260,12,.95],[.003,.19,680,10,.6]]);},
+ ...golfAudio(SFX,soundBuffer),
  heartbeat(){
   const c=SFX.ctx;if(!c||SFX.muted)return;
   if(SFX.heartCtx!==c){SFX.heart=heartBuffer(c);SFX.heartCtx=c;}
@@ -10928,56 +10929,12 @@ const snd={
   src.onended=()=>src.disconnect();src.start();
  },
  click(){playFX(.071,[[0,.036,530,1.8,1],[.001,.015,1380,1.4,.16]]);},
- swish(){
-  const p=Math.sqrt(S.lockP);
-  playFX(.055+p*.083,[[0,.235,670,.7,.82,.132],[.065,.17,1490,1.1,.58,.092],[.08,.126,2600,1.3,.12,.064]]);
- },
- thwack(){
-  const driver=S.club<2,p=Math.sqrt(S.lockP),sand=S.strikeLie==='bunker';
-  if(S.sim?.fault==='SHANK'){
-   playFX(.20+p*.22,[[0,.04,890,1.2,.51],[.001,.066,427,2.4,.73],[.001,.115,2370,12,.74],[.004,.082,3410,8,.27]]);
-   return;
-  }
-  const layers=[[0,.047,driver?1500:1940,1.15,.56,.00045],
-   [0,.115,driver?430:650,3.8,1.32],[.003,.147,237,1.7,.86],[.011,.119,1110,.77,.22,.009]];
-  if(driver)layers.push([.003,.126,2180,12,.19]);
-  if(sand||S.strikeLie==='rough')layers.push([.001,.237,870,.74,1,.021],[.011,.283,1740,1.1,.62,.025]);
-  playFX((.28+p*.38)*(sand?.78:1),layers);
- },
- putt(){playFX(.15+.19*Math.sqrt(S.lockP),[[0,.073,690,4.8,1.25],[.0005,.031,1440,2.5,.28],[.001,.087,325,1.9,.7]]);},
- bounce(){playFX(.19,[[0,.119,215,1.4,1.2,.002],[.002,.078,780,.9,.31,.005],[.012,.165,1270,.8,.08,.013]]);},
  splash(){
   const drops=[[0,.32,440,.8,1,.021],[.002,.52,1360,.95,.49,.03],[.05,.59,2200,.68,.29,.085]];
   for(let j=0;j<18;j++)drops.push([.055+Math.random()*.4,.05+Math.random()*.09,700+Math.random()*1700,4,.12,.005]);
   playFX(.37,drops);
  },
  thud(){playFX(.21,[[0,.14,190,1.4,.98,.003],[0,.29,970,.58,.42,.016],[.018,.17,1790,.83,.19,.026]]);},
- cup(drop={},rate=1,elapsed=0){
-  const {wall=.081,base=.207,edge=.42,bounce=.085,energy=.55,contact=.8}=drop;
-  // Offset the transients by the fractional frame already played. Only the gaps
-  // stretch in slow motion, so the cavity retains its natural pitch.
-  const at=t=>Math.max(0,t-elapsed)/Math.max(.45,rate);
-  const layers=[];
-  const knock=(when,gain,freq,weight)=>{
-   const t=at(when);
-   layers.push(
-    [t,.014,3660,1.5,.19*gain,.0003],
-    [t+.0003,.032,2090,3.4,.45*gain,.0006],
-    [t+.001,.089,freq,14,1.25*gain,.00055],
-    [t+.002,.068,1413,9,.40*gain,.001],
-    [t+.004,.149,421,7.6,.82*weight*gain,.001],
-    [t+.009,.181,286,5.6,.65*weight*gain,.003],
-    [t+.018,.119,766,6.1,.22*gain,.002]
-   );
-  };
-  if(edge>.4)layers.push([0,.069,2410,.73,.068*edge,.009]);
-  if(contact>.08)knock(wall,.55*contact,1125+46*energy,.45);
-  knock(base,1,836-36*energy,1.18);
-  knock(base+bounce,.32+.095*energy,964,.64);
-  knock(base+bounce*1.54,.135,751,.48);
-  playFX(.48+.065*energy,layers);
- },
-
  horn(){
   const c=SFX.ctx;if(!c||SFX.muted)return;
   if(SFX.hornCtx!==c){SFX.hornCtx=c;SFX.horn=cartHornBuffer(c);}
@@ -11874,20 +11831,7 @@ function dressGolfer(g,L,w,remote,legacy){
  };
  if(kit?.tee){
   loft(torsoShape,deep,[[.531,.134,.166,0,.66],[.546,.129,.159],[.559,.118,.15],[.57,.105,.128,0,.74]],.95,32);
-  if(w.torso==='varsity_tee')loft(torsoShape,trim,[[.546,.13,.16],[.552,.126,.157]],.95,32);
- }else if(kit?.halfZip){
-  // A raised, open stand collar with a folded inner edge.
-  const verts=[],idx=[];
-  for(let j=0;j<=32;j++){
-   const a=.22+(Math.PI*2-.44)*j/32,u=Math.abs(j-16)/16,b=verts.length/3;
-   for(const [h,r] of [[.50,.17],[.55,.138],[.61,.135],[.616,.133],[.611,.126],[.55,.13]]){
-    verts.push(r*Math.cos(a)+.022*u*u,h-.016-.051*u**8,1.21*r*Math.sin(a));
-   }
-   if(j)for(let k=b;k<b+5;k++)idx.push(k-6,k-5,k,k-5,k+1,k);
-  }
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
-  const stand=mesh(torsoShape,lapel,geo);stand.material.side=THREE.DoubleSide;stand.material.flatShading=false;
-  flap(0x293039,[[.155,.548,-.027],[.155,.548,.027],[.193,.461,0]]);
+  if(w.torso==='varsity_tee'||w.torso==='field_zip')loft(torsoShape,trim,[[.546,.13,.16],[.552,.126,.157]],.95,32);
  }else if(jacket){
   loft(torsoShape,lapel,[[.524,.124,.16,0,.68],[.57,.108,.134,0,.91],[.591,.093,.115]],.99);
   if(zip){
@@ -11966,7 +11910,7 @@ function dressGolfer(g,L,w,remote,legacy){
  const mainShoe=kicks?.a||SHOE_COLS[L.shoes][0],sideTone=wing?'#14332a':kicks?.b||(L.shoes===1?'#686e76':L.shoes===2?'#573222':'#203d44');
  const solePattern=Street.shoes(clothArtwork,mainShoe,sideTone,wing,w.feet);
  const printedSleeve=kit?.print?Street.fieldCloth(kit,clothArtwork,crestPath,false,true):null;
- const outsole=w.feet==='carbon_low'||w.feet==='gum_low'?0xb8814e:0x212528;
+ const outsole=w.feet==='carbon_low'||w.feet==='gum_low'||w.feet==='break_low'?0xb8814e:0x212528;
  const rig=[];
  for(let i=0;i<2;i++){
   const s=i?1:-1,foot=g.shoes[i],limb=g.limbs[i];
@@ -12540,10 +12484,10 @@ function gearIcon(id,slot,swatch){
     art+='<g transform="translate('+u+' '+v+')"><path fill="'+b+'" d="M0 0C-8 0 -4 -7 0 -1C1 -8 7 -3 1 0C8 1 3 7 0 1C-1 8 -7 3 0 0M0 0L-3 4L-2 4Z"/></g>';
    }
   }else if(id==='field_zip'){
-   for(const [u,v] of [[9,16],[35,15]]){
-    path('M'+u+' '+v+'l3 2 5 -3 -3 5 -3 -1Z','#253346');r(u+4,v+2,2,1.5,'#b44d2a');
-   }
-   r(23,12,2,12,'#b39967');
+   r(14,9,20,32,a);horse(20,19,b);
+   path('M4 19L11 24L13 21L6 16ZM44 19L37 24L35 21L42 16Z',b);
+   stroke('M14 25L17 40M34 25L31 40','#ff674a',1.8);
+   r(19,29,10,1,'#ffbb50');
   }
   if(Street.tees[id]){r(14,9,20,31,a);horse(20,19,b);r(13,37,22,1,b)}
   if(/vest|caddy|bib/.test(id)){r(13,13,8,24,b);r(27,13,8,24,b);}
@@ -14412,7 +14356,7 @@ function finish(out){
 function onImpact(){
  impactShared();
  const p=S.prev,lie=surf(p.x,p.z),y=H(p.x,p.z);S.hd=null;
- if(S.club===PUTTER)snd.putt();else snd.thwack();
+ snd.hit(CLUBS[S.club].id,S.lockP,lie,S.sim?.fault,S.pure);
  if(S.pure&&!RM&&S.club!==PUTTER)S.punch=.24*S.lockP;
  if(S.club!==PUTTER){if(lie==='bunker')FXD.sand(p.x,y,p.z,true);else if(S.pure)FXD.divot(p.x,y,p.z,lie);}
 }
@@ -16302,7 +16246,10 @@ function update(dt){
   if(S.club!==PUTTER&&s.land>0&&i>=s.land&&!s.heardLanding){
    s.heardLanding=true;
    const lie=surf(s.pts[3*s.land],s.pts[3*s.land+2]);
-   if(lie==='bunker')snd.thud();else if(lie!=='water')snd.bounce();
+   // Estimate descent over the final few samples before first contact.
+   const first=Math.max(0,s.land-4);
+   const descent=(s.pts[first*3+1]-s.pts[s.land*3+1])/((s.land-first)*SIMDT);
+   snd.land(lie,descent);
    if(!RM&&['bunker','fairway','rough','fringe'].includes(lie)){
     const n=s.land*3,x=s.pts[n],z=s.pts[n+2],sand=lie==='bunker';
     emit(sand?17:8,x,surfaceContact(x,z)+.06,z,{cols:sand?CL.sand:CL.turf,
@@ -19237,6 +19184,16 @@ function displayShots(dt){
   prev.rollScale=putt?PUTT_SCALE:1;
   if(below)v.y+=cupM.position.y;
   else if((!motion.end||t<motion.duration-.08)&&surf(v.x,v.z)!=='water')v.y=seatBall(v.x,v.z,v.y);
+  // Only the selected player gets an audible strike. Use the existing
+  // flight samples, including on replay, without changing the crew packet.
+  if(selected&&!view.hitSound&&t>0&&motion.path.length>=6){
+   view.hitSound=true;
+   if(t<.22){
+    const a=motion.path,club=CLUBS[motion.club];
+    const speed=Math.hypot(a[3]-a[0],a[4]-a[1],a[5]-a[2])/(1000*motion.step);
+    snd.hit(club.id,speed/(putt?9:club.v1),surf(a[0]/1000,a[2]/1000));
+   }
+  }
   if(selected&&route?.midway&&motion.cue&&!view.rideSound&&t>=motion.cue.t){
    view.rideSound=true;midwayFX(motion.cue.type,v.x,v.y,v.z);
   }

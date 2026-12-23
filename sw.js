@@ -1,5 +1,5 @@
 /* Dumb Luck Golf service worker - offline shell, never cache Supabase */
-const CACHE = 'dlg-golf-v307-quick3';
+const CACHE = 'dlg-golf-v308-lucky-break';
 // v8.20+: include the exact ?v= URLs index.html requests (cache-first lookups match the full URL incl. query)
 const PRECACHE = [
   './', './classic.html', './3d-test.html', './3d.html',
@@ -14,7 +14,7 @@ const PRECACHE = [
   './quick3/quick.js?v=307', './quick3/quick.css?v=307', './quick3/deck.webp',
   './quick3/afterhours.webp', './quick3/concretejungle.webp', './quick3/coralcliffs.webp',
   './quick3/countryclub.webp', './quick3/highroller.webp', './quick3/magnoliapines.webp', './quick3/unfairgrounds.webp',
-  './streetwear.js?v=306', './camo-angles.webp',
+  './streetwear.js?v=308', './golf-audio.js?v=308', './camo-angles.webp',
   './three.r160.min.js', './shop.html', './shop/catalog.js?v=1', './shop/catalog.js',
   './shop/collection.js', './shop/collection.css', './shop/camo-snapback-ig-720.webp?v=8102',
   './invitational.html',
