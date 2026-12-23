@@ -1,0 +1,585 @@
+// IDs are stable across game, test page, local locker and crew packets.
+export const items=[
+ ['field_zip','FIELD QUARTER ZIP','torso','exclusive','#efe4bf','#263647'],
+ ['bird_polo','BIRDIE POLO','torso','exclusive','#efe1b5','#1f5a41'],
+ ['cypress_polo','CYPRESS POLO','torso','exclusive','#232328','#eeebdd'],
+ ['field_visor','FIELD VISOR','head','exclusive','#edddaf','#ebddae'],
+ ['tour_low','TOUR LOWS','feet','exclusive','#faf8f1','#cfcbc3'],
+ ['carbon_low','TWO TONE LOWS','feet','exclusive','#f9f8f6','#222328'],
+ ['varsity_tee','LUCKY 18 JERSEY','torso','exclusive','#133c34','#f6d08b'],
+ ['night_tee','NIGHT SHIFT TEE','torso','exclusive','#242433','#e47748'],
+ ['bone_tee','CLUB SCRIPT TEE','torso','exclusive','#ebddc2','#215244'],
+ ['canvas_bucket','SANDSTONE BUCKET','head','exclusive','#dcc7a1','#1c473d'],
+ ['ink_bucket','INK BUCKET','head','exclusive','#262635','#e9c194'],
+ ['pine_bucket','PINE BUCKET','head','exclusive','#143d34','#f7d482'],
+ ['block_90','SMOKE 96','face','exclusive','#191a21','#517971'],
+ ['ice_90','ICE WRAP','face','exclusive','#f2e7cb','#335280'],
+ ['amber_90','AMBER 92','face','exclusive','#532817','#e7823f'],
+ ['gum_low','PINE COURTS','feet','exclusive','#e9e5d6','#134838'],
+ ['ink_low','ASPHALT LOWS','feet','exclusive','#242632','#e7a265'],
+ ['bone_low','BONE RUNNERS','feet','exclusive','#f1e9db','#a59483']
+];
+export const cuts={
+ field_zip:{topFit:2,pantFit:2},bird_polo:{topFit:0,pantFit:2},cypress_polo:{topFit:1,pantFit:1},
+ varsity_tee:{topFit:2,pantFit:2},night_tee:{topFit:2,pantFit:1},bone_tee:{topFit:1,pantFit:2}
+};
+export const looks=[
+ ['Field Zip','field_zip','field_visor',null,11,0],
+ ['Birdie','bird_polo','field_visor',null,11,0],
+ ['Cypress','cypress_polo','camo_hat',null,12,0],
+ ['Varsity','varsity_tee','camo_hat','block_90',2,0],
+ ['Night Shift','night_tee','ink_bucket','ice_90',4,1],
+ ['Clubhouse 92','bone_tee','pine_bucket','amber_90',0,0]
+];
+export const trim={'Field Zip':['tour_low'],Birdie:['tour_low'],Cypress:['carbon_low'],'Varsity':['gum_low'],'Night Shift':['ink_low'],'Clubhouse 92':['bone_low']};
+export const tees=Object.fromEntries(items.filter(r=>r[0].endsWith('_tee')).map(([id,,,,body,cuff])=>[id,{body,cuff,collar:body,sleeve:body,custom:true,tee:true}]));
+const script=()=>new Path2D(document.querySelector('#dlgScript path').getAttribute('d'));
+export function shirtPrint(id,kit,back,art,crest){
+ return art(448,576,(x,path,spot)=>{
+  const varsity=id==='varsity_tee',bone=id==='bone_tee',cream='#fdf0d0';
+  const ink=kit.cuff;
+  x.fillStyle=kit.body;x.fillRect(0,0,448,576);
+  if(back){x.translate(448,0);x.scale(-1,1)}
+  const type=(t,y,h,color,max=302)=>{
+   x.textAlign='center';x.font='1000 '+h+'px Arial, sans-serif';x.fillStyle=color;x.fillText(t,224,y,max);
+  };
+  function mark(u,v,w,c){
+   x.save();x.translate(u,v);x.scale(w/624,w/624);x.fillStyle=c;x.fill(script());x.restore();
+  }
+  if(varsity){
+   type(back?'LUCKY':'DUMB LUCK',161,back?42:39,cream,272);
+   x.lineJoin='round';x.lineWidth=13;
+   for(const d of ['M143 213 L179 186 H204 V382 H160 V240 L143 250Z','M240 186H306L327 207V256L304 278L327 296V361L305 382H240L216 361V296L238 278L216 256V207ZM258 222V261H285V222ZM258 298V346H285V298Z']){
+    path(cream,d,kit.body,15);path(kit.body,d,ink,8);path(cream,d,kit.body,4);
+   }
+   type('G  O  L  F',425,20,ink);
+   for(const side of [-1,1]){x.fillStyle=ink;x.fillRect(224+side*86-26,416,52,3)}
+  }else if(back){
+   if(bone){
+    crest(x,224,147,.076,ink);mark(74,190,302,ink);
+    type('G  O  L  F    C  L  U  B',440,16,ink);
+   }else{
+    // A sunset behind a striped fairway on the back print.
+    x.save();x.beginPath();x.arc(224,269,135,0,Math.PI*2);x.clip();
+    const sunset=x.createLinearGradient(0,137,0,351);
+    sunset.addColorStop(0,'#fcd790');sunset.addColorStop(.6,'#f27147');sunset.addColorStop(1,'#c15172');
+    x.fillStyle=sunset;x.fillRect(80,130,288,290);spot(227,248,50,cream);
+    path('#332937','M74 249L134 215L196 267L262 244L325 206L372 227V430H74Z');
+    path('#7bb3a6','M60 251Q225 310 378 248V432H60Z');
+    path('#24363a','M100 406Q106 353 218 316Q266 295 205 284Q345 301 256 334Q189 356 191 420Z');
+    for(let y=272;y<406;y+=17){x.fillStyle=kit.body;x.fillRect(80,y,297,2.8)}
+    path(cream,'M224 304V205L280 221L228 237V304Z');x.restore();
+    type('NIGHT SHIFT',145,35,cream,267);type('D U M B   L U C K   G O L F',450,17,cream);
+   }
+  }else if(bone){
+   mark(95,167,258,ink);type('G   O   L   F',372,17,ink);
+  }else{
+   crest(x,139,184,.095,ink);
+   x.save();x.translate(-85,0);type('D L G',230,14,cream);x.restore();
+  }
+  x.setLineDash([3,2]);path(null,'M1 553H447 M1 558H447 M18 60 Q64 159 24 299 M430 60 Q384 159 424 299','#fff8ea4a',1.6);
+  if(!back){x.fillStyle=bone?'#20493d':cream;x.fillRect(80,517,43,21);crest(x,101,527,.027,kit.body)}
+  for(let i=0;i<576;i+=3){x.fillStyle=i%2?'#ffffff06':'#00000008';x.fillRect(0,i,448,1)}
+ });
+}
+
+// Keep the cloth design attached to each knee and cuff as the rig flexes.
+// Texture wraps from inseam to inseam. The sides share a mirrored pattern.
+export function twill(art,baggy,dress){
+ return art(dress?768:384,640,(x,path,spot)=>{
+  x.fillStyle='#faf8f2';x.fillRect(0,0,384,640);
+  for(let j=-640;j<384;j+=5)path(null,'M'+j+' 0l640 640','#0000000a',1.6);
+  path(null,'M192 0 V640 M58 600 H325 M58 605 H325','#0000004d',5);
+  x.setLineDash([4,3]);path(null,'M188 0V640M196 0V640M0 598H384M0 604H384','#ffffffc0',2);x.setLineDash([]);
+  path(null,'M184 178L118 84 M257 109H345V180L302 193L257 180Z','#12121248',4);
+  x.setLineDash([4,2]);path(null,'M181 178L115 85 M261 116H341V177L302 188L261 177Z','#ffffffe5',2);x.setLineDash([]);
+  if(dress){
+   // Twin front pleats taper away down the thigh. Outside calf script.
+   for(const i of [79,105]){
+    path('#00000023','M'+i+' 0l6 169 6 -169Z');
+    path('#ffffff6c','M'+(i+13)+' 0l-1 139 7 -139Z');
+   }
+   path(null,'M0 630H384','#00000024',3);
+   // The pocket and pleats mirror, but the lettering must read forward
+   // from both sides. Pack both legs onto a single material.
+   x.drawImage(x.canvas,0,0,384,640,384,0,384,640);
+   for(let i=0;i<2;i++){
+    x.save();x.translate(197+i*384,527);x.scale(i?-1:1,1);
+    x.rotate(-Math.PI/2);x.scale(.161,.142);x.translate(-312,-195);
+    x.fillStyle='#2b2822';x.fill(script());x.restore();
+   }
+  }else if(baggy){
+   path('#00000047','M128 211H255L258 323L242 338H142L127 324Z');
+   path('#edeae4','M131 210H252L249 317L237 330H145L132 319Z');
+   path('#d3d1cc','M176 232H208L205 329H180Z');
+   path('#fbfaf4','M181 232H203V329H181Z');
+   path('#00000047','M126 216H255V244L191 257L126 243Z');
+   path('#f6f4ef','M125 206H256V235L191 249L125 235Z');
+   x.setLineDash([4,2]);path(null,'M130 210H250V232L191 244L130 232Z M138 242V316L148 324H235L244 315V241','#99958c',1.8);
+   for(const u of [146,233])spot(u,225,4,'#62605c');
+  }
+ });
+}
+
+export function shoes(art,a,b,wing,id){
+ return art(448,176,(x,path,spot)=>{
+  x.fillStyle=a;x.fillRect(0,0,448,176);
+  if(id==='tour_low'||id==='carbon_low'){
+   const dark=id==='carbon_low';
+   path('#eeece5','M0 27H116L145 147L192 163H0Z');
+   path(b,'M0 0H128L139 54L102 60L78 35H0ZM44 157L119 67L176 53L117 137L142 157Z');
+   path(dark?'#37373b':'#dddcd6','M154 144L220 41L240 44L208 138ZM218 141L267 47L278 62L264 139Z');
+   path(null,'M0 55H78L95 73L66 115M316 152Q320 90 449 123M0 149H448','#b8b9b7',3);
+   x.setLineDash([3,3]);path(null,'M0 49H87L102 71L67 127M322 154Q325 98 449 131M0 145H448','#8e9296',1.6);
+   for(let i=0;i<9;i++)for(let j=0;j<3;j++)spot(344+i*12,68+j*13+i*1.5,2.3,'#acaaa6');
+   return;
+  }
+  path('#00000020','M0 14H104L177 112L304 31L340 64L290 152H0Z');
+  path(b,'M0 0H104L117 53L96 92L140 151H0Z');
+  path(a,'M0 58H84L89 83H0Z');
+  path(b,'M75 146L155 99L278 47L292 66L203 130L159 151H109Z');
+  path('#00000042','M205 145L302 67L328 98L299 151Z');
+  path(b,'M257 151L331 85Q351 118 448 107V157Z');
+  path('#ffffff90','M114 137L242 76L199 104L143 136Z');
+  path('#12171b','M0 159H448V176H0Z');
+  x.setLineDash([4,3]);path(null,'M0 150H448M0 145H448M0 64H76L80 78H0 M278 137L330 94Q380 123 448 114', '#fff9e6c4',2);
+  for(let j=0;j<7;j++)spot(195+j*16,24+j*6,4,'#1b2027');
+  for(let j=0;j<(wing?18:8);j++)spot(363+j*6,93-j%2*8,2.3,'#25232177');
+ });
+}
+
+// Dimensions in head space. Shape each model around the same nose and
+// ear anchors. All parts use vertex colours so they batch with the head.
+export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
+ const round=id==='copper_shades'||id==='tide_shades';
+ const shield=id==='ski_shades'||id==='race_shades';
+ const ice=id==='ice_90',amber=id==='amber_90',block=id==='block_90';
+ const club=id==='clubhouse_shades',chunky=block||amber||ice;
+ const gold=amber||block||round||id==='dlg_shades'||id==='icon_shades';
+ const frame=new THREE.Color(rim),lens=new THREE.Color(glass);
+ const metal=gold?0xe5bd78:0xc5d5dc,edge=new THREE.Color(metal);
+ const sky=new THREE.Color(id==='race_shades'?0xffb63b:amber?0xffdda2:0xc6e6ee);
+ const [cx,w,h,power,bevel]=round?[.056,.041,.039,1,.0036]:
+  shield?[0,.121,.034,.55,.0045]:
+  block?[.063,.054,.030,.39,.0065]:
+  amber?[.062,.052,.029,.52,.0055]:
+  ice?[.064,.055,.028,.79,.006]:
+  club?[.062,.054,.03,.85,.005]:[.062,.054,.025,.62,.004];
+ const arc=round?1.6:shield||ice?2.96:2.45;
+ const depth=z=>.142-arc*z*z;
+ // Treat the large one-piece shields as a single curved window with a
+ // nose cutout. Tilt the other lenses back slightly along the cheeks.
+ function at(u,v,yoff,side){
+  const z=(cx+u*w)*side;
+  const notch=shield?.023*Math.exp(-((z/.021)**2))*(1-v)*.5:0;
+  const y=h*v+notch+(round?-.002:shield?.003*u*u:.004*u-.001);
+  return [depth(z)+y*.075+yoff,y,z];
+ }
+ const move=(base,n)=>base.clone().multiplyScalar(n);
+ const pow=x=>Math.sign(x)*Math.abs(x)**power;
+ const metalRim=id==='dlg_shades'||id==='icon_shades';
+ // Roll a polished front lip into a darker inner rim and an opaque back.
+ for(const side of shield?[1]:[-1,1]){
+  const pts=[],colors=[],ix=[];
+  function point(xyz,c){pts.push(...xyz);colors.push(c.r,c.g,c.b)}
+  function quad(a,b,c,d){
+   if(side>0)ix.push(a,b,c,b,d,c);else ix.push(a,c,b,b,c,d);
+  }
+  const base=shield?64:36;
+  const rimProfile=[
+   [0,-.003,.48],[0,.003,.8],[.23,.005,1.22],[.74,.005,1],[1,.002,1.18],
+   [1,round?-.004:-.009,.71],[.86,round?-.005:-.010,.42],[0,-.005,.56],[0,-.003,.48]
+  ];
+  for(const [j,[r,d,k]] of rimProfile.entries()){
+   for(let i=0;i<base;i++){
+    const a=2*Math.PI*i/base;
+    const u=pow(Math.cos(a))*(1-(1-r)*bevel/w),v=pow(Math.sin(a))*(1-(1-r)*bevel/h);
+    const c=move(metalRim&&v>.5&&j===2?edge:frame,k);
+    if(j===2||j===4)c.lerp(sky,(j===2?.033:.065)*Math.max(0,v));
+    point(at(u,v,d,side),c);
+    if(j){
+     const l=j*base+i,n=j*base+(i+1)%base;
+     quad(l-base,n-base,l,n);
+    }
+   }
+  }
+  // Sample the tint across horizontal strips. A continuous horizon and
+  // a faint sky reflection avoid the radial spikes of a triangle fan.
+  const cuts=[-1,-.88,-.68,-.36,-.12,.015,.06,.23,.44,.62,.77,.89,1];
+  const cols=shield?36:16;
+  for(const [j,v] of cuts.entries()){
+   const span=Math.max(0,1-Math.abs(v)**(2/power))**(power/2);
+   for(let i=0;i<=cols;i++){
+    const u=span*(2*i/cols-1),k=pts.length/3;
+    const y=v+.16*(1-u*u)*(1-v*v)*u*side;
+    const c=move(lens,(amber?.44:1)*(.18+.17*(1-v)+.37*(1-v*v)));
+    if(v>.02)c.lerp(sky,(shield?.62:round?.17:.19)*(.5+.5*Math.sin(Math.PI*v)));
+    const shine=Math.max(0,1-Math.abs(u*side-.47*y+.47)/.215);
+    c.lerp(sky,shine*shine*Math.max(0,1-2.3*Math.abs(v-.47))*.45);
+    point(at(u*(1-(bevel-.0014)/w),y*(1-(bevel-.0014)/h),.001-.003*v*v,side),c);
+    if(i&&j)quad(k-cols-2,k-1,k-cols-1,k);
+   }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(ix);geo.computeVertexNormals();
+  const obj=mesh(parent,0xffffff,geo);
+  obj.material.vertexColors=true;obj.material.flatShading=false;
+ }
+ if(!shield){
+  const reach=cx-w+bevel*.45;
+  const path=new THREE.CatmullRomCurve3([-1,-.6,0,.6,1].map(t=>
+   new THREE.Vector3(.139-.003*t*t,.014-.005*t*t,reach*t)));
+  mesh(parent,rim,new THREE.TubeGeometry(path,10,round?.0028:chunky?.0053:.0041,8));
+ }
+ for(const s of [-1,1]){
+  // Hinge, taper and hooked ear tip. The endpoint stays behind the
+  // pinna on every build, including when the head turns in the cart.
+  const z0=cx+w-.002,x0=depth(z0)-.003,y0=round?.007:.011;
+  const thick=round?.004:chunky?.009:.007;
+  const stations=[[x0+.001,y0,z0,.87],[x0-.009,y0,.123,1],
+   [.077,.012,.126,1],[.042,.014,.126,.80],[.011,.016,.125,.52],
+   [-.012,.016,.123,.49],[-.029,.009,.121,.54],[-.04,-.011,.119,.42],[-.043,-.014,.119,.18]];
+  const xyz=[],idx=[];
+  for(const [j,[x,y,z,r]] of stations.entries()){
+   for(let i=0;i<8;i++){
+    const a=Math.PI*(i+.5)/4;
+    xyz.push(x,y+r*thick*1.08*Math.cos(a),(z+(round?.002:.004)*Math.sin(a))*s);
+    if(j){
+     const k=j*8+i,n=j*8+(i+1)%8;
+     idx.push(k-8,k,n-8,k,n,n-8);
+    }
+   }
+  }
+  if(s<0)idx.reverse();
+  const arm=new THREE.BufferGeometry();
+  arm.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  arm.setIndex(idx);arm.computeVertexNormals();
+  mesh(parent,rim,arm);
+  const pivot=round?.003:.004;
+  egg(parent,metal,x0-.01,y0,.127*s,pivot,pivot,.0016);
+  if(!round){
+   box(parent,metal,.075,.013,.130*s,.018,.0026,.0013);
+   const pin=at(.943,.29,.0052,s);
+   egg(parent,metal,...pin,.0017,.0019,.002);
+  }else{
+   egg(parent,0xceb393,.132,-.004,.014*s,.004,.009,.003);
+  }
+ }
+}
+
+let sources;
+function camoPrint(art){
+ // The original product photo provides lettering and bill. The three
+ // other projections are from the side and rear frames of the shop spin.
+ sources??=['./shop/camo-snapback-ig-720.webp?v=8102','./camo-angles.webp'].map(src=>{
+  const img=new Image();img.src=src;return img;
+ });
+ const map=art(1656,864,x=>{x.fillStyle='#443e33';x.fillRect(0,0,1656,864)});
+ sources.forEach((img,i)=>{
+  const apply=()=>{
+   // Match the sides from the brighter spin to the deep woodland tones of
+   // the product shot. Retain the saturated orange of the embroidery.
+   const x=map.image.getContext('2d');
+   x.drawImage(img,0,i?528:0);
+   if(i){
+    x.save();x.globalCompositeOperation='multiply';
+    x.fillStyle='#967c69';x.fillRect(0,528,1656,336);x.restore();
+   }
+   map.needsUpdate=true;
+  };
+  if(img.naturalWidth)apply();else img.addEventListener('load',apply,{once:true});
+ });
+ return map;
+}
+// Fit inside the golfer's head transform so build, gaze and swing all
+// share one seat. Extra volume belongs outside the band, at the nape.
+export function seatHat(node,id,profile,hair,frames){
+ const lift=frames?.009:0,full=hair===5?1:hair===4?.53:0;
+ const room=full*.024-(hair===0?.018:0);
+ const fit=(y,xScale,height,width)=>{
+  node.position.set(-.012,y+.003*full,0);
+  node.scale.set(xScale+room*.7,height,width+room);
+ };
+ if(id==='camo_hat')fit(.059+lift,.956,.899,.889);
+ else if(profile.visor)fit(.071+lift,.953,1,.888);
+ else if(profile.cap)fit(.052+lift,.968,.931,.89);
+ else if(id.endsWith('_bucket'))fit(.062+lift,.952,1,.887);
+ else if('straw' in profile)fit(.042+lift,.923,.886,.861);
+ else if(profile.knit)fit(.065+lift,.922,1,.843);
+}
+
+// The front is taller than the strap on a visor. Sweep the bottom edge
+// down behind the ears, even when the bill is worn facing backwards.
+export function cap(node,visor,reverse,map,pipe,brim,lip,rope,{THREE,mesh,egg}){
+ const rows=visor?[[-.027,.15,.149,0,1],[.006,.15,.15,0,.855],[.036,.145,.145,-.001,.73]]:
+  [[-.008,.15,.148,0,1],[.008,.152,.15,0,.914],[.054,.151,.147,-.001,.66],
+   [.083,.143,.141,-.004,.50],[.107,.126,.126,-.008,.36],[.126,.098,.101,-.011,.24],
+   [.137,.061,.064,-.013,.115],[.141,.014,.016,-.014,0]];
+ const profile=([h,rx,rz,dx,q],a)=>{
+  const c=Math.cos(a),s=Math.sin(a);
+  const rise=(reverse?-1:1)*.013*c*q;
+  const trim=visor?.033*(1-Math.max(0,c)**2)*(1-q)/.27:0;
+  return [dx+rx*c*(1+.076*s*s),h+rise-trim,rz*s];
+ };
+ function surface(color,lines,segments,point,texture){
+  const vertices=[],indices=[],uv=[];
+  for(let j=0;j<lines;j++)for(let i=0;i<=segments;i++){
+   const t=i/segments,k=vertices.length/3,a=(2*t-1)*Math.PI;
+   vertices.push(...point(j,a,t));
+   if(texture)uv.push(1-t,1-rows[j][4]);
+   if(i&&j)indices.push(k-segments-2,k-1,k-segments-1,k-1,k,k-segments-1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const panel=mesh(node,color,geo);
+  panel.material.flatShading=false;
+  if(texture){
+   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+   panel.material.map=texture;
+  }
+ }
+ surface(0xffffff,rows.length,48,(j,a)=>{
+  const [x,y,z]=profile(rows[j],a);
+  const seam=visor?1:1-.007*Math.cos(3*a)**24*Math.sin(j*Math.PI/8);
+  return [x*seam,y,z*seam];
+ },map);
+ if(!visor)egg(node,pipe,-.014,.142,0,.017,.008,.017);
+ // Rolled edges turn inward to meet the hairline. Keep the visor open.
+ const hem=(row,sign)=>surface(pipe,4,48,(j,a)=>{
+  if(sign<0)j=3-j;
+  const [x,y,z]=profile(row,a),r=[.84,.994,1.006,1.006][j];
+  return [r*x,y+sign*[-.002,-.003,-.001,.004][j],r*z];
+ });
+ hem(rows[0],1);
+ if(visor)hem(rows.at(-1),-1);
+ const under=new THREE.Color(brim).multiplyScalar(.48);
+ // Stitch the bill into the same oval as the band. Arch it across the
+ // eyes and roll the outside corners down without a kicked-up tip.
+ function strip(from,to,color){
+  surface(color,2,40,(j,a,t)=>{
+   const [r,h]=j?from:to,u=2*t-1;
+   const [x,y,z]=profile(rows[0],1.16*u);
+   const side=Math.sin(u*Math.PI/2),span=Math.max(0,Math.cos(u*Math.PI/2))**.7;
+   return [x*.96*(1-r)+(.061+.194*span)*r,
+    y+.009+h-.005*side*side-r*(.023+.011*side*side)*span,
+    z*.98*(1-r)+.139*side*r];
+  });
+ }
+ strip([0,0],[.986,0],brim);strip([.986,0],[1,-.002],lip);
+ strip([1,-.002],[1,-.006],brim);strip([1,-.006],[.987,-.009],under);
+ strip([.987,-.009],[0,-.009],under);
+ for(const u of [.74,.825,.91])strip([u,.0008],[u+.012,.0008],new THREE.Color(brim).multiplyScalar(1.62));
+ if(rope!=null){
+  const pts=[];
+  for(let i=-14;i<=14;i++){
+   const a=i*.091,[x,y,z]=profile(rows[1],a);
+   pts.push(new THREE.Vector3(x*1.023,y+.007-.005*Math.cos(a),z*1.023));
+  }
+  mesh(node,rope,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),32,.005,6),0,0,0);
+ }
+}
+
+export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
+ const camo=id==='camo_hat',band=camo?'#24211f':d.a,thread=camo?'#625441':d.b;
+ const map=camo?camoPrint(art):art(1024,256,(x,path,spot)=>{
+  x.fillStyle=d.a;x.fillRect(0,0,1024,256);
+  for(let i=0;i<256;i+=3){x.fillStyle='#0000000b';x.fillRect(0,i,1024,1)}
+  for(let i=0;i<1024;i+=256){
+   x.setLineDash([4,3]);path(null,'M'+(i+128)+' 0V256m5 -256V256','#ffffff63',1.3);x.setLineDash([]);
+   for(const u of [i+110,i+151]){spot(u,108,6,'#f2e1bbb0');spot(u,108,4,'#131410')}
+  }
+  path('#0000001f','M0 204H1024V250H0Z');
+  x.setLineDash([4,2]);path(null,'M0 206H1024M0 242H1024M0 61H1024','#fff9e395',2);x.setLineDash([]);
+  x.fillStyle=d.b;x.fillRect(462,101,100,91);x.fillStyle=d.a;x.fillRect(465,104,94,85);
+  crest(x,512,147,.105,d.b);
+ });
+ // Structural panel seams, crown profile, and separate top and underside
+ // of the bill. Angle zero points forward along the golfer's local X axis.
+ function cloth(rows,n,point,color,tex){
+  const vertices=[],uv=[],ix=[];
+  for(let i=0;i<rows;i++)for(let j=0;j<=n;j++){
+   const [x,y,z,u,v]=point(i,j/n),k=vertices.length/3;
+   vertices.push(x,y,z);uv.push(u,1-v);
+   if(i&&j)ix.push(k-n-2,k-1,k-n-1,k-1,k,k-n-1);
+  }
+  const geo=new THREE.BufferGeometry();geo.setIndex(ix);
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const obj=mesh(node,color,geo);obj.material.side=THREE.DoubleSide;
+  obj.material.flatShading=false;if(tex)obj.material.map=tex;
+  if(camo&&tex){
+   obj.material.color.setRGB(.86,.81,.75);
+   obj.material.userData.playerFill='fabric';
+  }
+ }
+ const crown=camo?[
+  [-.014,.154,.148,1],[-.004,.155,.15,.956],[.033,.156,.15,.73],[.069,.154,.147,.50],
+  [.097,.147,.138,.326],[.118,.13,.123,.186],[.133,.096,.094,.102],[.142,.056,.054,.043],[.146,.022,.022,.011],[.146,0,0,0]
+ ]:[[-.01,.158,.153,1],[.017,.155,.15,.87],[.088,.142,.138,.36],[.105,.138,.134,.26],[.112,.135,.131,.225],[.114,.121,.118,.18],[.11,0,0,0]];
+ const sectors=camo?4:1;
+ for(let sector=0;sector<sectors;sector++){
+  cloth(crown.length,camo?18:56,(i,t)=>{
+   const [h,rx,rz,q]=crown[i],a=camo?(sector+t-.5)*Math.PI/2:(t-.5)*2*Math.PI;
+   const c=Math.cos(a),s=Math.sin(a);
+   const rear=camo&&sector===2;
+   const radius=Math.max(0,1-(s/.465)**2);
+   const arch=rear?.064*Math.sqrt(radius)*q**2:0;
+   const x=rx*c-.009*(1-q)+(camo?.012:0)*Math.max(0,c)**2*Math.sin(q*Math.PI),z=rz*s;
+   const y=h+arch+(camo?.015:.009)*c*q;
+   if(!camo)return [x,y,z,1-t,q];
+   const f=1-q;
+   let u,v;
+   if(!sector){u=357-343*s*(1-.29*f**5);v=13+q*(332-27*s*s)}
+   else if(sector===1){u=225+171*c*(1-.43*f**4);v=528+25+q*(224-18*c)}
+   else if(sector===3){u=1104+309-170*c*(1-.47*f**4);v=528+27+q*(209-8*c)}
+   else{u=552+270+181*s*(1-.57*f**5);v=528+19+q*(207-134*Math.sqrt(radius)*q)}
+   return [x,y,z,u/1656,v/864];
+  },0xffffff,map);
+ }
+ if(camo){
+  egg(node,0x37372a,-.009,.146,0,.014,.006,.014);
+  // A turned edge follows the brow before dipping behind both ears.
+  cloth(2,52,(i,t)=>{
+   const a=(t-.5)*5.30;
+   return [.154*Math.cos(a),-.014+.015*Math.cos(a)+.003*i,.148*Math.sin(a),0,0];
+  },0x251d17);
+  for(const side of [-1,1]){
+   const hole=side*.141;
+   egg(node,0x735d43,.01,.085,hole,.009,.009,.002);
+   egg(node,0x14120f,.01,.085,hole+side*.002,.005,.005,.002);
+  }
+  // Snap strip follows the back curve. Leave the opening clear for hair.
+  for(let j=-3;j<=3;j++){
+   const z=j*.02,x=-.157+z*z*3.4;
+   box(node,0x17191e,x,-.017,z,.008,.023,.022).rotation.y=-z*6.5;
+   egg(node,0x050609,x-.004,-.017,z,.002,.0035,.0035);
+  }
+  const bill=(r,t,h)=>{
+   const s=Math.sin(t*Math.PI-Math.PI/2),k=Math.cos(t*Math.PI-Math.PI/2)**.68;
+   const a=(t-.5)*2.32;
+   const x=.15*Math.cos(a)*(1-r)+(.067+.192*k)*r;
+   const z=.145*Math.sin(a)*(1-r)+.145*r*s;
+   const y=.005-.009*s*s-r*(.022+.009*s*s)*k+h;
+   const u=357-(248+39*r)*s,v=357-25*s*s+(151-28*s*s)*r;
+   return [x,y,z,u/1656,v/864];
+  };
+  cloth(8,36,(i,t)=>bill(i/7,t,0),0xffffff,map);
+  cloth(4,36,(i,t)=>bill([1,1,.84,0][i],t,i?-.008:0),0x302b25);
+ }else{
+  const brim=(r,t,h)=>{
+   const a=t*Math.PI*2,edge=Math.cos(a)*.009+Math.sin(3*a+.3)*.005;
+   return [(.154+.071*r)*Math.cos(a),-.003+.009*Math.cos(a)+r*(edge-.036)+h,(.15+.065*r)*Math.sin(a),0,0];
+  };
+  cloth(5,56,(i,t)=>brim([0,.85,1,1,0][i],t,i>2?-.007:0),band);
+  for(let j=1;j<=5;j++)cloth(2,56,(i,t)=>brim(.163*j+i*.018,t,.0009),new THREE.Color(band).multiplyScalar(1.32));
+  cloth(2,56,(i,t)=>brim(1.003,t,-.0006-i*.006),thread);
+ }
+}
+
+// The print wraps both sleeves. Vary the flight, pose and markings of
+// each bird, and repeat across the fabric seam without an empty strip.
+function flock(ctx,path,spot,w,h,cols,rows){
+ const ink='#18202a',milk='#fbf5dc';
+ for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+  const j=row*cols+col;
+  const color=['#ad371e','#223453','#976035','#d89037','#25434b','#34354a','#933128'][j%7];
+  const scale=Math.min(w/cols,h/rows)/108*(.90+.15*Math.sin(j*7));
+  const x=(col+.26+.5*(row%2)+.112*Math.sin(j*5))*w/cols,y=(row+.5+.13*Math.sin(j*16))*h/rows;
+  for(const copy of [0,x<w/2?w:-w]){
+   if(copy&&x>53*scale&&w-x>53*scale)continue;
+   ctx.save();ctx.translate(x+copy,y);ctx.rotate(.73*Math.cos(17*j)-.25);ctx.scale((j%3===1?-1:1)*scale,scale);
+   path(ink,'M-9 10L-51 17L-42 10L-54 5L-10 1Z');
+   path(ink,'M-29 5Q-14 -11 9 -10L17 -17Q27 -22 32 -8L45 -4L31 -2Q18 28 -9 15Z');
+   path(color,'M-16 9Q6 -6 28 -2Q14 26 -16 9Z');
+   path(milk,'M15 -9L30 -7L28 -3Q18 -2 15 -9Z');
+   spot(26,-12,2,milk);spot(26,-12,.9,ink);
+   if(j%3!==1){
+    path(ink,'M13 -1Q4 -27 -30 -44L-22 -32L-32 -37L-22 -23L-29 -27L-17 -13L-20 -14L-9 1Z');
+    path(color,'M10 -4Q-5 -23 -23 -32Q-10 -11 -12 -11L-5 -2Z');
+    path(ink,'M5 3Q-7 16 -37 35L-33 27L-43 30L-29 19L-41 21L-14 2Z');
+    path(milk,'M-28 23L-5 3L0 3Z');
+   }else{
+    path(ink,'M12 1Q-6 -14 -39 2Q-5 15 12 1Z');
+    path(milk,'M-28 2L-6 -4L4 -1L-15 1Z');
+    path(null,'M-6 16L-10 26L-4 27M2 16L1 25L8 24',ink,2);
+   }
+   ctx.restore();
+  }
+ }
+}
+// A staggered repeat. The flecks and the folded half of each leaf are
+// painted into the map once, with no extra geometry per player or frame.
+function cloverPrint(ctx,path,spot,w,h,sleeve){
+ const cols=sleeve?6:5,rows=sleeve?2:6;
+ const colors=['#174b39','#407654','#315f42','#215741','#67874e'];
+ const leaf='M0 0C-4 -3 -20 -14 -18 -24C-16 -34 -5 -35 0 -28C6 -36 17 -33 18 -24C19 -14 5 -3 0 0Z';
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const j=r*cols+c;
+  const x=(c+(r%2?.92:.42)+.049*Math.sin(j*17))*w/cols;
+  const y=(r+.54+.067*Math.cos(j*8))*h/rows;
+  const scale=(sleeve?.89:.90)*(.97+.115*Math.sin(7*j));
+  // Leave the placket clear.
+  if(!sleeve&&r<2&&Math.abs(x-w/2)<45)continue;
+  for(let copy=0;copy<=(x>w-43?1:0);copy++){
+   ctx.save();ctx.translate(x-w*copy,y);
+   ctx.rotate(.64*Math.cos(j*5.75)-.21);ctx.scale(scale,scale);
+   const ink=colors[(3*j+r)%colors.length];
+   path(null,'M0 0Q-5 24 -23 32',ink,3.7);
+   ctx.rotate(.77);
+   for(let k=0;k<4;k++){
+    path(ink,leaf);
+    path('#f8ebb436','M0 -3Q-9 -11 -14 -20Q-17 -30 -6 -30L0 -26Z');
+    path(null,'M0 -2L0 -20','#12382677',1.55);
+    ctx.rotate(Math.PI/2);
+   }
+   spot(0,0,2.8,'#dfb353');
+   ctx.restore();
+  }
+  if(!sleeve&&j%3===0){
+   ctx.save();ctx.translate(x+54,y+33);
+   path('#bb8739','M0 -11Q1 -1 8 0Q1 1 0 11Q-1 1 -8 0Q-1 -1 0 -11Z');
+   ctx.restore();
+  }
+ }
+}
+export const tailoring={
+ field_zip:{body:'#efe4bf',sleeve:'#e9d59e',collar:'#f2e7c8',cuff:'#cdb989',print:'flock',halfZip:true,custom:true},
+ bird_polo:{body:'#efe1b5',sleeve:'#efe1b5',collar:'#f1e3b9',cuff:'#1b533e',print:'clover',custom:true},
+ cypress_polo:{body:'#232328',sleeve:'#222227',collar:'#1c1b20',cuff:'#353539',custom:true}
+};
+export function fieldCloth(kit,art,crest,back,sleeve=false){
+ const w=576,h=sleeve?252:672;
+ return art(w,h,(x,path,spot)=>{
+  x.fillStyle=sleeve?kit.sleeve:kit.body;x.fillRect(0,0,w,h);
+  if(back){x.translate(w,0);x.scale(-1,1)}
+  if(kit.print==='flock'&&sleeve)flock(x,path,spot,w,h,5,2);
+  if(kit.print==='clover')cloverPrint(x,path,spot,w,h,sleeve);
+  if(!kit.print&&!back){
+   for(let i=0;i<14;i++){
+    x.fillStyle=i%4===0?'#656568':'#39393e';x.fillRect(0,115+i*28,w,i%4===0?3:2);
+   }
+  }
+  if(kit.halfZip&&!sleeve){
+   path(null,'M0 345Q291 350 576 345','#bcae86',3);
+   path(null,'M0 349Q291 354 576 349','#fff7d7',2);
+   if(!back){
+    x.fillStyle='#dac99e';x.fillRect(274,72,28,191);
+    x.fillStyle='#f7efd2';x.fillRect(278,72,20,188);
+    x.setLineDash([3,2]);path(null,'M288 75V258','#9c8f6d',4);x.setLineDash([]);
+    x.fillStyle='#635f4d';x.fillRect(281,128,14,16);x.fillRect(287,138,5,22);
+    crest(x,288,304,.044,'#574f3c');
+   }
+  }
+  if(!sleeve&&(kit.halfZip||!kit.print)){
+   const ink=kit.halfZip?'#203042':'#efe7d8';
+   if(!back){
+    x.save();x.translate(89,121);x.scale(.169,.169);x.fillStyle=ink;x.fill(script());x.restore();
+   }else crest(x,w/2,89,.034,ink);
+  }
+  for(let y=0;y<h;y+=4){x.fillStyle='#21212108';x.fillRect(0,y,w,1)}
+  x.setLineDash([3,4]);path(null,'M0 '+(h-22)+'h'+w+'M0 '+(h-17)+'h'+w,'#fffcf1a0',1.7);
+ });
+}
