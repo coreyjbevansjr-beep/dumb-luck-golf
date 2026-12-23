@@ -2388,7 +2388,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  }catch(e){}
 })();
 </script>
-<link rel="stylesheet" href="round-menu.css?v=1">
+<link rel="stylesheet" href="round-menu.css?v=2">
 </head><body class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
@@ -2637,10 +2637,12 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <div class="cdock"><div><button class="cb gp" id="cL" aria-label="Steer left" aria-description="Double-tap to drift" title="Steer left. Double-tap to drift. Hold the second tap for a longer drift." aria-keyshortcuts="ArrowLeft A"><b>&#9664;&#xFE0E;</b><small>STEER</small></button><button class="cb gp" id="cR" aria-label="Steer right" aria-description="Double-tap to drift" title="Steer right. Double-tap to drift. Hold the second tap for a longer drift." aria-keyshortcuts="ArrowRight D"><b>&#9654;&#xFE0E;</b><small>STEER</small></button></div>
  <div><button class="cb gp" id="cHonk" aria-label="Honk">HONK</button><button class="cb gp" id="cRev" aria-label="Brake or reverse">BRAKE<small>REV</small></button><button class="cb" id="cGas" aria-label="Gas">GAS<small>HOLD</small></button></div></div>
 </div>
-<div id="card" role="dialog" aria-labelledby="cardHole cardT" aria-describedby="cardS cardRound">
+<div id="card" role="dialog" aria-labelledby="cardCourse cardHole cardT" aria-describedby="cardS cardRound">
  <div class="in">
   <div class="cardIntro">
    <header class="result">
+    <div id="cardCourse"></div>
+    <div class="courseArt" aria-hidden="true"></div>
     <div id="cardHole"></div>
     <h1 id="cardT"></h1>
     <p class="resultLine"><span id="cardS"></span><span id="cardRound"></span></p>
@@ -14004,11 +14006,16 @@ const storyCards=(()=>{
  }
  return {updateDaily,updateRound};
 })();
+function labelScorecard(){
+ $('card').dataset.course=COURSE.id;
+ $('cardCourse').textContent=displayName(COURSE.name);
+ $('cardHole').textContent='Hole '+(holeIdx+1)+(HOLE.name?'  ·  '+HOLE.name:'');
+}
 function showCard(){
  hideHonor();
  const n=S.strokes,d=n-HOLE.par,hs=COURSE.holes,last=holeIdx>=hs.length-1;
  RUN.h[holeIdx]={s:n,sh:RUN.cur};roundScores[holeIdx]=n;
- $('cardHole').textContent='Hole '+(holeIdx+1)+(HOLE.name?'  ·  '+HOLE.name:'');
+ labelScorecard();
  const names={'-3':'Albatross','-2':'Eagle','-1':'Birdie','0':'Par','1':'Bogey','2':'Double Bogey'};
  $('cardT').textContent=recovery()?(n===1?'Holed Out':n===2?'Par Saved':'Over Par'):n===1?'Hole in One':(names[String(d)]||('+'+d));
  $('cardS').textContent=n+(n===1?' stroke':' strokes')+' ('+relative(d)+')';
@@ -17320,7 +17327,7 @@ function contestEnd(r){
  stopWatching();cartEnd();showToast(false);hideHonor();expandChart(false);
  S.state='done';golfer.visible=false;dots.visible=false;ball.visible=false;
  storyCards.updateRound();
- $('cardHole').textContent=COURSE.name;
+ labelScorecard();
  $('cardRound').textContent='';
  $('cardT').textContent=r.contest.finished?'Match Over':'Spectating';
  $('cardS').textContent=r.contest.finished?formatName(r):r.contest.out.includes(r.id)?'Eliminated · Watch the remaining players':'Match in progress · Watch live';
