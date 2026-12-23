@@ -1,0 +1,147 @@
+/* The clubhouse keeps its normal Play action. The second tee time sits
+   below the golfer on wide screens and shares the Play row on phones. */
+body:not(.inMatch) #menu #mMain #venue,.inMatch #menu #mMain #quickOpen{display:none}
+#menu #mMain #quickOpen{
+ position:absolute;bottom:max(3.7dvh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ z-index:2;min-width:0;height:auto;padding:12px 15px 12px 18px;gap:18px;
+ border-radius:3px;color:white;border:0;border-top:3px solid var(--tv-yellow);text-align:left;
+ background:var(--tv-deep);box-shadow:0 8px 24px #00191166;
+}
+#quickOpen .qLabel{display:grid;gap:4px;white-space:nowrap}
+#quickOpen b{font:800 25px/1.02 var(--tv-type);letter-spacing:0;text-transform:uppercase}
+#quickOpen small{font:650 13px/1.1 var(--f);color:#daeee2;letter-spacing:0}
+#quickOpen .qDeck{display:flex;align-items:center;margin:0 1px 0 3px;padding-right:3px}
+.qDeck i{background:#245943;width:44px;height:52px;border-radius:8px;border:2px solid #fff7df;box-shadow:0 2px 5px #02150e77;transform:rotate(-12deg)}
+.qDeck i+i{margin-left:-20px;transform:rotate(12deg)}
+.qDeck i:nth-child(2){transform:translateY(-4px);z-index:1}
+.qGo{color:#122d25;background:var(--tv-yellow);display:grid;place-content:center;width:39px;height:39px;border-radius:2px}
+#menu #mMain #quickOpen .qGo svg,#quickPicker svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;color:inherit;margin:0;opacity:1}
+@media(hover:hover){
+ #menu #mMain #quickOpen:hover{border-color:#ffde86;background:#124e39}
+ #quickPicker button:hover{filter:brightness(1.12)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .qDeck i{transition:transform .22s ease-out}
+ #quickOpen:hover .qDeck i:first-child{transform:translate(-5px,-2px) rotate(-19deg)}
+ #quickOpen:hover .qDeck i:last-child{transform:translate(5px,-2px) rotate(19deg)}
+ #quickOpen:hover .qDeck i:nth-child(2){transform:translateY(-8px)}
+ #quickPicker[open] li{animation:qDeal .28s ease-out both;animation-delay:calc(var(--slot) * 45ms)}
+ @keyframes qDeal{from{opacity:0;transform:translateY(9px) scale(.975)}}
+}
+@media(max-width:1140px),(max-height:625px){
+ #menu #mMain #quickOpen{padding:9px 12px;gap:12px;border-radius:3px}
+ .qDeck i{width:35px;height:43px}
+ #quickOpen b{font-size:19px}
+ #quickOpen small{font-size:11px}
+ #quickOpen .qGo{width:32px;height:32px}
+}
+@media(max-width:970px){
+ #quickOpen .qGo{display:none}
+}
+@media(max-width:810px) and (min-aspect-ratio:6/5){
+ #menu #mMain #quickOpen .qDeck{display:none}
+}
+@media(max-width:900px) and (max-aspect-ratio:6/5),(pointer:coarse) and (max-height:570px){
+ body:not(.inMatch) #menu #mMain .mstack{display:grid;grid-template-columns:minmax(0,1fr) 30%;column-gap:8px}
+ #menu #mMain .mstack>:not(#quickOpen,#mPlay){grid-column:1/-1}
+ #menu #mMain .mstack #mPlay{min-width:0;padding-inline:12px;gap:9px}
+ #menu #mMain .mstack #mPlay svg:last-child{display:none}
+ #menu #mMain #quickOpen{position:static;transform:none;gap:4px;padding:3px 0;flex-direction:column;justify-content:center;border-radius:2px;margin:0}
+ #quickOpen .qDeck i{width:27px;height:25px;border-radius:5px;border-width:1px}
+ #quickOpen .qDeck i+i{margin-left:-10px}
+ #quickOpen .qDeck i:nth-child(2){transform:translateY(-2px)}
+ #quickOpen b{font-size:15px;letter-spacing:-.01em}
+ #quickOpen small,#quickOpen .qGo{display:none}
+}
+@media(orientation:landscape){
+ .phoneUI #menu #mMain #quickOpen{position:absolute;left:var(--rim);bottom:calc(var(--foot) + var(--tile) + var(--gap));transform:none;
+  flex-direction:row;justify-content:center;gap:9px;padding:8px 13px;margin:0}
+ .phoneUI #menu #mMain .mstack{display:flex!important}
+ .phoneUI #menu #mMain #quickOpen .qDeck{display:flex}
+ .phoneUI #quickOpen .qDeck i{height:28px;width:27px}
+ .phoneUI #quickOpen .qDeck i+i{margin-left:-11px}
+ .phoneUI #quickOpen .qGo,.phoneUI #quickOpen small{display:none}
+ .phoneUI #quickOpen b{font-size:16px}
+}
+#quickPicker{
+ width:min(890px,94vw);max-height:calc(100dvh - max(22px,env(safe-area-inset-top)) - env(safe-area-inset-bottom));
+ color:#fffdf6;background:linear-gradient(135deg,#143e32,#061e1a 64%);border:1px solid #fbffdf45;
+ padding:clamp(18px,3vw,32px);border-radius:26px;box-shadow:0 20px 100px #0007;
+ overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left;
+}
+#quickPicker::backdrop{background:#001411ad;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#quickPicker header{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:20px;position:relative}
+#quickPicker .qOverline,#quickPicker .qText>div{font:800 11px/1.25 var(--f);text-transform:uppercase;letter-spacing:.125em;color:#ffda83}
+#quickPicker .qOverline{width:100%;margin-bottom:4px}
+#quickPicker h2,#quickPicker h3,#quickPicker p,#quickPicker ol{margin:0}
+#quickPicker h2{font:850 clamp(35px,4vw,49px)/1.08 var(--f);letter-spacing:-.05em}
+#qFacts{font:650 15px/1.5 var(--f);color:#c4ded1}
+#quickPicker button{display:flex;justify-content:center;align-items:center;gap:10px;cursor:pointer;background:#ffffff0f;
+ border:1px solid #eaf6ec44;border-radius:14px;font:765 17px var(--f);height:55px;touch-action:manipulation}
+#quickPicker button:focus-visible,#menu #mMain #quickOpen:focus-visible{outline:3px solid #ffdc85;outline-offset:3px}
+#quickPicker #qClose{position:absolute;top:0;right:0;width:43px;height:43px;border-radius:50%}
+#quickPicker ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:24px 0}
+#quickPicker li{background:#163d31;position:relative;border-radius:17px;overflow:hidden;border:1px solid #e7fff126}
+#quickPicker .qArt{position:relative;height:clamp(158px,28dvh,252px);background:#254d40}
+#quickPicker .qArt i{width:100%;height:100%;display:block}
+#quickPicker .qArt b{position:absolute;top:12px;background:#071d18e8;color:white;line-height:28px;padding:0 10px;border-radius:9px}
+#quickPicker .qIndex{left:12px;font-size:14px;font-variant-numeric:tabular-nums}
+#quickPicker .qArt .qWild{right:12px;background:#ffdc7c;color:#12261c;font-size:12px}
+#quickPicker .qText{padding:18px}
+#quickPicker h3{font:815 clamp(18px,2.25vw,23px)/1.13 var(--f);letter-spacing:-.035em;margin:5px 0}
+#quickPicker small{font:690 13px/1.4 var(--f);color:#d7ebdd}
+#quickPicker p{font:510 14px/1.38 var(--f);color:#cae1d6;margin-top:13px;text-wrap:pretty}
+#quickPicker footer{display:grid;grid-template-columns:1fr 2.05fr;gap:13px}
+#quickPicker #qPlay{color:#0b241c;background:linear-gradient(120deg,#ffe4a3,#ffca58);border-color:#ffebae;box-shadow:0 3px #b88027}
+@media(max-width:710px) and (orientation:portrait){
+ #quickPicker{width:min(94vw,460px);padding:16px;border-radius:20px}
+ #quickPicker header{display:block}
+ #quickPicker .qOverline{font-size:10px}
+ #qFacts{font-size:13px;margin-top:1px}
+ #quickPicker ol{grid-template-columns:1fr;margin:15px 0;gap:9px}
+ #quickPicker li{display:grid;grid-template-columns:32% auto}
+ #quickPicker .qArt{height:100%;min-height:104px}
+ #quickPicker .qArt i{position:absolute;inset:0}
+ #quickPicker .qArt b{top:7px;left:7px;padding:0 6px;font-size:11px;line-height:23px;border-radius:7px}
+ #quickPicker .qArt .qWild{inset:auto auto 6px 6px;font-size:10px}
+ #quickPicker .qText{padding:12px}
+ #quickPicker h3{margin:3px 0;font-size:18px}
+ #quickPicker .qText>div{font-size:10px;letter-spacing:.08em}
+ #quickPicker small{font-size:12px}
+ #quickPicker p{font-size:13px;line-height:1.25;margin:6px 0 0}
+ #quickPicker footer{grid-template-columns:1fr 1.45fr;gap:9px}
+ #quickPicker footer button{height:50px;font-size:16px;gap:6px}
+}
+@media(max-height:645px) and (orientation:portrait),(max-height:555px) and (orientation:landscape){
+ #quickPicker{padding:12px}
+ #quickPicker ol{margin:12px 0;gap:8px}
+ #quickPicker p{display:none}
+ #quickPicker .qArt{min-height:84px}
+ #quickPicker footer button{height:44px;font-size:14px;gap:6px}
+ #quickPicker .qText{padding:9px}
+}
+@media(max-height:555px) and (orientation:landscape){
+ #quickPicker{width:min(94vw,700px);border-radius:18px}
+ #quickPicker .qArt{height:clamp(68px,26dvh,128px);min-height:0}
+ #quickPicker h2{font-size:26px}
+ #quickPicker h3{font-size:15px;margin:3px 0}
+ #quickPicker #qFacts,#quickPicker small{font-size:12px}
+ #quickPicker .qText>div{font-size:9px}
+ #quickPicker .qArt b{top:6px;font-size:11px;line-height:23px;padding:0 7px}
+ #quickPicker .qArt .qWild{right:6px;font-size:10px}
+ #quickPicker .qIndex{left:6px}
+ #quickPicker #qClose{width:36px;height:36px}
+}
+#card #sc.qCard{display:block;letter-spacing:0;margin:15px 0;text-align:left;border:1px solid var(--rule);background:var(--paper);color:var(--ink)}
+.qTotal,.qScoreRow{display:flex;align-items:center;padding:9px 11px;gap:10px}
+.qTotal{background:var(--green);color:var(--paper);justify-content:space-between;font-size:13px}
+.qScoreRow+.qScoreRow{border-top:1px solid var(--rule)}
+.qScoreRow.qCurrent{background:var(--stripe,#f6eacb)}
+.qScoreRow i{flex-shrink:0;width:39px;height:39px;border-radius:7px}
+.qScoreRow b,.qScoreRow small{display:block;line-height:1.3}
+.qScoreRow b{font-size:14px;letter-spacing:-.02em}
+.qScoreRow small{font-size:11px;color:var(--ink)}
+.qScoreRow strong{color:var(--ink);margin-left:auto;white-space:nowrap}
+
+#pill.qPlaying .holeIndex{flex-shrink:0}
+@media(max-width:540px){#pill.qPlaying .holeIndex .hudIcon{display:none}}
