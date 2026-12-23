@@ -3334,6 +3334,7 @@ varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 import {quickPicker,quickCard} from './quick3/quick.js?v=307';
 import * as Street from './streetwear.js?v=308';
 import {golfAudio} from './golf-audio.js?v=311';
+import {galleryAudio} from './gallery-audio.js?v=312';
 async function loadThree(){
  const primary=import('./three.r160.min.js');
  let timer;
@@ -9432,10 +9433,11 @@ function moveGallery(){
  const follow=spectator?.f&&spectator.peer.trace?.sphere.visible;
  const focus=follow?spectator.peer.trace.sphere.position:CART.on?CART:ball.position;
  const watching=!RM&&(follow||CART.on||S.state==='flight'||S.state==='settle'||S.state==='swing');
- const idle=RM||!watching&&S.t-g.wave>2.3&&S.t-g.cheer>3.9;
+ const cheerLength=g.cheerLength||0,cheering=S.t-g.cheer<cheerLength+.5;
+ const idle=RM||!watching&&S.t-g.wave>2.3&&!cheering;
  if(idle&&g.idle)return;
- const refreshHands=g.idle||g.last<0||S.t-g.wave<2.45||S.t-g.cheer<4.1||g.raised;
- g.raised=!idle&&(S.t-g.wave<2.45||S.t-g.cheer<4.1);
+ const refreshHands=g.idle||g.last<0||S.t-g.wave<2.45||cheering||g.raised;
+ g.raised=!idle&&(S.t-g.wave<2.45||cheering);
  g.idle=idle;g.last=S.t;
  let changed=false;
  for(let i=0;i<fans.length;i++){
@@ -9458,9 +9460,9 @@ function moveGallery(){
   if(!refreshHands&&!lastDuck&&!f.duck)continue;
   const waveTime=S.t-g.wave-delay,applause=S.t-g.cheer-delay;
   const nearCart=waveTime>0&&waveTime<1.8&&Math.hypot(g.x-f.x,g.z-f.z)<38;
-  const active=f.greenSide&&applause>0&&applause<(g.big?3.38:2.46);
+  const active=f.greenSide&&applause>0&&applause<cheerLength;
   const t=nearCart?waveTime:applause;
-  const amp=!RM&&(nearCart||active)?Math.min(1,5*t,4*((nearCart?1.8:g.big?3.38:2.46)-t)):0;
+  const amp=!RM&&(nearCart||active)?Math.min(1,5*t,4*((nearCart?1.8:cheerLength)-t)):0;
   const beat=Math.sin(f.phase+S.t*(nearCart?7:15+f.style*.65));
   const lift=nearCart||g.big&&f.style%3===0;
   const write=(idx,u,h,v,w,length,depth)=>{
@@ -9931,7 +9933,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
  const cur=ci===PUTTER||shank?0:acc*(5.6+1.55*bend)+sv.x*SIDEK,px=-dz,pz=dx;
  const launchY=y,events=[],brushes=[];let skipLimb=-1,skipCrown=-1;
  let pads=0,originTime=opt.time??(S.t||0);
- let cupStart=-1,drop=null,lipT=0,outcome='rest',b=0,inAirFromShot=air,rollSteps=0,slowSteps=0,ric=false,landIdx=-1,capped=false;pts.push(x,y,z);
+ let cupStart=-1,drop=null,lipAt,lipT=0,outcome='rest',b=0,inAirFromShot=air,rollSteps=0,slowSteps=0,ric=false,landIdx=-1,capped=false;pts.push(x,y,z);
  let pin=null,cue=null;
  function guard(ox,oy,oz,i){
   if(ci!==PUTTER&&(!route||route.surface?.inside)&&!(opt.preview&&route?.course?.id==='unfairgrounds')){
@@ -10161,6 +10163,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
       const angle=side*(.23+.78*center)*Math.min(1,miss/.03);
       const ca=Math.cos(angle),sa=Math.sin(angle),ex=vx;
       vx=.62*(vx*ca-vz*sa);vz=.62*(vz*ca+ex*sa);opt.lip=true;
+      if(ci===PUTTER)lipAt??=pts.length/3*SIMDT;
      }else{vx*=.87;vz*=.87;}
     }else if(cd>CUPR+.04)lipT=0;
    }else lipT=0;
@@ -10168,7 +10171,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
   }
   if(!opt.measure)pts.push(x,y,z);
  }
- const n=pts.length/3;return {pts,n,outcome,cupStart,drop,fault,events,brushes,pin,cue,x:pts[(n-1)*3],z:pts[(n-1)*3+2],grabbed:!!opt.grabbed,lip:!!opt.lip,ric,land:landIdx,capped};
+ const n=pts.length/3;return {pts,n,outcome,cupStart,drop,fault,events,brushes,pin,cue,x:pts[(n-1)*3],z:pts[(n-1)*3+2],grabbed:!!opt.grabbed,lip:!!opt.lip,lipAt:outcome==='rest'?lipAt:undefined,ric,land:landIdx,capped};
 }
 function yawTo(x,z){return Math.atan2(CUP.x-x,-(CUP.z-z));}
 function distTo(x,z){return Math.hypot(CUP.x-x,CUP.z-z);}
@@ -10768,6 +10771,8 @@ function updateMeter(){
 }
 function showToast(on){$('toast').style.display=on?'block':'none';}
 function resetHole(randomWind){
+ crowd.quiet();
+ if(route?.gallery)route.gallery.cheer=-10;
  // A replay replaces the score for this slot, even if this was a course finale.
  if(RUN.quick&&roundScores.length>scoreIndex()){
   roundScores.length=RUN.h.length=scoreIndex();
@@ -10811,30 +10816,16 @@ function endFly(){S.state='aim';updateDots();updateHUD();}
 // Each layer is a filtered noise burst with its own envelope and resonant center.
 const SFX={ctx:null,muted:false,master:null};
 try{SFX.muted=localStorage.getItem('dlg3d_mute')==='1';}catch(e){}
-// Short one-shot reactions from the original game's audio library.
-// Decoding is done off the shot path. Never replay a delayed reaction.
-const crowdFX={};
-function warmGallery(){
- const c=SFX.ctx;
- if(SFX.muted||!c?.decodeAudioData||crowdFX.loading)return;
- crowdFX.loading=true;
- for(const name of ['good-shot-applause','exceptional-or-win-roar']){
-  fetch('audio/cc0/'+name+'.mp3?v=239').then(r=>{if(!r.ok)throw Error();return r.arrayBuffer();})
-   .then(data=>c.decodeAudioData(data)).then(b=>{crowdFX[name]=b;}).catch(()=>{});
- }
+const crowd=galleryAudio(SFX);
+function galleryFinish(out,club,strokes,yards,left,lip){
+ if(RANGE.on||document.hidden||(out!=='holed'&&out!=='rest'))return;
+ const reaction=crowd.react({made:out==='holed',putt:club===PUTTER,yards,left,lip,score:strokes-HOLE.par},!!crew?.peers.size);
+ const g=route?.gallery;
+ if(!g||!reaction||reaction.cue==='groan')return;
+ g.cheer=S.t;g.cheerLength=reaction.length;
+ g.big=reaction.cue==='cheer'||reaction.cue==='roar';
 }
-function galleryCheer(big){
- const c=SFX.ctx,buf=crowdFX[big?'exceptional-or-win-roar':'good-shot-applause'];
- if(!c||SFX.muted||!buf||c.state!=='running')return;
- const source=c.createBufferSource(),g=c.createGain(),now=c.currentTime+.045;
- const duration=Math.min(buf.duration/1.04,big?3.28:2.41),volume=(big?.42:.31)*(crew?.peers.size ? .53 : 1);
- source.buffer=buf;source.playbackRate.value=.97+Math.random()*.06;
- source.connect(g);g.connect(SFX.master);
- g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(volume,now+.085);
- g.gain.setValueAtTime(volume,now+duration*.59);g.gain.linearRampToValueAtTime(0,now+duration);
- source.onended=()=>{g.disconnect();source.disconnect();};
- source.start(now);source.stop(now+duration);
-}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)crowd.quiet()});
 
 function audioUnlock(){
  try{
@@ -10845,7 +10836,7 @@ function audioUnlock(){
    SFX.master.connect(SFX.ctx.destination);
   }
   if(SFX.ctx.state==='suspended')SFX.ctx.resume();
-  warmGallery();snd.prepareShots();
+  snd.prepareShots();crowd.prepare();
  }catch(e){}
 }
 function soundBuffer(ctx,layers,peak){
@@ -12801,6 +12792,7 @@ let menuView=null,menuReturn='aim',menuParent='main';
 const MENUP={main:'mMain',courses:'mCoursesP',gear:'mGearP',pause:'mPauseP'};
 function setPlayUI(on){for(const id of ['hud','pill','tr'])$(id).classList.toggle('hidden',!on);if(!on)$('cartUI').classList.add('hidden');}
 function showMenu(view){
+ crowd.quiet();
  clearTitle();
  if(caddie?.active){caddie.pause();return}
  roundClock3?.pause();
@@ -13685,7 +13677,7 @@ menuTap($('pCart'),()=>{if(!maySkipCart())return;CART_AUTOSKIP=!CART_AUTOSKIP;tr
 menuTap($('gSync'),()=>{snd.click();const old=JSON.stringify(GEAR3);const ok=sync2D();if(ok){gearHistory.push(old);gearFocus='full';}renderGear();const b=$('gSync');b.textContent=ok?'Synced ✓':'No 2D save';setTimeout(()=>{b.textContent='Sync 2D';},1400);});
 $('cartMenu').onclick=()=>{if(crew&&S.state==='cart'){snd.click();showMenu('pause');roomUI();}};
 menuTap($('menuBtn'),()=>{snd.click();if(S.state==='flyover')endFly();showMenu('pause');});
-menuTap($('mute'),()=>{SFX.muted=!SFX.muted;try{localStorage.setItem('dlg3d_mute',SFX.muted?'1':'0');}catch(e){}updateMuteBtn();snd.prepareShots();snd.click();});
+menuTap($('mute'),()=>{SFX.muted=!SFX.muted;try{localStorage.setItem('dlg3d_mute',SFX.muted?'1':'0');}catch(e){}updateMuteBtn();if(SFX.muted)crowd.quiet();else snd.prepareShots();crowd.prepare();snd.click();});
 menuTap($('lite'),cycleLight);
 let uT=0;function uToast(t,sub){const e=$('utoast');e.querySelector('b').textContent=t;e.querySelector('small').textContent=sub;e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(uT);uT=setTimeout(()=>e.classList.remove('on'),3600);}
 function unlockGear(id){if(!EARN[id]||UNL[id])return false;UNL[id]=true;try{localStorage.setItem(UNLOCK_KEY,JSON.stringify(UNL));}catch(e){}uToast('UNLOCKED \u00b7 '+GEAR_BY[id].name,EARN[id].irl);if(menuView==='gear')renderGear();return true;}
@@ -14312,20 +14304,18 @@ function showCard(){
  $('next').classList.toggle('hidden',last);$('replay').classList.toggle('hidden',last);$('again').classList.toggle('hidden',!last);$('ncourse').classList.toggle('hidden',!last);
  $('card').style.display='flex';$('card').firstElementChild.scrollTop=0;S.state='done';sendPlay();updateHUD();}
 function finish(out){
+ if(out==='holed'||(!caddie?.active&&!S.sim?.lipHeard)){
+  const yards=S.prev?distTo(S.prev.x,S.prev.z):0;
+  galleryFinish(out,S.club,S.strokes,yards,distTo(ball.position.x,ball.position.z),S.sim?.lip);
+ }
  if(caddie?.active){
   S.state='settle';S.pending=out;S.timer=out==='holed'?1.3:.82;S.hbK=1;
   if(out==='water')snd.splash();
-  if(out==='holed')galleryCheer(true);
   updateHUD();return;
  }
  recordStroke(out);
  if(!RANGE.on&&(daily||out==='holed'))roundClock3?.scored(!!(daily||dayRun||lastTee()));
  if(daily || (out==='holed' && (dayRun || lastTee()))) reportPlay(true);
- if(route?.gallery&&(out==='holed'||out==='rest'&&distTo(ball.position.x,ball.position.z)<6)){
-  const g=route.gallery;
-  g.cheer=S.t;g.big=out==='holed'&&S.strokes<=(HOLE.par||4)-1;
-  galleryCheer(g.big);
- }
  S.state='settle';S.pending=out;S.timer=(out==='water'||out==='out')?1.7:out==='holed'?1.0:0.6;S.hbK=1;recShot();
  if(S.sim&&S.sim.lip&&out==='rest'){S.fb='LIP OUT';S.fbT=1.15;S.timer=1.25;showFB();}
  else if(S.sim&&S.sim.grabbed&&!['water','out'].includes(out)){S.fb='BACKSPIN!';S.fbT=1.4;showFB();}
@@ -14356,6 +14346,7 @@ function finish(out){
  }
 }
 function onImpact(){
+ crowd.quiet();
  impactShared();
  const p=S.prev,lie=surf(p.x,p.z),y=H(p.x,p.z);S.hd=null;
  // Normalize putter speed to the same scale used by spectators, across all three ranges.
@@ -16231,6 +16222,11 @@ function update(dt){
   {const prog=S.playT/SIMDT/Math.max(1,s.n-1),want=S.hbOn&&prog>0.72&&prog<0.995;S.hbK+=((want?0.45:1)-S.hbK)*(1-Math.exp(-7*dt));if(want&&S.club!==PUTTER&&S.camMode!=='heart'){S.camMode='heart';}if(!S.motion||S.swingT<0||S.swingT-dt>=S.motion.hit)S.playT+=dt*S.hbK;}
   let fi=S.playT/SIMDT,done=false;if(fi>=s.n-1){fi=s.n-1;done=true;}
   const i=Math.floor(fi),j=Math.min(s.n-1,i+1),u=fi-i;
+  // React on rim contact, even when the ball rolls several feet beyond the hole.
+  if(s.lipAt!=null&&!s.lipHeard&&S.playT>=s.lipAt&&!caddie?.active){
+   s.lipHeard=true;
+   galleryFinish('rest',PUTTER,S.strokes,S.pulseOrigin,0,true);
+  }
   if(s.cue&&!s.cue.played&&i>=s.cue.i){
    s.cue.played=true;const n=s.cue.i*3;midwayFX(s.cue.type,s.pts[n],s.pts[n+1],s.pts[n+2]);
   }
@@ -18538,14 +18534,17 @@ function flightSample(sim,until,hole,no,club,end=''){
  const pin=p&&p.i<=(end?last:last-last%stride)?{t:p.i*SIMDT,x:p.x,y:p.y,z:p.z,k:p.k}:undefined;
  const cue=sim.cue&&sim.cue.i<=(end?last:last-last%stride)?{t:sim.cue.i*SIMDT,type:sim.cue.type}:undefined;
  // Send the contact times only once the displayed shot has reached the cup.
- const sink=sim.drop&&sim.cupStart<=(end?last:last-last%stride)?{t:sim.cupStart*SIMDT,...sim.drop}:undefined;
- return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,sink,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
+ const through=end?last:last-last%stride;
+ const lipAt=sim.lipAt!=null&&sim.lipAt<=through*SIMDT?sim.lipAt:undefined;
+ const sink=sim.drop&&sim.cupStart<=through?{t:sim.cupStart*SIMDT,...sim.drop}:undefined;
+ return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,sink,lipAt,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
 }
 function validFlight(f,idx,now){
  return f&&f.hole===idx&&Number.isInteger(f.no)&&f.no>0&&f.no===now-(['water','out'].includes(f.end)?1:0)
   &&['','water','out','rest','holed'].includes(f.end)&&Number.isInteger(f.club)&&f.club>=0&&f.club<=PUTTER
   &&Number.isFinite(f.step)&&f.step>=.02&&f.step<=.5&&Array.isArray(f.path)&&f.path.length>=3&&f.path.length<=684
   &&(f.cue==null||['bell','bank','clank','clean'].includes(f.cue.type)&&Number.isFinite(f.cue.t)&&f.cue.t>=0&&f.cue.t<=f.step*(f.path.length/3-1)+1e-6)
+  &&(f.lipAt==null||f.club===PUTTER&&(!f.end||f.end==='rest')&&Number.isFinite(f.lipAt)&&f.lipAt>=0&&f.lipAt<=f.step*(f.path.length/3-1)+1e-6)
   &&(f.sink==null||((!f.end||f.end==='holed')&&Number.isFinite(f.sink.t)&&f.sink.t>=0&&f.sink.t<=f.step*(f.path.length/3-1)+1e-6
      &&[f.sink.wall,f.sink.base,f.sink.bounce,f.sink.energy,f.sink.contact].every(n=>Number.isFinite(n)&&n>=0&&n<=1)
      &&f.sink.wall<=f.sink.base&&f.sink.base<=.45&&f.sink.bounce<=.12))
@@ -18614,7 +18613,7 @@ function takeFlight(p,f){
  let a=p.flight;
  if(a&&a.hole===f.hole&&a.no===f.no){
   if(a.end||f.path.length<a.path.length)return;
-  a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.sink=f.sink;a.pure=f.pure===true;a.missSound=f.missSound;
+  a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.sink=f.sink;a.pure=f.pure===true;a.missSound=f.missSound;a.lipAt=f.lipAt;
   if(crew.practice)a.toy=f.toy;
  }else{
   p.trace??=createTrace(p.pcColor);
@@ -19198,6 +19197,7 @@ function displayShots(dt){
   // flight samples for volume on both live shots and replays.
   if(selected&&!view.hitSound&&t>0&&motion.path.length>=6){
    view.hitSound=true;
+   crowd.quiet();
    if(t<.22){
     const a=motion.path,club=CLUBS[motion.club];
     const speed=Math.hypot(a[3]-a[0],a[4]-a[1],a[5]-a[2])/(1000*motion.step);
@@ -19214,6 +19214,16 @@ function displayShots(dt){
     view.cupSound=true;
     snd.cup(motion.sink??undefined,1,Math.min(.05,t-start));
    }
+  }
+  // Only the selected live shot or replay can trigger the gallery.
+  if(selected&&!view.galleryDone&&motion.lipAt!=null&&t>=motion.lipAt){
+   view.galleryDone=true;
+   galleryFinish('rest',PUTTER,motion.no,0,0,true);
+  }else if(selected&&!view.galleryDone&&motion.end&&t>=motion.duration){
+   view.galleryDone=true;
+   const path=motion.path,yards=distTo(path[0]/1000,path[2]/1000);
+   const left=distTo(path.at(-3)/1000,path.at(-1)/1000);
+   galleryFinish(motion.end,motion.club,motion.no,yards,left);
   }
   ballBefore.y-=prev.lift||0;
   if(prev.shot===motion&&t>prev.time&&t-prev.time<.16)spinRollingBall(ballBefore,v,sphere,t-prev.time);

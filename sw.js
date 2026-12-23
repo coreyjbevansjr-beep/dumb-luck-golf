@@ -1,5 +1,5 @@
 /* Dumb Luck Golf service worker - offline shell, never cache Supabase */
-const CACHE = 'dlg-golf-v311-putting';
+const CACHE = 'dlg-golf-v312-gallery';
 // v8.20+: include the exact ?v= URLs index.html requests (cache-first lookups match the full URL incl. query)
 const PRECACHE = [
   './', './classic.html', './3d-test.html', './3d.html',
@@ -40,6 +40,7 @@ const PRECACHE = [
   './audio/pure-shots.wav?v=309',
   './audio/regular-shots.wav?v=310',
   './audio/putting.wav?v=311',
+  './gallery-audio.js?v=312', './audio/gallery.mp3?v=312',
   './audio/crowd-murmur.mp3?v=180',
   './audio/crowd-ooh.mp3?v=182',
   './audio/crowd-groan.mp3?v=182',
