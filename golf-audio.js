@@ -67,39 +67,45 @@ function render(ctx,texture,name){
  return space[name]?reflect(ctx,b,space[name]):b;
 }
 
-// Recorded strikes, with credits embedded in the WAV and audio/pure-shots.txt.
-// Each 625 ms slot starts with a 120 ms downswing. The two segments fade
-// to zero at their join so impact can wait for the actual contact frame.
-const pureSlots={DR:0,'3W':1,'5I':2,'7I':2,'9I':2,PW:3,SW:3,LW:3};
-const slotDuration=.625,lead=.12;
+// The first 120 ms of each take is the downswing. Impact waits for the
+// contact frame. Credits are embedded in both WAVs and their matching .txt files.
+const slots={DR:0,'3W':1,'5I':2,'7I':2,'9I':2,PW:3,SW:3,LW:3};
+const lead=.12;
 export function golfAudio(mix,texture){
- let owner,bank,pureBuffer,loading,retryAt=0;
- // Called on user gestures. Never queue a late hit if loading is slow.
- function preparePure(){
+ let owner,bank;
+ const pureKit={url:'./audio/pure-shots.wav?v=309',span:.625,count:4};
+ const regularKit={url:'./audio/regular-shots.wav?v=310',span:.32,count:8};
+ // Load and retry independently. Never queue late strikes on slow connections.
+ function loadKit(kit){
   const c=mix.ctx;
-  if(!c?.decodeAudioData||mix.muted||pureBuffer||loading||Date.now()<retryAt)return loading;
-  loading=fetch(new URL('./audio/pure-shots.wav?v=309',import.meta.url))
+  if(kit.buffer||kit.pending||Date.now()<kit.retryAt)return kit.pending;
+  kit.pending=fetch(new URL(kit.url,import.meta.url))
    .then(r=>{if(!r.ok)throw Error('Strike audio unavailable');return r.arrayBuffer()})
    .then(bytes=>c.decodeAudioData(bytes))
    .then(b=>{
-    if(Math.abs(b.duration-4*slotDuration)>.001)throw Error('Incomplete strike audio');
-    pureBuffer=b;
+    if(Math.abs(b.duration-kit.count*kit.span)>.001)throw Error('Incomplete strike audio');
+    kit.buffer=b;
    })
-   .catch(()=>{retryAt=Date.now()+30000})
-   .finally(()=>{loading=null});
-  return loading;
+   .catch(()=>{kit.retryAt=Date.now()+30000})
+   .finally(()=>{kit.pending=null});
+  return kit.pending;
  }
- function recorded(club,p,pre,weight=1){
-  const slot=pureSlots[club],c=mix.ctx;
-  if(slot==null||!pureBuffer||mix.muted||!c||!mix.master)return false;
+ function prepareShots(){
+  if(!mix.ctx?.decodeAudioData||mix.muted||(pureKit.buffer&&regularKit.buffer))return;
+  return Promise.all([loadKit(pureKit),loadKit(regularKit)]);
+ }
+ function recorded(club,p,pre,weight,pure,miss){
+  const slot=slots[club],c=mix.ctx;
+  const kit=pure&&!miss?pureKit:regularKit;
+  if(slot==null||!kit.buffer||mix.muted||!c||!mix.master)return false;
+  // The second four regular takes are off-center strikes in the same club order.
+  const offset=(slot+(miss?4:0))*kit.span;
   const src=c.createBufferSource(),volume=c.createGain();
-  src.buffer=pureBuffer;
-  // Keep the selected samples at their recorded pitch. Match the original
-  // mix at full power and take weight out of partial shots.
+  src.buffer=kit.buffer;
   volume.gain.value=1.11*(.18+.82*p)*weight;
   src.connect(volume);volume.connect(mix.master);
   src.onended=()=>{src.disconnect();volume.disconnect()};
-  src.start(c.currentTime,slot*slotDuration+(pre?0:lead),pre?lead:slotDuration-lead);
+  src.start(c.currentTime,offset+(pre?0:lead),pre?lead:kit.span-lead);
   return true;
  }
  function play(name,gain,pitch=1,delay=0){
@@ -116,20 +122,21 @@ export function golfAudio(mix,texture){
   source.start(c.currentTime+delay);
  }
  return {
-  preparePure,
-  swish(power,wood,pureClub=null){
-   const p=Math.sqrt(unit(power));
-   if(pureClub&&recorded(pureClub,p,true))return;
+  prepareShots,
+  swish(power,club,pure=false,miss=''){
+   const p=Math.sqrt(unit(power)),wood=club==='DR'||club==='3W';
+   if(recorded(club,p,true,1,pure,miss))return;
    play('air',(.008+.12*p)*(wood?1:.74),.88+.16*p);
   },
-  hit(club,power,lie,fault='',pure=false){
+  hit(club,power,lie,miss='',pure=false){
    const p=Math.sqrt(unit(power));
    if(club==='PT'){play('putt',.1+.23*p,.9+.16*p);return}
    const sand=lie==='bunker',rough=lie==='rough',wood=club==='DR'||club==='3W';
-   const name=fault==='SHANK'?'heel':club==='DR'?'driver':wood?'wood':club.endsWith('I')?'iron':'wedge';
-   const clean=pure&&!fault;
+   const fault=miss&&miss!=='EDGE';
+   const name=miss==='SHANK'?'heel':club==='DR'?'driver':wood?'wood':club.endsWith('I')?'iron':'wedge';
+   const clean=pure&&!miss;
    const weight=sand?.51:rough?.81:1;
-   const sampled=clean&&recorded(club,p,false,weight);
+   const sampled=miss!=='SHANK'&&recorded(club,p,false,weight*(fault?.8:1),clean,miss);
    if(!sampled){
     const strength=(.14+.51*p)*weight*(clean?1.06:fault?.8:1);
     play(name,strength,.89+.11*p+(clean?.027:0));
