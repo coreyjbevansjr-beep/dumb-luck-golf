@@ -3382,7 +3382,7 @@ varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 <script type="module">
 import {quickPicker,quickCard} from './quick3/quick.js?v=307';
 import * as Street from './streetwear.js?v=308';
-import {golfAudio} from './golf-audio.js?v=310';
+import {golfAudio} from './golf-audio.js?v=311';
 async function loadThree(){
  const primary=import('./three.r160.min.js');
  let timer;
@@ -14440,7 +14440,9 @@ function finish(out){
 function onImpact(){
  impactShared();
  const p=S.prev,lie=surf(p.x,p.z),y=H(p.x,p.z);S.hd=null;
- snd.hit(CLUBS[S.club].id,S.lockP,lie,S.sim?.missSound,S.sim?.pure);
+ // Normalize putter speed to the same scale used by spectators, across all three ranges.
+ const soundPower=S.club===PUTTER?S.lockP*S.putVmax/9:S.lockP;
+ snd.hit(CLUBS[S.club].id,soundPower,lie,S.sim?.missSound,S.sim?.pure);
  if(S.pure&&!RM&&S.club!==PUTTER)S.punch=.24*S.lockP;
  if(S.club!==PUTTER){if(lie==='bunker')FXD.sand(p.x,y,p.z,true);else if(S.pure)FXD.divot(p.x,y,p.z,lie);}
 }
@@ -18617,13 +18619,18 @@ function flightSample(sim,until,hole,no,club,end=''){
  const p=sim.pin;
  const pin=p&&p.i<=(end?last:last-last%stride)?{t:p.i*SIMDT,x:p.x,y:p.y,z:p.z,k:p.k}:undefined;
  const cue=sim.cue&&sim.cue.i<=(end?last:last-last%stride)?{t:sim.cue.i*SIMDT,type:sim.cue.type}:undefined;
- return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
+ // Send the contact times only once the displayed shot has reached the cup.
+ const sink=sim.drop&&sim.cupStart<=(end?last:last-last%stride)?{t:sim.cupStart*SIMDT,...sim.drop}:undefined;
+ return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,sink,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
 }
 function validFlight(f,idx,now){
  return f&&f.hole===idx&&Number.isInteger(f.no)&&f.no>0&&f.no===now-(['water','out'].includes(f.end)?1:0)
   &&['','water','out','rest','holed'].includes(f.end)&&Number.isInteger(f.club)&&f.club>=0&&f.club<=PUTTER
   &&Number.isFinite(f.step)&&f.step>=.02&&f.step<=.5&&Array.isArray(f.path)&&f.path.length>=3&&f.path.length<=684
   &&(f.cue==null||['bell','bank','clank','clean'].includes(f.cue.type)&&Number.isFinite(f.cue.t)&&f.cue.t>=0&&f.cue.t<=f.step*(f.path.length/3-1)+1e-6)
+  &&(f.sink==null||((!f.end||f.end==='holed')&&Number.isFinite(f.sink.t)&&f.sink.t>=0&&f.sink.t<=f.step*(f.path.length/3-1)+1e-6
+     &&[f.sink.wall,f.sink.base,f.sink.bounce,f.sink.energy,f.sink.contact].every(n=>Number.isFinite(n)&&n>=0&&n<=1)
+     &&f.sink.wall<=f.sink.base&&f.sink.base<=.45&&f.sink.bounce<=.12))
   &&(f.missSound==null||['EDGE','SLICE','HOOK','SHANK'].includes(f.missSound))
   &&(f.rideT==null||Number.isFinite(f.rideT)&&Math.abs(f.rideT)<1e10)
   &&(f.pin==null||f.club!==PUTTER&&[f.pin.x,f.pin.y,f.pin.z,f.pin.k,f.pin.t].every(n=>Number.isFinite(n)&&Math.abs(n)<2500)
@@ -18689,7 +18696,7 @@ function takeFlight(p,f){
  let a=p.flight;
  if(a&&a.hole===f.hole&&a.no===f.no){
   if(a.end||f.path.length<a.path.length)return;
-  a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.pure=f.pure===true;a.missSound=f.missSound;
+  a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.sink=f.sink;a.pure=f.pure===true;a.missSound=f.missSound;
   if(crew.practice)a.toy=f.toy;
  }else{
   p.trace??=createTrace(p.pcColor);
@@ -19283,8 +19290,12 @@ function displayShots(dt){
    view.rideSound=true;midwayFX(motion.cue.type,v.x,v.y,v.z);
   }
   if(selected&&motion.pin&&!view.pinSound&&t>=motion.pin.t){view.pinSound=true;snd.pin(motion.pin.k);}
-  if(selected&&motion.end==='holed'&&!view.cupSound&&t>=motion.duration-.32){
-   view.cupSound=true;snd.cup();
+  if(selected&&!view.cupSound&&(motion.sink||motion.end==='holed')){
+   const start=motion.sink?.t??Math.max(0,motion.duration-.32);
+   if(t>=start){
+    view.cupSound=true;
+    snd.cup(motion.sink??undefined,1,Math.min(.05,t-start));
+   }
   }
   ballBefore.y-=prev.lift||0;
   if(prev.shot===motion&&t>prev.time&&t-prev.time<.16)spinRollingBall(ballBefore,v,sphere,t-prev.time);

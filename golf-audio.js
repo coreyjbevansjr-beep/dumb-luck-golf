@@ -67,14 +67,15 @@ function render(ctx,texture,name){
  return space[name]?reflect(ctx,b,space[name]):b;
 }
 
-// The first 120 ms of each take is the downswing. Impact waits for the
-// contact frame. Credits are embedded in both WAVs and their matching .txt files.
+// Full swing takes begin with a 120 ms downswing. Impact waits for contact.
+// Each WAV has embedded credits and a matching .txt file.
 const slots={DR:0,'3W':1,'5I':2,'7I':2,'9I':2,PW:3,SW:3,LW:3};
 const lead=.12;
 export function golfAudio(mix,texture){
  let owner,bank;
  const pureKit={url:'./audio/pure-shots.wav?v=309',span:.625,count:4};
  const regularKit={url:'./audio/regular-shots.wav?v=310',span:.32,count:8};
+ const puttingKit={url:'./audio/putting.wav?v=311',span:.16,count:10};
  // Load and retry independently. Never queue late strikes on slow connections.
  function loadKit(kit){
   const c=mix.ctx;
@@ -91,22 +92,26 @@ export function golfAudio(mix,texture){
   return kit.pending;
  }
  function prepareShots(){
-  if(!mix.ctx?.decodeAudioData||mix.muted||(pureKit.buffer&&regularKit.buffer))return;
-  return Promise.all([loadKit(pureKit),loadKit(regularKit)]);
+  if(!mix.ctx?.decodeAudioData||mix.muted||(pureKit.buffer&&regularKit.buffer&&puttingKit.buffer))return;
+  return Promise.all([loadKit(pureKit),loadKit(regularKit),loadKit(puttingKit)]);
  }
- function recorded(club,p,pre,weight,pure,miss){
-  const slot=slots[club],c=mix.ctx;
-  const kit=pure&&!miss?pureKit:regularKit;
-  if(slot==null||!kit.buffer||mix.muted||!c||!mix.master)return false;
-  // The second four regular takes are off-center strikes in the same club order.
-  const offset=(slot+(miss?4:0))*kit.span;
+ function take(kit,slot,gain,delay=0,start=0,duration=kit.span){
+  const c=mix.ctx;
+  if(!kit.buffer||mix.muted||!c||!mix.master)return false;
   const src=c.createBufferSource(),volume=c.createGain();
   src.buffer=kit.buffer;
-  volume.gain.value=1.11*(.18+.82*p)*weight;
+  volume.gain.value=gain;
   src.connect(volume);volume.connect(mix.master);
   src.onended=()=>{src.disconnect();volume.disconnect()};
-  src.start(c.currentTime,offset+(pre?0:lead),pre?lead:kit.span-lead);
+  src.start(c.currentTime+delay,slot*kit.span+start,duration);
   return true;
+ }
+ function recorded(club,p,pre,weight,pure,miss){
+  const slot=slots[club];
+  if(slot==null)return false;
+  const kit=pure&&!miss?pureKit:regularKit;
+  // The second four regular takes are off-center strikes in the same club order.
+  return take(kit,slot+(miss?4:0),1.11*(.18+.82*p)*weight,0,pre?0:lead,pre?lead:kit.span-lead);
  }
  function play(name,gain,pitch=1,delay=0){
   const c=mix.ctx;
@@ -130,7 +135,11 @@ export function golfAudio(mix,texture){
   },
   hit(club,power,lie,miss='',pure=false){
    const p=Math.sqrt(unit(power));
-   if(club==='PT'){play('putt',.1+.23*p,.9+.16*p);return}
+   if(club==='PT'){
+    const tap=power<.22?0:power<.56?1:2;
+    if(!take(puttingKit,tap,.135+.31*p))play('putt',.1+.23*p,.9+.16*p);
+    return;
+   }
    const sand=lie==='bunker',rough=lie==='rough',wood=club==='DR'||club==='3W';
    const fault=miss&&miss!=='EDGE';
    const name=miss==='SHANK'?'heel':club==='DR'?'driver':wood?'wood':club.endsWith('I')?'iron':'wedge';
@@ -161,6 +170,18 @@ export function golfAudio(mix,texture){
    const {wall=.081,base=.207,bounce=.085,energy=.55,contact=.8}=drop;
    // Stretch only the gaps in slow motion. Retain the pitch of each knock.
    const at=t=>Math.max(0,t-elapsed)/Math.max(.45,rate);
+   if(puttingKit.buffer){
+    // The ball can fall cleanly without ever touching the side of the cup.
+    if(contact>.08){
+     const glance=contact>.85;
+     take(puttingKit,glance?4:3,(glance?.205:.36)*contact,at(wall));
+    }
+    const floor=energy<.29?5:energy<.67?6:7;
+    take(puttingKit,floor,.52+.074*energy,at(base));
+    take(puttingKit,8,.278+.053*energy,at(base+bounce));
+    take(puttingKit,9,.15+.032*energy,at(base+bounce*1.54));
+    return;
+   }
    if(contact>.08)play('rim',.29*contact,1+.06*energy,at(wall));
    play('liner',.46+.07*energy,1-.045*energy,at(base));
    play('rim',.145+.055*energy,.82,at(base+bounce));
