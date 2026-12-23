@@ -1,10 +1,16 @@
 /* Dumb Luck Golf service worker - offline shell, never cache Supabase */
-const CACHE = 'dlg-golf-v301-round-menu';
+const CACHE = 'dlg-golf-v301-course-cards';
 // v8.20+: include the exact ?v= URLs index.html requests (cache-first lookups match the full URL incl. query)
 const PRECACHE = [
   './', './classic.html', './3d-test.html', './3d.html',
   './manifest.webmanifest?v=89', './install.js?v=1', './clubhouse.css?v=1', './polish.css?v=1',
-  './round-menu.css?v=1', './links-vignette.svg?v=1',
+  './round-menu.css?v=2', './links-vignette.svg?v=1',
+  './scorecards/afterhours.svg?v=1',
+  './scorecards/concretejungle.svg?v=1',
+  './scorecards/coralcliffs.svg?v=1',
+  './scorecards/highroller.svg?v=1',
+  './scorecards/magnoliapines.svg?v=1',
+  './scorecards/unfairgrounds.svg?v=1',
   './three.r160.min.js', './shop.html', './shop/catalog.js?v=1', './shop/catalog.js',
   './shop/collection.js', './shop/collection.css', './shop/camo-snapback-ig-720.webp?v=8102',
   './invitational.html',
