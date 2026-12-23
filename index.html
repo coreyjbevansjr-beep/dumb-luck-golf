@@ -9772,12 +9772,13 @@ function courseContact(r,x,y,z,ex,ey,ez,t,skipCrown,skipLimb){
    hit=s.traffic.vehicle(px,pz,py-BALL_R,py+BALL_R,BALL_R,t);kind=hit?.kind;
   }
   if(!kind&&!s.inside(px,pz))kind='out';
+  let span;
   if(!kind&&s.bridges.length){
    for(const b of s.bridges){
     const d=12-pz,side=Math.abs(px-deckX(b,d));
     if(d<b.a||d>b.b||side>2.72)continue;
     const h=py-deckAt(b,d);
-    if(d>b.a+2&&d<b.b-2&&h>-.34&&h<(side>2.29?1.1:.07)){kind='bridge';break;}
+    if(d>b.a+2&&d<b.b-2&&h>-.34&&h<(side>2.29?1.1:.07)){kind='bridge';span=b;break;}
    }
   }
   if(!kind)kind=nativeContact(r,px,py,pz,t);
@@ -9798,7 +9799,7 @@ function courseContact(r,x,y,z,ex,ey,ez,t,skipCrown,skipLimb){
   if(dx*nx+dz*nz>=0&&!['out','branch','leaves','crown'].includes(kind))continue;
   const p=(k-1)/n;
   const edge=hit?.ry?Math.abs(py-hit.mid)/hit.ry:0,side=(hit?.x||0)>0?1:-1;
-  return {kind,x:x+dx*p,y:y+dy*p,z:z+dz*p,nx:nx/len,nz:nz/len,edge,side};
+  return {kind,span,x:x+dx*p,y:y+dy*p,z:z+dz*p,nx:nx/len,nz:nz/len,edge,side};
  }
  return null;
 }
@@ -9934,7 +9935,7 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
  const launchY=y,events=[],brushes=[];let skipLimb=-1,skipCrown=-1;
  let pads=0,originTime=opt.time??(S.t||0);
  let cupStart=-1,drop=null,lipAt,lipT=0,outcome='rest',b=0,inAirFromShot=air,rollSteps=0,slowSteps=0,ric=false,landIdx=-1,capped=false;pts.push(x,y,z);
- let pin=null,cue=null;
+ let pin=null,cue=null,restSpan=null;
  function guard(ox,oy,oz,i){
   if(ci!==PUTTER&&(!route||route.surface?.inside)&&!(opt.preview&&route?.course?.id==='unfairgrounds')){
    const p=pinStrike(ox,oy,oz,x,y,z);
@@ -10005,6 +10006,13 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
   }
   if(events.at(-1)!==kind)events.push(kind);
   ric=true;inAirFromShot=false;
+  // A quiet bounce used to reverse the horizontal velocity every step,
+  // holding the ball above the same plank until the flight limit.
+  if(hit.span&&air&&Math.hypot(vx,vy,vz)<.48&&y>=deckAt(hit.span,12-z)+.06){
+   restSpan=hit.span;
+   if(landIdx<0)landIdx=pts.length/3;
+   pts.push(x,y,z);return true;
+  }
   const soft=['pine','leaves','oak','tree','bush','gallery'].includes(kind),v=vx*nx+vz*nz;
   // A facade is a playable bank. Retain speed down the block and rebound
   // across the street. Taxi panels have a much softer return.
@@ -10171,7 +10179,38 @@ function simulate(sx,sz,ci,yaw,power,acc,opt){
   }
   if(!opt.measure)pts.push(x,y,z);
  }
- const n=pts.length/3;return {pts,n,outcome,cupStart,drop,fault,events,brushes,pin,cue,x:pts[(n-1)*3],z:pts[(n-1)*3+2],grabbed:!!opt.grabbed,lip:!!opt.lip,lipAt:outcome==='rest'?lipAt:undefined,ric,land:landIdx,capped};
+ // Keep the real impact in the flight and replay. The ball for the next
+ // stroke needs turf, even if the final physics step hit the time limit.
+ let relief;
+ if(!opt.preview&&outcome==='rest'&&route?.surface.bridges.length){
+  const d=12-z;
+  if(!restSpan&&air&&events.includes('bridge')){
+   restSpan=route.surface.bridges.find(b=>d>=b.a&&d<=b.b&&Math.abs(x-deckX(b,d))<=2.75&&
+    y>=deckAt(b,d)+.055&&y<=deckAt(b,d)+1.15);
+  }
+  if(restSpan){
+   relief=bridgeRelief(restSpan,sx,sz,x,z);
+  }else if(surf(x,z)==='water'){
+   outcome='water';pts.push(x,WLEVEL,z);
+  }
+ }
+ const n=pts.length/3;return {pts,n,outcome,relief,cupStart,drop,fault,events,brushes,pin,cue,x:pts[(n-1)*3],z:pts[(n-1)*3+2],grabbed:!!opt.grabbed,lip:!!opt.lip,lipAt:outcome==='rest'?lipAt:undefined,ric,land:landIdx,capped};
+}
+// Find a clear stance off the approach ramp, no closer to the cup.
+function bridgeRelief(span,sx,sz,bx,bz){
+ const s=route.surface,min=distTo(bx,bz);
+ for(let d=span.a-5;d>=Math.max(12,span.a-23);d-=2){
+  const z=12-d;
+  for(const x of [span.x,s.center(d),span.x-3,span.x+3]){
+   if(distTo(x,z)<min||cartBlocked(x,z)||bridgeAt(x,z))continue;
+   const y=H(x,z);
+   if(!['fairway','rough','tee','hardpan'].includes(surf(x,z))||y<WLEVEL+.4||
+      Math.hypot(...slopeAt(x,z))>.25||s.solid(x,z,y-.15,y+2.5,1.6))continue;
+   if([[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>cartBlocked(x+dx,z+dz)))continue;
+   if(cartReach(sx,sz,x,z))return {x,z};
+  }
+ }
+ return surf(sx,sz)==='water'?{x:TEE.x,z:TEE.z}:{x:sx,z:sz};
 }
 function yawTo(x,z){return Math.atan2(CUP.x-x,-(CUP.z-z));}
 function distTo(x,z){return Math.hypot(CUP.x-x,CUP.z-z);}
@@ -10244,6 +10283,11 @@ function placeGolfer(){
  if(S.state==='aim')ball.rotation.set(-.86,-S.yaw,ball.material.userData.skin==='split_lime'?0:Math.PI/2,'YXZ');
  const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,standY(gx,gz,ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
 function setupLie(x,z,cut){
+ // Recover a stale invalid lie too, without charging another stroke.
+ if(!cut&&route?.surface.bridges.length&&surf(x,z)==='water'){
+  const safe=S.prev&&surf(S.prev.x,S.prev.z)!=='water'?S.prev:TEE;
+  x=safe.x;z=safe.z;
+ }
  const arrived=!cut&&(CART.on||S.state==='cart'||S.state==='regroup');
  cartLieHook();S.inspect=false;S.shape=0;
  $('carryPin').classList.toggle('flagClear',!!route?.base?.perchFalls&&Math.hypot(x,z)<1);
@@ -14330,6 +14374,12 @@ function finish(out){
  else if(out==='water'){S.strokes++;showToast(true);$('toast').querySelector('b').textContent=HAZ==='canyon'?'CANYON — DROP':'WATER HAZARD — DROP';splash.position.set(b.x,Math.max(WLEVEL,H(b.x,b.z))+.04,b.z);splash.userData.t=0;ball.visible=false;
   if(HAZ==='canyon')FXD.sand(b.x,Math.max(H(b.x,b.z),0),b.z,true);else FXD.splash(b.x,Math.max(WLEVEL,H(b.x,b.z))+.025,b.z);}
  else if(ls==='bunker'&&S.club!==PUTTER)FXD.sand(b.x,b.y,b.z,false);
+ if(out==='rest'&&S.sim?.relief&&!daily&&!RANGE.on){
+  const {x,z}=S.sim.relief;
+  b.set(x,seatBall(x,z,H(x,z)+BALL_R),z);
+  S.timer=1.9;
+  uToast('BRIDGE RELIEF','Free drop on dry ground');
+ }
  settledShared(out);
  if(out==="holed"&&!RANGE.on&&!recovery())awardShot();
  const d=S.strokes-HOLE.par;
@@ -14342,7 +14392,8 @@ function finish(out){
  updateHUD();
  if(!RANGE.on&&out==='rest'&&S.club!==PUTTER){
   const p=S.sim.pts,i=S.sim.land*3;
-  if(i>0)$('readShot').textContent='CARRY '+Math.round(Math.hypot(p[i]-S.prev.x,p[i+2]-S.prev.z))+'Y · TOTAL '+Math.round(Math.hypot(b.x-S.prev.x,b.z-S.prev.z))+'Y';
+  if(S.sim.relief&&!daily)$('readShot').textContent='BRIDGE · FREE DROP';
+  else if(i>0)$('readShot').textContent='CARRY '+Math.round(Math.hypot(p[i]-S.prev.x,p[i+2]-S.prev.z))+'Y · TOTAL '+Math.round(Math.hypot(b.x-S.prev.x,b.z-S.prev.z))+'Y';
   S.timer=Math.max(1.4,S.timer);
  }
 }
@@ -15285,7 +15336,7 @@ function cartDamage(c,kind,speed){
 }
 function cartTry(){
  if(RANGE.on||(CART_AUTOSKIP&&maySkipCart()&&!rider())||S.pending!=='rest'||S.club===PUTTER)return false;
- const b=ball.position,o=S.prev;if(!o||Math.hypot(b.x-o.x,b.z-o.z)<35)return false;
+ const b=ball.position,o=S.prev;if(!o||Math.hypot(b.x-o.x,b.z-o.z)<35||surf(b.x,b.z)==='water')return false;
  if(!cartReach(o.x,o.z,b.x,b.z))return false;
  if(crew&&!crew.practice&&(crew.peers?.size||crew.recoverDrive)){
   const group=driveGroup(crew);
@@ -21105,7 +21156,7 @@ function recordStroke(result){
  const pin=distTo(p[end],p[end+2]),max=Math.max(total,carry,1);
  const unit=putt||max<10?3:1;
  const fmt=v=>(unit===3?+(v*3).toFixed(1)+' ft':Math.round(v)+' yd');
- const name=result==='holed'?'In the cup':result==='out'?'Out of bounds':result==='water'?'Water':displayName(LIEN[surf(p[end],p[end+2])]||'In play');
+ const name=result==='holed'?'In the cup':result==='out'?'Out of bounds':result==='water'?'Water':sm.relief?'Bridge':displayName(LIEN[surf(p[end],p[end+2])]||'In play');
  const direction=['tailwind','tail right','from left','head right','headwind','head left','from right','tail left'][(Math.round(windRelative(W,S.yaw)/45)+8)%8];
  const summary=putt?'Putt':W.mph?Math.round(W.mph)+' mph '+direction:'Calm';
  let points=[],peak=0;
