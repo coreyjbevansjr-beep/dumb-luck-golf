@@ -781,8 +781,9 @@
  #acct form[data-f=adminSearch] button.btn{padding-inline:14px}
 }
 </style>
+<link rel="stylesheet" href="sunday.css?v=1">
 </head>
-<body>
+<body data-tv="classic">
 <div id="gtop" aria-hidden="true"></div><div id="gbot" aria-hidden="true"></div>
 <div id="groundFill" aria-hidden="true"></div>
 <section id="seo" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0"><h1>Dumb Luck Golf: free retro pixel golf game</h1><p>Dumb Luck Golf is a free retro pixel-art golf game you play in your browser on phone or desktop. Play Concrete Jungle on the New York City streets, the Dumb Luck Country Club Front 9, Back 9 or Full 18, Coral Cliffs and High Roller, try the new Daily hole every day, and post your score on the leaderboards. Time your swing, pick your club, read the wind and sink your putts. In Career mode you can make an account, rank up, customize your golfer, add friends and challenge them to head-to-head ghost matches.</p><p>Follow Dumb Luck Golf on Instagram: <a href="https://www.instagram.com/dumbluckgolfing/" rel="me noopener" target="_blank">@dumbluckgolfing</a> · <a href="https://www.youtube.com/@dumbluckgolf" rel="me noopener" target="_blank">YouTube @dumbluckgolf</a></p></section>
@@ -12712,6 +12713,23 @@ function drawSkyScene(fairTop, noCart, avoid) {
 }
 let titleSkC = { at: -1e9, v: 0 };
 function titleStreak() { const now = performance.now(); if (now - titleSkC.at > 1000) { titleSkC.at = now; try { titleSkC.v = careerStreakNow(careerLoad()) | 0; } catch (e) { titleSkC.v = 0; } } return titleSkC.v; }
+// Match the broadcast controls on the title screen without changing pixel hit areas.
+function titleCard(it, x, y, hot, selected) {
+  const {w,h,l:label,kind}=it, shop=kind==='s';
+  const focus=hot||kind==='p', stock=focus?'#ffda42':'#003c30', ink=focus?'#032e25':'#fffef6';
+  const trim=focus?'#032e25':'#ffda42';
+  rect(x,y+1,w,h,'#0b3125');rect(x,y,w,h,stock);
+  rect(x,y,w,1,trim);
+  const sc=blockW(label,2)<=w-9?2:1;
+  const lx=Math.round(x+(w-blockW(label,sc))/2),ly=Math.round(y+(h-7*sc)/2)+(shop?4:0);
+  if(shop){
+    const mx=Math.round(x+w/2);
+    text3(ctx,'PRO',mx-5,y+5,trim);
+    rect(mx-20,y+7,10,1,trim);rect(mx+10,y+7,10,1,trim);
+  }
+  drawText(label,lx,ly,ink,sc);drawText(label,lx+1,ly,ink,sc);
+  if(selected&&lx-x>16)drawText('>',lx-10,ly+Math.floor(3.5*(sc-1)),trim);
+}
 function renderTitle() {
   drawSkyScene(TITLE_FAIR);
   drawTitleFairwayScenery();
@@ -12730,24 +12748,9 @@ function renderTitle() {
     ctx.save();
     { const mi = REDUCED_MOTION ? 1 : easeOutCubic((st - 0.04 - i * 0.06) / 0.34); if (mi < 1) { ctx.globalAlpha = 0.15 + 0.85 * mi; ctx.translate(0, Math.round(8 * (1 - mi))); } }   // v8.99.105: menu items rise in, staggered (visual only)
     if (sc !== 1) { ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy); }
-    if (it.kind === 'p') {          // PLAY: full-size wood plank, gold trim + gold block text (primary)
-      const hot = sel || dim;
-      woodPlank(x, y, it.w, it.h, hot, hot ? '#fff0a0' : '#f0c850', 7);
-      rect(x + 4, y + 4, it.w - 8, 1, '#a87820'); rect(x + 4, y + it.h - 5, it.w - 8, 1, '#a87820');
-      const lw = blockW(label, 2), lx = Math.round(cx - lw / 2), ly = y + 7;
-      blockText(label, lx, ly, hot ? '#fff4c0' : '#f8d050', 2);
-      if (sel && it.w >= 100) blockText('>', lx - 16 + (Math.floor(st * 4) % 2), ly, '#f8d050', 2);
-    } else if (it.kind === 's') {   // hanging country-club sign
-      const hang = !(MENU_L && MENU_L.grid === false);   // v8.99.37: landscape/desktop row = three flat planks side by side, no floating hanger
-      drawHangSign(x, y, it.w, it.h, label, sel || dim, hang, sel);
-      drawHatDropLine(x, y + it.h + 2, it.w);
-     } else if (it.kind === 'c') {
-      const three=label==='PLAY 3D',hot=sel||dim,col=three?'#9dffcb':'#f0e4c0';
-      const scale=blockW(label,2)<=it.w-10?2:1;
-      woodPlank(x,y,it.w,it.h,hot,col,11);
-      const lx=Math.round(cx-blockW(label,scale)/2),ly=Math.round(cy-scale*3.5);
-      blockText(label,lx,ly,hot?'#fffaf0':col,scale);
-      if(sel&&lx-x>17)blockText('>',lx-14,ly,col,scale);
+    if (['p','s','c'].includes(it.kind)) {
+      titleCard(it,x,y,sel||dim,sel);
+      if(it.kind==='s')drawHatDropLine(x,y+it.h+2,it.w);
     } else {                        // GALLERY: small tertiary text
       const c = sel || dim ? '#f8d878' : '#e8f0ff';
       drawText(label, x + 5, y + 1, '#000'); drawText(label, x + 4, y, c);
@@ -16929,7 +16932,7 @@ if (['login','admin','logout','cups','username'].includes(clubPanelView)) {
  try { trackVisitOnce(); } catch (e) {}
 }
 if ('serviceWorker' in navigator && !/^#(test|preview)/.test(location.hash)) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=d1fe4dc').catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=d8e2042').catch(() => {}); });
 }
 consumeAuthRedirect().then(() => {   // career v2
   if (!authReturn) return;
