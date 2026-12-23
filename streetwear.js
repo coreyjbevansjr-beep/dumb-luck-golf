@@ -1,6 +1,7 @@
 // IDs are stable across game, test page, local locker and crew packets.
 export const items=[
- ['field_zip','FIELD QUARTER ZIP','torso','exclusive','#efe4bf','#263647'],
+ // Preserve the existing torso key in lockers and network packets.
+ ['field_zip','LUCKY BREAK','torso','exclusive','#701d32','#fff1d3'],
  ['bird_polo','BIRDIE POLO','torso','exclusive','#efe1b5','#1f5a41'],
  ['cypress_polo','CYPRESS POLO','torso','exclusive','#232328','#eeebdd'],
  ['field_visor','FIELD VISOR','head','exclusive','#edddaf','#ebddae'],
@@ -17,21 +18,23 @@ export const items=[
  ['amber_90','AMBER 92','face','exclusive','#532817','#e7823f'],
  ['gum_low','PINE COURTS','feet','exclusive','#e9e5d6','#134838'],
  ['ink_low','ASPHALT LOWS','feet','exclusive','#242632','#e7a265'],
- ['bone_low','BONE RUNNERS','feet','exclusive','#f1e9db','#a59483']
+ ['bone_low','BONE RUNNERS','feet','exclusive','#f1e9db','#a59483'],
+ ['break_cap','BREAK CAP','head','exclusive','#f6ebd4','#701d32'],
+ ['break_low','CHERRY LOWS','feet','exclusive','#faf0de','#701d32']
 ];
 export const cuts={
  field_zip:{topFit:2,pantFit:2},bird_polo:{topFit:0,pantFit:2},cypress_polo:{topFit:1,pantFit:1},
  varsity_tee:{topFit:2,pantFit:2},night_tee:{topFit:2,pantFit:1},bone_tee:{topFit:1,pantFit:2}
 };
 export const looks=[
- ['Field Zip','field_zip','field_visor',null,11,0],
+ ['Lucky Break','field_zip','break_cap',null,12,0],
  ['Birdie','bird_polo','field_visor',null,11,0],
  ['Cypress','cypress_polo','camo_hat',null,12,0],
  ['Varsity','varsity_tee','camo_hat','block_90',2,0],
  ['Night Shift','night_tee','ink_bucket','ice_90',4,1],
  ['Clubhouse 92','bone_tee','pine_bucket','amber_90',0,0]
 ];
-export const trim={'Field Zip':['tour_low'],Birdie:['tour_low'],Cypress:['carbon_low'],'Varsity':['gum_low'],'Night Shift':['ink_low'],'Clubhouse 92':['bone_low']};
+export const trim={'Lucky Break':['break_low'],Birdie:['tour_low'],Cypress:['carbon_low'],'Varsity':['gum_low'],'Night Shift':['ink_low'],'Clubhouse 92':['bone_low']};
 export const tees=Object.fromEntries(items.filter(r=>r[0].endsWith('_tee')).map(([id,,,,body,cuff])=>[id,{body,cuff,collar:body,sleeve:body,custom:true,tee:true}]));
 const script=()=>new Path2D(document.querySelector('#dlgScript path').getAttribute('d'));
 export function shirtPrint(id,kit,back,art,crest){
@@ -479,35 +482,46 @@ export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
  }
 }
 
-// The print wraps both sleeves. Vary the flight, pose and markings of
-// each bird, and repeat across the fabric seam without an empty strip.
-function flock(ctx,path,spot,w,h,cols,rows){
- const ink='#18202a',milk='#fbf5dc';
- for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  const j=row*cols+col;
-  const color=['#ad371e','#223453','#976035','#d89037','#25434b','#34354a','#933128'][j%7];
-  const scale=Math.min(w/cols,h/rows)/108*(.90+.15*Math.sin(j*7));
-  const x=(col+.26+.5*(row%2)+.112*Math.sin(j*5))*w/cols,y=(row+.5+.13*Math.sin(j*16))*h/rows;
-  for(const copy of [0,x<w/2?w:-w]){
-   if(copy&&x>53*scale&&w-x>53*scale)continue;
-   ctx.save();ctx.translate(x+copy,y);ctx.rotate(.73*Math.cos(17*j)-.25);ctx.scale((j%3===1?-1:1)*scale,scale);
-   path(ink,'M-9 10L-51 17L-42 10L-54 5L-10 1Z');
-   path(ink,'M-29 5Q-14 -11 9 -10L17 -17Q27 -22 32 -8L45 -4L31 -2Q18 28 -9 15Z');
-   path(color,'M-16 9Q6 -6 28 -2Q14 26 -16 9Z');
-   path(milk,'M15 -9L30 -7L28 -3Q18 -2 15 -9Z');
-   spot(26,-12,2,milk);spot(26,-12,.9,ink);
-   if(j%3!==1){
-    path(ink,'M13 -1Q4 -27 -30 -44L-22 -32L-32 -37L-22 -23L-29 -27L-17 -13L-20 -14L-9 1Z');
-    path(color,'M10 -4Q-5 -23 -23 -32Q-10 -11 -12 -11L-5 -2Z');
-    path(ink,'M5 3Q-7 16 -37 35L-33 27L-43 30L-29 19L-41 21L-14 2Z');
-    path(milk,'M-28 23L-5 3L0 3Z');
-   }else{
-    path(ink,'M12 1Q-6 -14 -39 2Q-5 15 12 1Z');
-    path(milk,'M-28 2L-6 -4L4 -1L-15 1Z');
-    path(null,'M-6 16L-10 26L-4 27M2 16L1 25L8 24',ink,2);
-   }
-   ctx.restore();
-  }
+// Lucky Break. The curved side panels meet at the seams. The flight
+// path and the oversized club crest are printed on the back only.
+function luckyBreak(x,path,spot,crest,back,sleeve){
+ const cream='#ffefd2',gold='#ffbb50',stripe='#ff674a',ink='#421526';
+ if(sleeve){
+  path(cream,'M0 41Q144 8 288 41T576 41V86Q432 53 288 86T0 86Z');
+  path(null,'M0 99Q144 132 288 99T576 99',stripe,8);
+  x.fillStyle=ink;x.fillRect(0,212,576,40);
+  x.fillStyle=gold;x.fillRect(0,212,576,4);
+  return;
+ }
+ for(const side of [0,1]){
+  x.save();
+  if(side){x.translate(576,0);x.scale(-1,1)}
+  path(ink,'M0 24Q128 152 54 412Q27 519 137 672H0Z');
+  path(cream,'M0 43Q112 183 38 416Q13 540 106 672H0Z');
+  path(null,'M0 16Q146 150 70 414Q44 503 146 675',stripe,7);
+  x.restore();
+ }
+ if(back){
+  x.save();x.translate(285,309);x.rotate(.34);
+  crest(x,0,8,.512,ink);crest(x,0,0,.512,cream);
+  x.restore();
+  path(stripe,'M109 461Q185 354 400 125L427 143Q249 285 109 461Z');
+  path(gold,'M163 453L430 150L432 171Z');
+  path(cream,'M114 417L392 119L405 127Z');
+  spot(414,138,45,ink);spot(414,138,39,cream);
+  for(const [u,v] of [[-19,11],[-11,23],[-7,7],[4,17],[7,28],[17,13],[21,1]])spot(414+u,138+v,4,'#d3b496');
+  path(gold,'M449 60Q449 95 481 100Q449 100 440 128Q440 100 410 96Q440 95 449 60Z');
+  x.fillStyle=cream;x.textAlign='center';x.font='italic 900 36px Arial';
+  x.fillText('LUCKY BREAK',288,524,304);
+ }else{
+  x.save();x.translate(124,164);x.scale(.53,.53);
+  const word=script();
+  x.fillStyle=ink;x.translate(5,12);x.fill(word);
+  x.fillStyle=cream;x.translate(-5,-12);x.fill(word);x.restore();
+  x.fillStyle=gold;x.textAlign='center';x.font='900 24px Arial';x.fillText('G   O   L   F',288,429);
+  path(null,'M174 421H218M358 421H402',gold,3);
+  x.fillStyle=ink;x.fillRect(338,566,87,40);
+  crest(x,358,586,.045,gold);x.fillStyle=cream;x.font='italic 900 18px Arial';x.fillText('DLG',397,593);
  }
 }
 // A staggered repeat. The flecks and the folded half of each leaf are
@@ -546,7 +560,7 @@ function cloverPrint(ctx,path,spot,w,h,sleeve){
  }
 }
 export const tailoring={
- field_zip:{body:'#efe4bf',sleeve:'#e9d59e',collar:'#f2e7c8',cuff:'#cdb989',print:'flock',halfZip:true,custom:true},
+ field_zip:{body:'#701d32',sleeve:'#701d32',collar:'#421526',cuff:'#ffbb50',print:'break',tee:true,custom:true},
  bird_polo:{body:'#efe1b5',sleeve:'#efe1b5',collar:'#f1e3b9',cuff:'#1b533e',print:'clover',custom:true},
  cypress_polo:{body:'#232328',sleeve:'#222227',collar:'#1c1b20',cuff:'#353539',custom:true}
 };
@@ -555,26 +569,15 @@ export function fieldCloth(kit,art,crest,back,sleeve=false){
  return art(w,h,(x,path,spot)=>{
   x.fillStyle=sleeve?kit.sleeve:kit.body;x.fillRect(0,0,w,h);
   if(back){x.translate(w,0);x.scale(-1,1)}
-  if(kit.print==='flock'&&sleeve)flock(x,path,spot,w,h,5,2);
+  if(kit.print==='break')luckyBreak(x,path,spot,crest,back,sleeve);
   if(kit.print==='clover')cloverPrint(x,path,spot,w,h,sleeve);
   if(!kit.print&&!back){
    for(let i=0;i<14;i++){
     x.fillStyle=i%4===0?'#656568':'#39393e';x.fillRect(0,115+i*28,w,i%4===0?3:2);
    }
   }
-  if(kit.halfZip&&!sleeve){
-   path(null,'M0 345Q291 350 576 345','#bcae86',3);
-   path(null,'M0 349Q291 354 576 349','#fff7d7',2);
-   if(!back){
-    x.fillStyle='#dac99e';x.fillRect(274,72,28,191);
-    x.fillStyle='#f7efd2';x.fillRect(278,72,20,188);
-    x.setLineDash([3,2]);path(null,'M288 75V258','#9c8f6d',4);x.setLineDash([]);
-    x.fillStyle='#635f4d';x.fillRect(281,128,14,16);x.fillRect(287,138,5,22);
-    crest(x,288,304,.044,'#574f3c');
-   }
-  }
-  if(!sleeve&&(kit.halfZip||!kit.print)){
-   const ink=kit.halfZip?'#203042':'#efe7d8';
+  if(!sleeve&&!kit.print){
+   const ink='#efe7d8';
    if(!back){
     x.save();x.translate(89,121);x.scale(.169,.169);x.fillStyle=ink;x.fill(script());x.restore();
    }else crest(x,w/2,89,.034,ink);
