@@ -3382,7 +3382,7 @@ varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 <script type="module">
 import {quickPicker,quickCard} from './quick3/quick.js?v=307';
 import * as Street from './streetwear.js?v=308';
-import {golfAudio} from './golf-audio.js?v=309';
+import {golfAudio} from './golf-audio.js?v=310';
 async function loadThree(){
  const primary=import('./three.r160.min.js');
  let timer;
@@ -10673,7 +10673,7 @@ function swingValue(plan,t){
 function stepSwing(dt){
  if(S.swingT<0||!S.motion)return;
  const plan=S.motion;
- if(!plan.putt&&S.swingT<plan.hit-.12&&S.swingT+dt>=plan.hit-.12)snd.swish(S.lockP,S.club<2,S.pure?CLUBS[S.club].id:null);
+ if(!plan.putt&&S.swingT<plan.hit-.12&&S.swingT+dt>=plan.hit-.12)snd.swish(S.lockP,CLUBS[S.club].id,S.sim?.pure,S.sim?.missSound);
  S.swingT+=dt;
  S.swingArc=swingValue(plan,S.swingT);
  if(S.state==='swing'&&S.swingT>=plan.hit){
@@ -10784,6 +10784,7 @@ function strike(needle){
  if(daily)daily.result=pinRecord(daily,S.sim,CUP);
  S.pure=S.fb==='PURE!';
  S.sim.pure=S.pure&&S.club!==PUTTER&&!S.sim.fault;
+ S.sim.missSound=S.sim.fault||(S.club!==PUTTER&&(S.fb==='FAST'||S.fb==='SLOW')?'EDGE':undefined);
  if(!caddie?.active){roundTee3();reportPlay(false);recordTee(S.sim)}
  S.pulseGreat=greatFinish(S.sim,S.pulseOrigin,S.club);
  S.hbOn=!RM&&S.pulseGreat;S.pulseCount=0;
@@ -10926,7 +10927,7 @@ function audioUnlock(){
    SFX.master.connect(SFX.ctx.destination);
   }
   if(SFX.ctx.state==='suspended')SFX.ctx.resume();
-  warmGallery();snd.preparePure();
+  warmGallery();snd.prepareShots();
  }catch(e){}
 }
 function soundBuffer(ctx,layers,peak){
@@ -13766,7 +13767,7 @@ menuTap($('pCart'),()=>{if(!maySkipCart())return;CART_AUTOSKIP=!CART_AUTOSKIP;tr
 menuTap($('gSync'),()=>{snd.click();const old=JSON.stringify(GEAR3);const ok=sync2D();if(ok){gearHistory.push(old);gearFocus='full';}renderGear();const b=$('gSync');b.textContent=ok?'Synced ✓':'No 2D save';setTimeout(()=>{b.textContent='Sync 2D';},1400);});
 $('cartMenu').onclick=()=>{if(crew&&S.state==='cart'){snd.click();showMenu('pause');roomUI();}};
 menuTap($('menuBtn'),()=>{snd.click();if(S.state==='flyover')endFly();showMenu('pause');});
-menuTap($('mute'),()=>{SFX.muted=!SFX.muted;try{localStorage.setItem('dlg3d_mute',SFX.muted?'1':'0');}catch(e){}updateMuteBtn();snd.preparePure();snd.click();});
+menuTap($('mute'),()=>{SFX.muted=!SFX.muted;try{localStorage.setItem('dlg3d_mute',SFX.muted?'1':'0');}catch(e){}updateMuteBtn();snd.prepareShots();snd.click();});
 menuTap($('lite'),cycleLight);
 let uT=0;function uToast(t,sub){const e=$('utoast');e.querySelector('b').textContent=t;e.querySelector('small').textContent=sub;e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(uT);uT=setTimeout(()=>e.classList.remove('on'),3600);}
 function unlockGear(id){if(!EARN[id]||UNL[id])return false;UNL[id]=true;try{localStorage.setItem(UNLOCK_KEY,JSON.stringify(UNL));}catch(e){}uToast('UNLOCKED \u00b7 '+GEAR_BY[id].name,EARN[id].irl);if(menuView==='gear')renderGear();return true;}
@@ -14439,7 +14440,7 @@ function finish(out){
 function onImpact(){
  impactShared();
  const p=S.prev,lie=surf(p.x,p.z),y=H(p.x,p.z);S.hd=null;
- snd.hit(CLUBS[S.club].id,S.lockP,lie,S.sim?.fault,S.pure);
+ snd.hit(CLUBS[S.club].id,S.lockP,lie,S.sim?.missSound,S.sim?.pure);
  if(S.pure&&!RM&&S.club!==PUTTER)S.punch=.24*S.lockP;
  if(S.club!==PUTTER){if(lie==='bunker')FXD.sand(p.x,y,p.z,true);else if(S.pure)FXD.divot(p.x,y,p.z,lie);}
 }
@@ -18616,13 +18617,14 @@ function flightSample(sim,until,hole,no,club,end=''){
  const p=sim.pin;
  const pin=p&&p.i<=(end?last:last-last%stride)?{t:p.i*SIMDT,x:p.x,y:p.y,z:p.z,k:p.k}:undefined;
  const cue=sim.cue&&sim.cue.i<=(end?last:last-last%stride)?{t:sim.cue.i*SIMDT,type:sim.cue.type}:undefined;
- return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,rideT:sim.rideT,pure:sim.pure||undefined};
+ return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
 }
 function validFlight(f,idx,now){
  return f&&f.hole===idx&&Number.isInteger(f.no)&&f.no>0&&f.no===now-(['water','out'].includes(f.end)?1:0)
   &&['','water','out','rest','holed'].includes(f.end)&&Number.isInteger(f.club)&&f.club>=0&&f.club<=PUTTER
   &&Number.isFinite(f.step)&&f.step>=.02&&f.step<=.5&&Array.isArray(f.path)&&f.path.length>=3&&f.path.length<=684
   &&(f.cue==null||['bell','bank','clank','clean'].includes(f.cue.type)&&Number.isFinite(f.cue.t)&&f.cue.t>=0&&f.cue.t<=f.step*(f.path.length/3-1)+1e-6)
+  &&(f.missSound==null||['EDGE','SLICE','HOOK','SHANK'].includes(f.missSound))
   &&(f.rideT==null||Number.isFinite(f.rideT)&&Math.abs(f.rideT)<1e10)
   &&(f.pin==null||f.club!==PUTTER&&[f.pin.x,f.pin.y,f.pin.z,f.pin.k,f.pin.t].every(n=>Number.isFinite(n)&&Math.abs(n)<2500)
      &&f.pin.k>=0&&f.pin.k<=1&&f.pin.t>=0&&f.pin.t<=f.step*(f.path.length/3-1)+1e-6)
@@ -18687,7 +18689,7 @@ function takeFlight(p,f){
  let a=p.flight;
  if(a&&a.hole===f.hole&&a.no===f.no){
   if(a.end||f.path.length<a.path.length)return;
-  a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.pure=f.pure===true;
+  a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.pure=f.pure===true;a.missSound=f.missSound;
   if(crew.practice)a.toy=f.toy;
  }else{
   p.trace??=createTrace(p.pcColor);
@@ -19268,13 +19270,13 @@ function displayShots(dt){
   if(below)v.y+=cupM.position.y;
   else if((!motion.end||t<motion.duration-.08)&&surf(v.x,v.z)!=='water')v.y=seatBall(v.x,v.z,v.y);
   // Only the selected player gets an audible strike. Use the existing
-  // flight samples, including on replay, without changing the crew packet.
+  // flight samples for volume on both live shots and replays.
   if(selected&&!view.hitSound&&t>0&&motion.path.length>=6){
    view.hitSound=true;
    if(t<.22){
     const a=motion.path,club=CLUBS[motion.club];
     const speed=Math.hypot(a[3]-a[0],a[4]-a[1],a[5]-a[2])/(1000*motion.step);
-    snd.hit(club.id,speed/(putt?9:club.v1),surf(a[0]/1000,a[2]/1000),'',motion.pure===true);
+    snd.hit(club.id,speed/(putt?9:club.v1),surf(a[0]/1000,a[2]/1000),motion.missSound,motion.pure===true);
    }
   }
   if(selected&&route?.midway&&motion.cue&&!view.rideSound&&t>=motion.cue.t){
