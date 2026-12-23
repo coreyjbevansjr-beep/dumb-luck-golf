@@ -1,5 +1,6 @@
 // Course distances are in yards. Judge a putt by its starting distance,
 // so a long bogey save still gets the whole gallery on its feet.
+const longPutt=yards=>Math.round(yards*30)>=250;
 export function galleryCue({putt, yards, made, left, lip, score}) {
  const feet=Math.round(yards*30)/10;
  if(!made){
@@ -9,7 +10,7 @@ export function galleryCue({putt, yards, made, left, lip, score}) {
   return left<3?'applause':'polite';
  }
  if(putt){
-  if(feet>=25)return 'roar';
+  if(longPutt(yards))return 'roar';
   if(feet>=15||score<=-2)return 'cheer';
   return feet>=5||score<0?'applause':'polite';
  }
@@ -19,7 +20,7 @@ export function galleryCue({putt, yards, made, left, lip, score}) {
 // Stereo excerpts in seconds, separated by 100 ms of silence in gallery.mp3.
 const takes={
  claps:[0,3.3],front:[3.4,3.6],fans:[7.1,4.7],
- standA:[11.9,4.6],standB:[16.6,4.6],missA:[21.3,1.9],missB:[23.3,1.9]
+ standA:[11.9,4.6],standB:[16.6,4.6],missA:[21.3,1.9],missB:[23.3,1.9],build:[25.3,5]
 };
 export function galleryAudio(mix){
  let buffer,loading,retryAt=0,active;
@@ -27,15 +28,51 @@ export function galleryAudio(mix){
  function prepare(){
   const ctx=mix.ctx;
   if(mix.muted||!ctx?.decodeAudioData||buffer||loading||Date.now()<retryAt)return loading;
-  loading=fetch(new URL('./audio/gallery.mp3?v=312',import.meta.url))
+  loading=fetch(new URL('./audio/gallery.mp3?v=313',import.meta.url))
    .then(r=>{if(!r.ok)throw Error('Gallery unavailable');return r.arrayBuffer()})
    .then(bytes=>ctx.decodeAudioData(bytes))
-   .then(b=>{if(b.duration<25.2)throw Error('Incomplete gallery');buffer=b})
+   .then(b=>{if(b.duration<30.3)throw Error('Incomplete gallery');buffer=b})
    .catch(()=>{retryAt=Date.now()+30000})
    .finally(()=>{loading=null});
   return loading;
  }
+ // One non-looping crowd bed per long putt. Only the moving ball drives
+ // the level, so a near miss sounds just as promising as a make.
+ let rise,spent=false;
+ function endApproach(fade=.028){
+  if(!rise)return;
+  const {source,level}=rise,now=level.context.currentTime;
+  rise=null;
+  level.gain.setTargetAtTime(0,now,fade);
+  source.stop(now+5*fade);
+ }
+ function approach(yards,left,party=false){
+  if((spent&&!rise)||!longPutt(yards)||!Number.isFinite(left))return;
+  const c=mix.ctx;
+  if(!buffer||mix.muted||!mix.master||c?.state!=='running'){endApproach();return}
+  if(rise&&left>rise.nearest+.045){endApproach(.13);return}
+  if(left>=6)return;
+  if(!rise){
+   const source=c.createBufferSource(),level=c.createGain();
+   source.buffer=buffer;
+   level.gain.value=0;
+   source.connect(level);level.connect(mix.master);
+   source.onended=()=>{
+    source.disconnect();level.disconnect();
+    if(rise?.source===source)rise=null;
+   };
+   rise={source,level,nearest:left};
+   spent=true;
+   const [offset,length]=takes.build,slip=Math.random()*.64;
+   source.start(c.currentTime,offset+slip,length-slip);
+  }
+  rise.nearest=Math.min(rise.nearest,left);
+  const near=1-left/6;
+  const volume=(.055*near+.15*near*near)*(party?.58:1);
+  rise.level.gain.setTargetAtTime(volume,c.currentTime,.055);
+ }
  function quiet(){
+  endApproach();spent=false;
   if(!active)return;
   const {bus,sources}=active,now=bus.context.currentTime;
   active=null;
@@ -43,6 +80,7 @@ export function galleryAudio(mix){
   for(const source of sources)source.stop(now+.15);
  }
  function react(shot,party=false){
+  endApproach();
   const cue=galleryCue(shot);
   if(!cue)return null;
   const huge=cue==='roar'&&Math.round(shot.yards*30)>=400;
@@ -95,5 +133,5 @@ export function galleryAudio(mix){
   }
   return reaction;
  }
- return {prepare,react,quiet};
+ return {prepare,approach,endApproach,react,quiet};
 }

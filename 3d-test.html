@@ -3383,7 +3383,7 @@ varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 import {quickPicker,quickCard} from './quick3/quick.js?v=307';
 import * as Street from './streetwear.js?v=308';
 import {golfAudio} from './golf-audio.js?v=311';
-import {galleryAudio} from './gallery-audio.js?v=312';
+import {galleryAudio} from './gallery-audio.js?v=313';
 async function loadThree(){
  const primary=import('./three.r160.min.js');
  let timer;
@@ -14386,6 +14386,7 @@ function showCard(){
  $('next').classList.toggle('hidden',last);$('replay').classList.toggle('hidden',last);$('again').classList.toggle('hidden',!last);$('ncourse').classList.toggle('hidden',!last);
  $('card').style.display='flex';$('card').firstElementChild.scrollTop=0;S.state='done';sendPlay();updateHUD();}
 function finish(out){
+ crowd.endApproach();
  if(out==='holed'||(!caddie?.active&&!S.sim?.lipHeard)){
   const yards=S.prev?distTo(S.prev.x,S.prev.z):0;
   galleryFinish(out,S.club,S.strokes,yards,distTo(ball.position.x,ball.position.z),S.sim?.lip);
@@ -16339,12 +16340,16 @@ function update(dt){
    }
   }
   if(s.outcome==='holed'&&i>=s.cupStart){
-   if(!s.cupSound){s.cupSound=true;snd.cup(s.drop,S.hbK,Math.max(0,S.playT-s.cupStart*SIMDT));}
+   if(!s.cupSound){s.cupSound=true;crowd.endApproach();snd.cup(s.drop,S.hbK,Math.max(0,S.playT-s.cupStart*SIMDT));}
    bp.y+=cupM.position.y;
    spinRollingBall(ballBefore,bp,ball,dt);
   }else if(!(s.outcome==='water'&&i>=s.n-2)){
    bp.y=seatBall(bp.x,bp.z,bp.y);spinRollingBall(ballBefore,bp,ball,dt);
-  if(!done)closeShotPulse(bp);
+   if(!done){
+    closeShotPulse(bp);
+    if(S.club===PUTTER&&!s.lipHeard&&!RANGE.on&&!document.hidden&&!menuView&&!spectator)
+     crowd.approach(S.pulseOrigin,distTo(bp.x,bp.z),!!crew?.peers.size);
+   }
   }
   if(S.club!==PUTTER&&!s.heardLanding){const last=trPts[trPts.length-1];if(!last||Math.hypot(last.x-ball.position.x,last.y-ball.position.y,last.z-ball.position.z)>0.5){trPts.push({x:ball.position.x,y:ball.position.y,z:ball.position.z,age:0});if(trPts.length>TRN)trPts.shift();}}
   if(done)finish(s.outcome);
@@ -18891,6 +18896,7 @@ function watchShot(p){
 }
 function stopWatching(){
  if(!spectator)return;
+ crowd.endApproach();
  $('tvDone').textContent='BACK TO PLAY';
  resetViewer();$('follow').classList.remove('orbiting');spectator=null;document.body.classList.remove('watching');if($('follow').open)$('follow').close();
  drawKey='';
@@ -19280,6 +19286,7 @@ function displayShots(dt){
   if(selected&&!view.hitSound&&t>0&&motion.path.length>=6){
    view.hitSound=true;
    crowd.quiet();
+   if(putt)view.puttYards=distTo(motion.path[0]/1000,motion.path[2]/1000);
    if(t<.22){
     const a=motion.path,club=CLUBS[motion.club];
     const speed=Math.hypot(a[3]-a[0],a[4]-a[1],a[5]-a[2])/(1000*motion.step);
@@ -19293,7 +19300,7 @@ function displayShots(dt){
   if(selected&&!view.cupSound&&(motion.sink||motion.end==='holed')){
    const start=motion.sink?.t??Math.max(0,motion.duration-.32);
    if(t>=start){
-    view.cupSound=true;
+    view.cupSound=true;crowd.endApproach();
     snd.cup(motion.sink??undefined,1,Math.min(.05,t-start));
    }
   }
@@ -19307,6 +19314,8 @@ function displayShots(dt){
    const left=distTo(path.at(-3)/1000,path.at(-1)/1000);
    galleryFinish(motion.end,motion.club,motion.no,yards,left);
   }
+  if(selected&&putt&&view.hitSound&&!view.cupSound&&!view.galleryDone&&!crew.practice&&!document.hidden)
+   crowd.approach(view.puttYards,distTo(v.x,v.z),true);
   ballBefore.y-=prev.lift||0;
   if(prev.shot===motion&&t>prev.time&&t-prev.time<.16)spinRollingBall(ballBefore,v,sphere,t-prev.time);
   prev.shot=motion;prev.time=t;
