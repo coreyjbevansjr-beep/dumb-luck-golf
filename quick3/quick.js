@@ -140,7 +140,7 @@ export function quickCard(el,mix,scores,relative){
   const total=scores.reduce((sum,n)=>sum+n,0);
   const par=mix.holes.slice(0,scores.length).reduce((sum,h)=>sum+h.par,0);
   const done=scores.length===mix.holes.length;
-  el.innerHTML=`<div class="qTotal"><b>Quick 3 · ${done?'Final':scores.length+' of 3'}</b><strong>${total} strokes · ${relative(total-par)}</strong></div>`+
+  el.innerHTML=`<div class="qTotal"><b>${mix.match?'Quick Match':'Quick 3'} · ${done?'Final':scores.length+' of '+mix.holes.length}</b><strong>${total} strokes · ${relative(total-par)}</strong></div>`+
     mix.holes.map((h,i)=>`
       <div class="qScoreRow${i===mix.index?' qCurrent':''}">
         <i aria-hidden="true" style="background:${h.art}"></i>
