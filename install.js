@@ -12,6 +12,6 @@
      panel.showModal();
    };
    document.getElementById('closeInstall').onclick=()=>panel.close();
-   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=affd2db87b').catch(()=>{});
+   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=duel6df5').catch(()=>{});
  });
 })();

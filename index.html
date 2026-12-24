@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=affd2db87b"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=duel6df5"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -2341,7 +2341,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
 </style>
 <link rel="stylesheet" href="round-menu.css?v=d1fe4dc">
 <link rel="stylesheet" href="sunday.css?v=1">
-<link rel="stylesheet" href="quick3/quick.css?v=affd2db87">
+<link rel="stylesheet" href="quick3/quick.css?v=duel6df5">
 </head><body data-tv="game" class="openingCourse">
 <section id="driveWait" aria-label="Waiting for the group" hidden>
  <div role="status"><b id="driveCount"></b><span id="driveNote"></span></div>
@@ -2380,7 +2380,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
   <h2 id="matchTitle">Live scorecard</h2>
   <div id="matchPlace"></div>
  </div>
- <section id="matchList"></section>
+ <div class="poBox" id="matchPin" hidden></div><section id="matchList"></section>
  <div id="matchDetail"></div><div id="ntAwards"></div><div class="ntPair" id="ntRecap"><button id="ntFilms">Highlights</button><button id="ntAgain" hidden>Rematch</button></div>
  <div class="matchBottom"><button id="matchGroup">GROUP &amp; MIC</button><button id="matchDone">BACK TO PLAY</button></div>
 </dialog>
@@ -2612,7 +2612,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
    <div id="cardBrand" class="hidden"><span class="tag">It&rsquo;s better to be lucky than good.</span></div>
   </div>
   <div id="sc"></div>
-  <section id="cardGroup"><div id="cardResult"></div><div id="cardStand"></div></section>
+  <section id="cardGroup"><div id="cardResult"></div><div id="cardPin" class="poBox" hidden></div><div id="cardStand"></div></section>
   <div class="cbtns">
    <div id="cardSocial" class="socialRow" hidden></div>
    <button id="cardScore">SCORECARD</button><button id="cardWatch" hidden>WATCH LIVE</button>
@@ -3333,6 +3333,7 @@ attribute vec4 aC; varying vec4 vCol; void main(){ vCol=aC; gl_Position=projecti
 varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 </script>
 
+<aside id="poLive" aria-live="polite" hidden><b></b><span></span></aside>
 <aside id="firstCaddie" hidden aria-live="polite"><b></b><span></span><button type="button" aria-label="Dismiss First Tee hints">×</button></aside>
 <dialog id="beatDialog" class="clubExtra" aria-labelledby="beatHeading">
  <button class="xClose" aria-label="Close challenge" type="button">×</button>
@@ -3350,6 +3351,7 @@ varying vec4 vCol; void main(){ gl_FragColor=vCol; }
 </dialog>
 <dialog id="quickPicker" aria-labelledby="qTitle" aria-describedby="qFacts"></dialog>
 <script type="module">
+import * as PO from './quick3/playoff.js?v=duel6df5';
 import {challengeCode,readChallenge,victory,prizeList} from './quick3/social.js?v=affd2db87';
 import {quickPicker,quickCard} from './quick3/quick.js?v=affd2db87';
 import * as Street from './streetwear.js?v=308';
@@ -3628,6 +3630,7 @@ function levelIndex(){
  return crew?.nt?(crew.nt.options.difficulty??1):soloLevel;
 }
 function pinSeries(){
+ if(inPlayoff())return 'playoff/'+crew.token+'/'+crew.nt.round;
  if(caddie?.active)return "lesson/1";
  if(dayRun)return 'daily/'+dayRun.day;
  if(RUN.plan){
@@ -10583,6 +10586,7 @@ function updateHUD(){
   $('rangeMap').disabled=S.state!=='aim'||SP.open;
  }
  if(caddie?.active)$('par').textContent='PRACTICE';
+ if(inPlayoff()){$('hn').textContent='PO';$('par').textContent='ONE SHOT';$('stroke').parentElement.classList.add('hidden');$('toPar').hidden=true}
  const cc=CLUBS[S.club];
  ui.club.disabled=S.state!=='aim';
  ui.club.setAttribute('aria-label',cc.name+' · Open bag');
@@ -10685,7 +10689,13 @@ function stepSwing(dt){
 
 function swingAction(){
  if(caddie?.active&&!caddie.allowSwing())return;
- if(crew?.contest){
+ if(inPlayoff()){
+  const id=shootNext(crew);
+  if(!crew.online||crew.po.shot||id!==crew.id||!nightHost(crew)&&!crew.peers.has(crew.leader)){
+   if(id!==crew.id&&!spectator)watchTurn(crew.peers.get(id));
+   return;
+  }
+ }else if(crew?.contest){
   const m=crew.contest;
   if(!m.started){$('roomOpen').click();return}
   if(m.finished||isWatching(crew)||missingClub(S.club)||!crew.online||(!nightHost(crew)&&!crew.peers.has(crew.leader))){
@@ -10766,6 +10776,7 @@ function strikeContact(needle,club,power=S.lockP){
  return {acc:timed,feedback,fault,heel:shank?Math.min(1,(delta-.43)/.37):0};
 }
 function strike(needle){
+ if(inPlayoff()&&(S.strokes||crew.po.shot||shootNext(crew)!==crew.id))return;
  S.lastPower={power:S.lockP,club:CLUBS[S.club].id};
  S.pulseAt=0;S.pulseDistance=distTo(ball.position.x,ball.position.z);S.pulseOrigin=S.pulseDistance;
  S.strikeLie=surf(ball.position.x,ball.position.z);
@@ -10784,7 +10795,7 @@ function strike(needle){
  S.pure=S.fb==='PURE!';
  S.sim.pure=S.pure&&S.club!==PUTTER&&!S.sim.fault;
  S.sim.missSound=S.sim.fault||(S.club!==PUTTER&&(S.fb==='FAST'||S.fb==='SLOW')?'EDGE':undefined);
- if(!caddie?.active){if(offerFirst)firstPlayed();roundTee3();reportPlay(false);recordTee(S.sim)}
+ if(!inPlayoff()&&!caddie?.active){if(offerFirst)firstPlayed();roundTee3();reportPlay(false);recordTee(S.sim)}
  S.pulseGreat=greatFinish(S.sim,S.pulseOrigin,S.club);
  S.hbOn=!RM&&S.pulseGreat;S.pulseCount=0;
  trail.material.uniforms.uPure.value=S.pure?1:0;
@@ -10858,7 +10869,7 @@ function resetHole(randomWind){
    RUN.medals={...RUN.beforeTee.medals};RUN.clips=RUN.beforeTee.clips.slice();
   }else RUN.beforeTee={slot:scoreIndex(),medals:{...roundStats()},clips:(RUN.clips||[]).slice()};
  }
- if(RUN.quick&&roundScores.length>scoreIndex()){
+ if(!inPlayoff()&&RUN.quick&&roundScores.length>scoreIndex()){
   roundScores.length=RUN.h.length=scoreIndex();
  }
  if(roundClock3)queueMicrotask(roundTee3);
@@ -13696,8 +13707,8 @@ function soloReturn(){
  const home=RUN.quick?.home||RUN.home;
  return home?{course:home.course.id,i:home.index}:{course:COURSE.id,i:holeIdx};
 }
-function scoreIndex(){return RUN.quick?.index??holeIdx}
-function scoreHoles(){return RUN.quick?.holes??COURSE.holes}
+function scoreIndex(){return crew?.po?.live?crew.po.old.slot:RUN.quick?.index??holeIdx}
+function scoreHoles(){return RUN.quick?.holes??(crew?.po?.live?crew.po.old.course:COURSE).holes}
 function lastTee(){return RUN.single||scoreIndex()===scoreHoles().length-1}
 function quickTee(index){
  const mix=RUN.quick,pick=mix.holes[index];
@@ -14098,7 +14109,7 @@ function createRoundClock(config) {
 
 let roundClock3=null;
 function playing3(){
- return !caddie?.active&&S.inRound&&!menuView&&!guide&&!S.paused&&S.state!=='done'&&S.state!=='menu'&&!document.querySelector('dialog[open]');
+ return !inPlayoff()&&!caddie?.active&&S.inRound&&!menuView&&!guide&&!S.paused&&S.state!=='done'&&S.state!=='menu'&&!document.querySelector('dialog[open]');
 }
 function roundTee3(){
  if(!roundClock3||!playing3())return;
@@ -14442,6 +14453,12 @@ function finish(out){
   S.state='settle';S.pending=out;S.timer=out==='holed'?1.3:.82;S.hbK=1;
   if(out==='water')snd.splash();
   updateHUD();return;
+ }
+ if(inPlayoff()){
+  S.state='settle';S.timer=out==='holed'?1.7:1.05;S.pending=out;S.hbK=1;
+  if(out==='water'){snd.splash();ball.visible=false}
+  if(out==='out')ball.visible=false;
+  settledShared(out);updateHUD();return;
  }
  recordStroke(out);
  if(!RANGE.on&&(daily||out==='holed'))roundClock3?.scored(!!(daily||dayRun||lastTee()));
@@ -16407,11 +16424,11 @@ function update(dt){
   }
   if(S.club!==PUTTER&&!s.heardLanding){const last=trPts[trPts.length-1];if(!last||Math.hypot(last.x-ball.position.x,last.y-ball.position.y,last.z-ball.position.z)>0.5){trPts.push({x:ball.position.x,y:ball.position.y,z:ball.position.z,age:0});if(trPts.length>TRN)trPts.shift();}}
   if(done)finish(s.outcome);
- }else if(S.state==='settle'){S.timer-=dt;if(S.timer<=0){const o=S.pending;showToast(false);if(caddie?.active)caddie.settled(o);else if(daily)pinResult();else if(RANGE.on)rangeRetee();else if(o==='out')setupLie(S.prev.x,S.prev.z,false);else if(o==='water'){
+ }else if(S.state==='settle'){S.timer-=dt;if(S.timer<=0){const o=S.pending;showToast(false);if(inPlayoff())pinSettled(o);else if(caddie?.active)caddie.settled(o);else if(daily)pinResult();else if(RANGE.on)rangeRetee();else if(o==='out')setupLie(S.prev.x,S.prev.z,false);else if(o==='water'){
     const drop=route?.base.drop,dropX=drop?route.surface.center(drop):0,canDrop=drop&&12-S.prev.z<drop&&12-ball.position.z>=drop&&surf(dropX,12-drop)!=='water';
     setupLie(canDrop?dropX:S.prev.x,canDrop?12-drop:S.prev.z,false);
    }else if(o==='holed'){if(dayRun)dayGame.complete();else showCard();}else if(!cartTry())setupLie(ball.position.x,ball.position.z,false);
-   if(!caddie?.active&&!daily&&!RANGE.on)followAfterShot();
+   if(!inPlayoff()&&!caddie?.active&&!daily&&!RANGE.on)followAfterShot();
   }}
  else if(S.state==='regroup')checkDeparture();
  else if(S.state==='cart'&&!sharedStep(dt))cartUpdate(dt);
@@ -17410,12 +17427,12 @@ function golferLoc(){
  const round=n=>Math.round(n*1000)/1000;
  const range=crew?.practice;
  return {...(range?{games:gamePacket(),bay:crew.bay,target:RANGE.index,wind:RANGE.wind,lie:[TEE.x,0]}:cartPacket(state)),busy:['power','accuracy','swing','flight','settle'].includes(state),
-  phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch-(CART.dip||0)):0,
+  playoff:inPlayoff()||undefined,phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch-(CART.dip||0)):0,
   kit:[GP.skin.color.getHex(),GP.shirt.color.getHex(),GP.pants.color.getHex(),GP.hatColor],active:!document.hidden&&!isWatching(crew)&&(!RANGE.on||!!range)};
 }
 function validLocation(p){
  return p&&typeof p.active==='boolean'&&(!p.kit||Array.isArray(p.kit)&&p.kit.length===4&&p.kit.every(i=>Number.isInteger(i)&&i>=0&&i<=0xffffff))&&(p.course==='range'?p.hole===0&&Number.isInteger(p.bay)&&p.bay>=0&&p.bay<4&&Number.isInteger(p.target)&&p.target>=0&&p.target<5&&Number.isInteger(p.wind)&&p.wind>=0&&p.wind<5&&!p.driving:
-  (crew?.mix?peerSlot(crew,p)>=0:COURSES.some(c=>c.id===p.course&&Number.isInteger(p.hole)&&c.holes[p.hole])))&&[p.x,p.y,p.z].every(n=>Number.isFinite(n)&&Math.abs(n)<5000);
+  (p.playoff===true?samePlayoffHole(p):crew?.mix?peerSlot(crew,p)>=0:COURSES.some(c=>c.id===p.course&&Number.isInteger(p.hole)&&c.holes[p.hole])))&&[p.x,p.y,p.z].every(n=>Number.isFinite(n)&&Math.abs(n)<5000);
 }
 let crew=null;
 updCartBtn();
@@ -17640,7 +17657,7 @@ function isWatching(r,id=r?.id){
  const m=r?.contest;
  return !!m?.started&&(!m.players.includes(id)||m.out.includes(id));
 }
-function missingClub(i){return !!crew?.contest?.lost[crew.id]?.includes(i)}
+function missingClub(i){return !inPlayoff()&&!!crew?.contest?.lost[crew.id]?.includes(i)}
 function availableClub(i){
  if(!missingClub(i))return i;
  for(let j=1;j<PUTTER;j++){
@@ -17651,7 +17668,7 @@ function availableClub(i){
 }
 function recovery(){return crew?.format==='recovery'}
 function openingLie(){
- if(!recovery()){setupLie(TEE.x,TEE.z,true);return}
+ if(inPlayoff()||!recovery()){setupLie(TEE.x,TEE.z,true);return}
  const [x,z]=recoveryLie(route,CUP,pinSeries(),holeIdx,TEE);
  HOLE={...HOLE,par:2};setupLie(x,z,true);
 }
@@ -17685,6 +17702,7 @@ function beginContest(r){
 }
 function contestName(r,id){return id===r.id?r.name:r.peers.get(id)?.name||r.records.get(id)?.name||'Player'}
 function contestWinner(r){
+ if(r.po)return playoffResult(r);
  const m=r.contest;
  if(!m.finished)return '';
  return m.winners.length===1?contestName(r,m.winners[0])+' wins':m.winners.length?'Tie · '+m.winners.map(id=>contestName(r,id)).join(' & '):'Match ended';
@@ -17873,7 +17891,7 @@ function roomUI(){
   $('courseHelp').hidden=$('courseVoice').hidden=practice;$('rangeHelp').hidden=!practice;
   $('roomSite').textContent=practice?'DRIVING RANGE  ·  '+stations[invite&&!r?invite.index:RANGE.on?RANGE.index:2].yd+' YD  ·  '+practiceWinds[invite&&!r?invite.wind:RANGE.on?RANGE.wind:0][0]:
     course.name+'  ·  HOLE '+(idx+1)+'  /  '+course.holes.length;
-  if(r?.mix)$('roomSite').textContent='QUICK 3  /  '+(scoreIndex()+1)+' OF 3  ·  '+r.mix[scoreIndex()].name;
+  if(r?.po?.live)$('roomSite').textContent='PLAYOFF  /  SKY PERCH';else if(r?.mix)$('roomSite').textContent='QUICK 3  /  '+(scoreIndex()+1)+' OF 3  ·  '+r.mix[scoreIndex()].name;
   $('roomTitle').textContent=r?'Your party · '+(r.peers.size+1)+'/4':invite?(practice?'Join the range':'Join your friends'):'Play with friends';
   $('joinRoom').textContent=practice?(invite?'JOIN RANGE':'CREATE RANGE'):invite?'JOIN ROOM':'CREATE ROOM';
   formatLobby(r,practice);careerHub?.roomLabel();
@@ -18086,7 +18104,7 @@ function handleMember(r,m){
  if(!m||typeof m.from!=='string'||typeof m.n!=='string'||m.from===r.id||!(/^[a-f0-9]{24}$/).test(m.from)||m.to&&m.to!==r.id||!validLocation(m.pos)||!Number.isSafeInteger(m.seq)||!Number.isSafeInteger(m.since)||!(Math.abs(Date.now()-m.at)<90000))return;
  if((m.pos.course==='range')!==r.practice||r.mix&&(m.t==='state'||m.t==='hello')&&m.sheet?.mix!==r.mixCode)return;
  let p=r.peers.get(m.from);
- if(m.t==='bye'){removeMember(r,m.from);r.records.delete(m.from);roomUI();return;}
+ if(m.t==='bye'){removeMember(r,m.from);if(!r.po)r.records.delete(m.from);roomUI();return;}
  if(!p){
   if(m.t!=='hello'&&m.t!=='state')return;
   const order=[r,...r.peers.values(),{id:m.from,since:m.since}].sort((a,b)=>a.since-b.since||a.id.localeCompare(b.id));
@@ -18180,7 +18198,7 @@ function roomTick(r){
   if(now-r.ping>20000&&r.socket.readyState===1){
    r.ping=now;r.socket.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++r.ref)}));
   }
-  if(r.practice){claimBay(r);stepRangeParty(r);}else if(r.contest)contestTick(r);
+  if(r.practice){claimBay(r);stepRangeParty(r);}else if(r.po?.live)playoffTick(r);else if(r.contest)contestTick(r);
   const pos=golferLoc(),key=JSON.stringify(pos);
   if(key!==r.previous||now-r.last>2000||S.state==='flight'){r.last=now;r.previous=key;roomSend(r,'state');}
   for(const [id,p] of r.peers){
@@ -18390,7 +18408,163 @@ function standings(rows,hs,start){
  }
  return out;
 }
+// One-shot playoff. Keep the regulation sheet, pin challenge history and career intact.
+function inPlayoff(){return !!crew?.po?.live}
+function shootNext(r){const p=r.po;return p.ids[p.marks.length]}
+function playoffResult(r){
+ const q=r.po,won=PO.winners(q);
+ if(q.live)return 'Closest to the pin';
+ if(!won.length)return 'Tied · No valid shots';
+ return won.map(id=>contestName(r,id)).join(' & ')+(won.length===1?' wins':' tie')+' · '+PO.formatMark(q.marks[q.ids.indexOf(won[0])]);
+}
+function playoffLines(r,el,ids,active=false){
+ const q=r.po;
+ el.hidden=!ids.length;
+ const key=[ids.join(),q?.marks.join(),active,!!q,nightHost(r),r.online,...ids.map(id=>r.peers.get(id)?.ctp)].join('|');
+ if(el.dataset.key===key)return;
+ el.dataset.key=key;el.replaceChildren();if(!ids.length)return;
+ const title=document.createElement('b');title.textContent='Closest to the pin';el.append(title);
+ const info=document.createElement('small');el.append(info);
+ if(!q){
+  const ready=r.online&&ids.every(id=>id===r.id||r.peers.get(id)?.ctp);
+  info.textContent=!ready?'Waiting for players with the latest game.':nightHost(r)?'Sky Perch · One shot each. Water and OB get no mark.':'Waiting for the leader to start the playoff.';
+  if(nightHost(r)){
+   const btn=ntButton('Start playoff  →',launchPlayoff);
+   btn.disabled=!ready;btn.className='poStart';el.append(btn);
+  }
+ }else{
+  info.textContent=active?'One shot each · Sky Perch':'Playoff results · Sky Perch';
+  const best=PO.winners(q);
+  for(const id of ids.slice().sort((a,b)=>PO.compare(q,a,b))){
+   const i=ids.indexOf(id),line=document.createElement('div'),value=document.createElement('strong');
+   if(best.includes(id))line.className='bestPin';
+   value.textContent=id===shootNext(r)?'Up now':PO.formatMark(q.marks[i]);
+   line.append(contestName(r,id),value);el.append(line);
+  }
+ }
+}
+function launchPlayoff(){
+ const r=crew;if(!r?.online||r.po||!nightHost(r))return;
+ const ids=PO.leaders(matchRows(r),r.contest);
+ if(!ids.length||!ids.every(id=>id===r.id||r.peers.get(id)?.ctp))return;
+ // Tee order is fixed by the leader. Only the tied players get to swing.
+ ids.sort((a,b)=>(a===r.id?0:r.peers.get(a).since)-(b===r.id?0:r.peers.get(b).since)||a.localeCompare(b));
+ enterPlayoff(r,ids);sendPlay();
+}
+function enterPlayoff(r,ids){
+ const old={course:COURSE,index:holeIdx,slot:scoreIndex(),sheet:mySheet(r),power:S.lastPower,shots:S.strokes};
+ r.po={ids,marks:[],live:true,old};r.lastShot=null;r.followGroup=null;
+ stopWatching();cartEnd();endKeyHold();hideHonor();expandChart(false);
+ for(const el of document.querySelectorAll('dialog[open]'))el.close();
+ if(menuView)hideMenu();
+ for(const p of r.peers.values())dropFlight(p);
+ COURSE=firstHole.course;setHole(firstHole.index);
+ S.override=null;S.inRound=true;S.inspect=false;S.fb=null;S.hitStop=S.zoomK=0;
+ resetHole(false);setPlayUI(true);golfer.visible=true;clearTitle();
+ $('miniBoard').hidden=$('ntOwn').hidden=$('ntWatch').hidden=true;
+ $('ntAgain').hidden=true;document.body.classList.add('pinDuel');
+ r.cardKey=r.shortKey=null;
+}
+function playoffPacket(r){
+ const q=r.po;if(!q||!nightHost(r))return;
+ return {ids:q.ids,marks:q.marks.slice()};
+}
+function hearPlayoff(r,p,m){
+ if(!m.nt||m.nt.round!==r.nt.round)return;
+ p.ctp=m.nt.ctp===1;
+ const packet=m.nt.duel;
+ if(p.id===nightLeader(r)&&packet&&PO.validUpdate(packet,r.po)){
+  if(!r.po){
+   if(!r.contest?.finished&&!(lastTee()&&Number.isInteger(roundScores[scoreIndex()])))return;
+   enterPlayoff(r,packet.ids);
+  }
+  if(r.po.live&&packet.marks.length>r.po.marks.length)r.po.marks=packet.marks.slice();
+ }
+}
+function receivePlayoffShot(r,p,m){
+ const q=r.po,f=m.shot;
+ if(!q?.live||!m.pos.playoff||!samePlayoffHole(m.pos)||m.nt?.round!==r.nt.round||!f||f.no!==1||
+    !validFlight(f,holeIdx,['water','out'].includes(f.end)?2:1))return;
+ const current=shootNext(r);
+ if(p.id!==current&&!(p.id===q.ids[q.marks.length-1]&&f.end))return;
+ takeFlight(p,f);
+ if(nightHost(r)&&current===p.id&&f.end)postPin(r,p.id,f);
+}
+function samePlayoffHole(pos){return pos.course===firstHole.course.id&&pos.hole===firstHole.index}
+function postPin(r,id,flight){
+ if(!nightHost(r)||shootNext(r)!==id)return;
+ const distance=PO.measure(flight,CUP);
+ if(!Number.isInteger(distance))return;
+ r.po.marks.push(distance);roomSend(r,'state');
+}
+function pinSettled(out){
+ const r=crew,q=r.po;
+ S.state='aim';S.camMode='aim';S.pending=null;S.sim=null;S.fb=null;S.fbT=0;celClear();
+ q.shot=r.lastShot;golfer.visible=false;dots.visible=false;
+ if(nightHost(r))postPin(r,r.id,q.shot);
+ updateHUD();sendPlay();
+}
+function closePlayoff(r){
+ const q=r.po,old=q.old;
+ stopWatching();r.followGroup=null;clearTitle();hideHonor();
+ for(const p of r.peers.values())dropFlight(p);
+ if(menuView)hideMenu();if(SP.open)openSpin(false);
+ S.inspect=false;expandChart(false);cartEnd();
+ COURSE=old.course;setHole(old.index);
+ q.live=false;
+ r.lastShot=null;S.strokes=old.shots;S.lastPower=old.power;
+ S.state='done';S.camMode='aim';S.sim=null;S.pending=null;S.paused=false;S.override=null;
+ ball.visible=dots.visible=golfer.visible=false;
+ $('poLive').hidden=true;document.body.classList.remove('pinDuel');
+ $('card').style.display='flex';$('card').firstElementChild.scrollTop=0;
+ r.shortKey=r.cardKey=r.nt.awardsKey=null;
+ updateHUD();paintMatch();roomSend(r,'state');
+}
+function playoffTick(r){
+ const q=r.po,id=shootNext(r),peer=r.peers.get(id),now=Date.now();
+ if(!id){
+  q.ended??=now;
+  if(spectator?.f&&spectator.tail<.55&&now-q.ended<3500)return;
+  if(!['settle','flight','swing'].includes(S.state)&&now-q.ended>650)closePlayoff(r);
+  return;
+ }
+ if(!nightHost(r)&&!r.peers.has(r.leader)){
+  q.noHost??=now;
+  if(now-q.noHost>12000){q.aborted=true;closePlayoff(r)}
+  return;
+ }
+ q.noHost=null;
+ if(id!==r.id&&!peer&&nightHost(r)){
+  if(q.gone!==id){q.gone=id;q.leftAt=now}
+  if(now-q.leftAt>12000){q.marks.push(PO.LEFT);roomSend(r,'state')}
+  return;
+ }
+ q.gone=null;
+ if(!peer||!peer.pos.playoff||!sameHole(peer)||q.viewed===id||menuView||document.hidden||
+    $('match').open||$('friends').open||$('leavePrompt').open||S.state!=='aim')return;
+ if(spectator?.f&&spectator.tail<.45&&now-spectator.peer.last<4500)return;
+ stopWatching();q.viewed=id;watchTurn(peer);
+}
+function drawPlayoff(r){
+ const q=r.po,id=shootNext(r),live=$('poLive'),mine=id===r.id&&!q.shot;
+ const good=q.marks.filter(x=>x>=0);
+ const lead=good.length?Math.min(...good):null;
+ const line=!r.online?'Reconnecting…':!id?'Measuring final shot…':q.noHost?'Waiting for leader…':mine?'Your shot':q.shot&&id===r.id?'Sending result…':contestName(r,id)+' to hit';
+ const text=lead==null?'One shot · Water and OB miss':'To beat   '+PO.formatMark(lead);
+ live.hidden=!!(menuView||spectator||S.inspect||SP.open||S.state==='flyover');
+ if(live.firstElementChild.textContent!==line)live.firstElementChild.textContent=line;
+ if(live.lastElementChild.textContent!==text)live.lastElementChild.textContent=text;
+ if(S.state==='aim')showTurn(nextGolfer(r));
+ if($('match').open){
+  $('matchStatus').textContent='PLAYOFF   /   '+q.marks.length+' OF '+q.ids.length;
+  $('matchTitle').textContent='Closest to the pin';$('matchPlace').textContent=line;
+  playoffLines(r,$('matchPin'),q.ids,true);
+  $('matchList').replaceChildren();$('matchDetail').replaceChildren();$('ntAwards').replaceChildren();
+ }
+}
+
 function matchResult(rows){
+ if(crew?.po)return playoffResult(crew);
  if(rows.length<2||!rows.every(u=>u.finished))return '';
  const first=rows.filter(u=>u.sum===rows[0].sum);
  return first.length>1?'Tie · '+first.map(u=>u.name).join(' & '):first[0].name+' wins · '+first[0].sum+(first[0].sum===1?' stroke':' strokes');
@@ -18398,6 +18572,7 @@ function matchResult(rows){
 function relative(n){return n===0?'E':n>0?'+'+n:'−'+Math.abs(n);}
 function scoreColor(n){return n<0?'lower':n>0?'over':'';}
 function mySheet(r){
+ if(r.po?.live)return r.po.old.sheet;
  const holes=[];
  for(let i=r.start;i<=scoreIndex()&&Number.isInteger(roundScores[i]);i++)holes.push(roundScores[i]);
  return {mix:r.mixCode,start:r.start,holes,now:S.strokes,drops:r.penalties,playing:['swing','flight'].includes(menuView?menuReturn:S.state)};
@@ -18407,6 +18582,7 @@ function sendPlay(){
  crew.last=Date.now();roomSend(crew,'state');paintMatch();
 }
 function startMatch(r){
+ r.po=null;$('matchPin').hidden=$('cardPin').hidden=$('poLive').hidden=true;
  r.mixCode=r.mix?mixKey(r.mix):undefined;r.start=scoreIndex();r.course=COURSE.id;r.penalties=0;initContest(r);nightStart(r);r.records=new Map();r.lastShot=null;
  document.body.classList.add('inMatch');$('matchList').replaceChildren();$('matchDetail').replaceChildren();
  $('cardStand').replaceChildren();$('cardResult').textContent='';$('liveShots').replaceChildren();
@@ -18416,7 +18592,9 @@ function startMatch(r){
   setPracticeRoom(true);
  }else paintMatch();
 }
-function dropMatch(r){nightLeave(r);$('cardScore').textContent='SCORECARD';
+function dropMatch(r){
+ if(r.po?.live)COURSE=r.po.old.course;
+ document.body.classList.remove('pinDuel');$('poLive').hidden=true;nightLeave(r);$('cardScore').textContent='SCORECARD';
  drawDriveWait(null);
  if(r.practice)setPracticeRoom(false);
  stopWatching();if($('match').open)$('match').close();
@@ -18433,6 +18611,9 @@ function memberUpdate(r,p,m){
   if(f&&validRangeShot(f)&&(!p.flight||f.no>=p.flight.no))takeFlight(p,f);
   return;
  }
+ hearPlayoff(r,p,m);
+ if(m.pos.playoff){receivePlayoffShot(r,p,m);return}
+ if(r.po?.live)return;
  const slot=peerSlot(r,m.pos);
  if(slot<0||!validSheet(m.sheet,r.mix?RUN.quick:COURSE,r.start,slot))return;
  const old=r.records.get(p.id);
@@ -18449,10 +18630,18 @@ function matchRows(r){
   rows.push({...entry,away:!live||!live.pos.active,peer:live});
  }
  const ranked=standings(rows,scoreHoles(),r.start);
+ if(r.po&&!r.po.live){
+  const q=r.po,group=ranked.filter(u=>q.ids.includes(u.id)).sort((a,b)=>PO.compare(q,a.id,b.id));
+  for(let i=0;i<group.length;i++){
+   const place=group.findIndex(x=>!PO.compare(q,x.id,group[i].id));
+   group[i].pos=(place!==i||i+1<group.length&&!PO.compare(q,group[i].id,group[i+1].id)?'T':'')+(place+1);
+  }
+  return group.concat(ranked.filter(u=>!q.ids.includes(u.id)));
+ }
  if(!r.contest?.started)return ranked;
  const field=ranked.filter(u=>!isWatching(r,u.id)),out=ranked.filter(u=>isWatching(r,u.id));
  out.forEach(u=>u.pos='–');
- return standings(field,COURSE.holes,r.start).concat(out);
+ return standings(field,scoreHoles(),r.start).concat(out);
 }
 function holeStatus(u){
  if(isWatching(crew,u.id))return crew.contest.out.includes(u.id)?'Out · Spectating':'Spectating';
@@ -18549,6 +18738,10 @@ function watchNextDrive(){
 }
 
 function nextGolfer(r){
+ if(r?.po?.live){
+  const id=shootNext(r);
+  return id?{id,name:contestName(r,id),peer:r.peers.get(id)}:null;
+ }
  if(!r?.online||r.practice||r.contest&&(!r.contest.started||r.contest.finished))return null;
  const candidates=[],now=Date.now();
  function consider(id,name,since,pos,sheet,peer){
@@ -18612,6 +18805,7 @@ function compactBoard(r,rows,turn){
 
 function paintMatch(){
  const r=crew;if(!r?.records||r.practice)return;
+ if(r.po?.live){drawPlayoff(r);return}
  const open=$('match').open,done=S.state==='done';
  const rows=matchRows(r),turn=nextGolfer(r);
  if(S.state==='regroup'){
@@ -18621,7 +18815,10 @@ function paintMatch(){
  showTurn(turn);compactBoard(r,rows,turn);
  if(!open&&!done)return;
  const win=r.contest?contestWinner(r):r.online&&[...r.peers.keys()].every(id=>r.records.has(id))?matchResult(rows):'',list=standHTML(rows);
- nightBoard(r,rows,win);
+ const tied=win&&!r.po?PO.leaders(rows,r.contest):[];
+ const ids=r.po?.ids||tied;
+ playoffLines(r,$('cardPin'),ids);playoffLines(r,$('matchPin'),ids);
+ nightBoard(r,rows,tied.length?'':win);
  if($('honors').open&&r.honorsKey!==list+win){r.honorsKey=list+win;showHonors()}
  if(done&&r.mix&&!lastTee()){
   const wait=!r.online||[...r.peers.keys()].some(id=>!(r.records.get(id)?.sheet.holes.length>scoreIndex()));
@@ -18745,6 +18942,7 @@ function playedShot(r){
   return;
  }
  if(state==='flight'&&S.sim)return flightSample(S.sim,S.playT/SIMDT,holeIdx,S.strokes,S.club);
+ if(r.po?.live)return r.po.shot;
  if(r.lastShot?.hole===holeIdx&&r.lastShot.no+(['water','out'].includes(r.lastShot.end)?1:0)===S.strokes&&Date.now()-r.shotTime<6000)return r.lastShot;
 }
 function impactShared(){
@@ -18753,10 +18951,15 @@ function impactShared(){
  crew.lastShot=null;sendPlay();
 }
 function settledShared(out){
- if(!RANGE.on&&!daily&&S.sim)nightFinish(out);
+ if(!inPlayoff()&&!RANGE.on&&!daily&&S.sim)nightFinish(out);
  const r=crew;if(!r)return;
  if(r.practice){
   r.shotTime=Date.now();r.lastShot=practiceSample(r,S.sim.n-1,out);sendPlay();return;
+ }
+ if(inPlayoff()){
+  r.lastShot=flightSample(S.sim,S.sim.n-1,holeIdx,1,S.club,out);
+  if(out==='holed'||out==='rest')ntSave(r.lastShot,'Playoff · '+PO.formatMark(PO.measure(r.lastShot,CUP)),r.name,false,950);
+  return;
  }
  if(['water','out'].includes(out))r.penalties++;
  r.shotTime=Date.now();
@@ -18792,7 +18995,7 @@ function takeFlight(p,f){
   a=p.flight={...f,time:0,received:performance.now(),tail:0};
  }
  a.duration=(a.path.length/3-1)*a.step;
- if(a.end){a.endedAt=performance.now();if(!crew.practice)nightOther(p,a);}
+ if(a.end){a.endedAt=performance.now();if(!crew.practice&&!inPlayoff())nightOther(p,a);}
  if(spectator?.waiting&&spectator.peer===p&&a.received>=spectator.started)watchShot(p);
  if(!crew.practice)p.chip.lastChild.textContent=a.end?'▶ REPLAY · '+a.no:'▶ LIVE · '+a.no;
 }
@@ -18897,7 +19100,7 @@ function watchTurn(p,locate=false){
  spectator={peer:p,waiting:true,groupView:!!atBall,cam:camera.clone(),time:0,tail:0,started:performance.now(),locate};
  $('follow').style.setProperty('--pc',p.pcColor);
  $('tvDone').textContent=(!locate&&S.state==='aim'&&!crew.practice&&S.strokes)?'LINE UP SHOT':'BACK TO PLAY';
- $('tvMode').textContent=crew.practice?'LIVE  /  '+practiceCaption(p.pos):'LIVE  /  '+(crew.mix?'QUICK 3  ·  '+(scoreIndex()+1)+'/3':'HOLE '+(holeIdx+1));
+ $('tvMode').textContent=inPlayoff()?'PLAYOFF  /  ONE SHOT':crew.practice?'LIVE  /  '+practiceCaption(p.pos):'LIVE  /  '+(crew.mix?'QUICK 3  ·  '+(scoreIndex()+1)+'/3':'HOLE '+(holeIdx+1));
  $('tvName').textContent=p.name;
  $('tvLine').style.width='0%';$('tvData').textContent='Setting up';
  if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');
@@ -18930,7 +19133,7 @@ function puttObstructed(w){
 
 function watchSetup(w,dt){
  const p=w.peer,q=p.pos;
- if(!sameHole(p)||!crew?.peers.has(p.id)||Date.now()-p.last>6500||p.sheet?.holes.length>scoreIndex()-crew.start||(!w.locate&&!crew.practice&&!q.busy&&nextGolfer(crew)?.peer!==p)){stopWatching();return;}
+ if(!sameHole(p)||!crew?.peers.has(p.id)||Date.now()-p.last>6500||(!inPlayoff()&&p.sheet?.holes.length>scoreIndex()-crew.start)||(!w.locate&&!crew.practice&&!q.busy&&nextGolfer(crew)?.peer!==p)){stopWatching();return;}
  const b=ballInfo(p)||w.lie||{x:q.x,z:q.z};
  if(!b){if(performance.now()-w.started>4500)stopWatching();return;}
  w.lie=b;
@@ -18973,8 +19176,8 @@ function watchShot(p){
  const prior=spectator?.waiting&&spectator.peer===p?spectator.cam:null;
  spectator={peer:p,f,groupView:!!(prior?spectator.groupView:crew.followGroup?.atBall&&!f.end),orbit:prior?spectator.orbit:null,cam:prior||camera.clone(),init:!!prior,time:0,tail:0,replay:!!f.end};
  $('follow').style.setProperty('--pc',p.pcColor);
- if(S.state==='aim'&&S.strokes&&!crew.practice&&!f.end)$('tvDone').textContent='LINE UP SHOT';
- $('tvMode').textContent=(f.end?'REPLAY':'LIVE')+'  /  '+(crew.practice?practiceCaption(f):(crew.mix?'QUICK 3  ·  '+(scoreIndex()+1)+'/3':'HOLE '+(holeIdx+1))+'  ·  SHOT '+f.no);
+ if(!inPlayoff()&&S.state==='aim'&&S.strokes&&!crew.practice&&!f.end)$('tvDone').textContent='LINE UP SHOT';
+ $('tvMode').textContent=inPlayoff()?'PLAYOFF  /  CLOSEST TO PIN':(f.end?'REPLAY':'LIVE')+'  /  '+(crew.practice?practiceCaption(f):(crew.mix?'QUICK 3  ·  '+(scoreIndex()+1)+'/3':'HOLE '+(holeIdx+1))+'  ·  SHOT '+f.no);
  $('tvName').textContent=p.name+'  ·  '+CLUBS[f.club].name;
  if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');
 }
@@ -19196,7 +19399,7 @@ function displayFriendBalls(){
   m.material.emissive.copy(ball.material.emissive);
   m.visible=false;if(!a.marker.hidden)a.marker.hidden=true;
   if(!sameHole(p)||Date.now()-p.last>6000||spectator&&!focus||!focus&&(menuView||S.state==='done'||S.state==='flyover'))continue;
-  if(!crew.practice&&p.sheet?.holes.length>scoreIndex()-crew.start)continue;
+  if(!crew.practice&&!inPlayoff()&&p.sheet?.holes.length>scoreIndex()-crew.start)continue;
   if(!focus&&!crew.practice&&!CART.on&&S.club===PUTTER&&!S.inspect)continue;
   if(crew.practice){
    if(q.phase!=='flight'&&q.phase!=='settle'&&a.alpha>0){
@@ -20550,7 +20753,7 @@ function nightLobby(r){
  $('ntSummary').textContent=[golfLevels[n.options.difficulty].name,nightRule('chaos')?'Cart Chaos on':'Cart Chaos off',nightRule('back')?'Back Off':'',nightRule('pressure')?'Pressure putts':'',nightRule('gimme')?nightRule('gimme')+' ft gimmes':'',ntRules.sky[1][n.options.sky]+' weather'].filter(Boolean).join(' · ');
  $('ntClub').disabled=!!(S.strokes||CART.on||S.state==='done');
  if($('ntSetup').open){
-  const editable=nightHost(r)&&!S.strokes&&['menu','aim'].includes(S.state)&&!Array.from(r.peers.values()).some(p=>p.sheet?.now||p.pos?.busy);
+  const editable=!r.po&&nightHost(r)&&!S.strokes&&['menu','aim'].includes(S.state)&&!Array.from(r.peers.values()).some(p=>p.sheet?.now||p.pos?.busy);
   $('ntHost').textContent=editable?'PARTY LEADER':nightHost(r)?'LOCKED DURING PLAY':'SET BY THE PARTY LEADER';
   for(const el of $('ntOptions').children){const input=el.lastChild;input.disabled=!editable||input.name==='difficulty'&&(scoreIndex()!==r.start||!!roundScores.length);input.value=n.options[input.name]||0}
  }
@@ -20574,7 +20777,7 @@ function ntNote(text){if(crew?.nt)crew.nt.msg={text,t:Date.now()}}
 function ntStr(v){return typeof v==='string'&&/^[a-f0-9]{24}$/.test(v)?v:null}
 function nightPacket(r){
  const n=r.nt;if(!n)return;
- return {round:n.round,crash:n.crash,options:nightHost(r)?n.options:undefined,score:n.score,
+ return {ctp:1,duel:playoffPacket(r),round:n.round,crash:n.crash,options:nightHost(r)?n.options:undefined,score:n.score,
   tow:n.tow,gather:n.gather,lawn:n.lawn,mood:n.mood,event:n.event,retreat:n.retreat,custom:n.custom};
 }
 function ntBound(v,a,b){return Number.isFinite(v)?Math.min(b,Math.max(a,v)):a}
@@ -20612,7 +20815,7 @@ function nightDistance(r,p){
  return d;
 }
 function nightEvent(label){if(!crew?.nt)return;crew.nt.event={label,t:Date.now()};ntNote(label)}
-function nightTee(){return crew?.nt&&nightRule('back')&&!S.strokes&&!crew.nt.tried&&surf(ball.position.x,ball.position.z)==='tee'}
+function nightTee(){return !inPlayoff()&&crew?.nt&&nightRule('back')&&!S.strokes&&!crew.nt.tried&&surf(ball.position.x,ball.position.z)==='tee'}
 function nightRetreat(){
  if(!nightTee()||crew.nt.retreat||!crew.peers.size)return;
  crew.nt.retreat=true;crew.nt.score.backs++;nightEvent('Backed off');
@@ -20626,6 +20829,7 @@ function nightHit(contact){
 }
 function nightPutt(x,z){return distTo(x,z)<14&&surf(x,z)==='green'}
 function nightClaim(){
+ if(inPlayoff())return;
  if(!crew?.nt||S.state!=='aim'||!S.strokes||S.club!==PUTTER||nextGolfer(crew)?.peer||!nightRule('gimme')||!nightPutt(ball.position.x,ball.position.z)||distTo(ball.position.x,ball.position.z)*3>nightRule('gimme'))return;
  S.strokes++;ball.visible=false;dots.visible=false;showCard();
 }
@@ -20762,6 +20966,8 @@ function nightPose(g,m){
 function ntStats(){return crew?.nt?.score}
 function nightRestart(r,round){
  if(r!==crew||!r.nt)return;
+ if(r.po?.live)COURSE=r.po.old.course;
+ r.po=null;document.body.classList.remove('pinDuel');$('poLive').hidden=true;
  r.nt.round=round;stopWatching();cartEnd();
  for(const el of document.querySelectorAll('dialog[open]'))el.close();
  if(menuView)hideMenu();S.inRound=true;golfer.visible=true;const mix=RUN.quick;newRun();
@@ -20771,7 +20977,8 @@ function nightRestart(r,round){
  if(r.contest&&!$('friends').open){$('friends').showModal();roomUI()}
 }
 $('ntAgain').onclick=()=>{
- const r=crew;if(!r?.nt||!nightHost(r)||!(r.contest?r.contest.finished:matchResult(matchRows(r))))return;
+ const r=crew;if(!r?.nt||r.po?.live||!nightHost(r)||!(r.contest?r.contest.finished:matchResult(matchRows(r))))return;
+ if(!r.po&&PO.leaders(matchRows(r),r.contest).length)return;
  nightRestart(r,r.nt.round+1)
 };
 function nightBoard(r,rows,win){
@@ -20808,7 +21015,7 @@ function nightBoard(r,rows,win){
   head('RIVALRIES  /  W–L–T  ·  THIS DEVICE');
   for(const x of friends){
    const id='vs:'+x.name.toLowerCase(),item=record[id]||{w:0,l:0,t:0};
-   if(win&&!r.contest&&mine&&item.last!==r.token+n.round){item.last=r.token+n.round;item[mine.sum<x.sum?'w':mine.sum>x.sum?'l':'t']++;record[id]=item}
+   if(win&&!r.contest&&mine&&item.last!==r.token+n.round){item.last=r.token+n.round;const diff=mine.sum-x.sum||PO.compare(r.po,mine.id,x.id);item[diff<0?'w':diff>0?'l':'t']++;record[id]=item}
    line(x.name,item.w+' – '+item.l+' – '+item.t)
   }
   if(win)try{localStorage.setItem('dlg3d-friends-v1',JSON.stringify(record))}catch{}
@@ -21182,7 +21389,7 @@ function buildRooftops(r,block,glow,rand){
  r.landmark=t=>{for(const f of update)f(t)};
 }
 function nightTick(dt){
- if(crew?.nt){
+ if(crew?.nt&&!inPlayoff()){
   nightTow(crew);
   if(performance.now()-ntLastUI>80){ntLastUI=performance.now();nightPressure(crew)}
  }else ntRope.visible=false;
