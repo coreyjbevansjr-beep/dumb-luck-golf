@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=grid322a"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=fit323a"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -11295,7 +11295,6 @@ const SHAPES=[
 // Warp all layers in garment space together, including lapels, trim, necklaces
 // and decals. Take care to leave club, face and floor anchors untouched.
 function tailorShape(group,build,fit){
- if(!build&&!fit)return;
  const heavy=build===2;
  group.updateWorldMatrix(true,true);
  const inv=group.matrixWorld.clone().invert(),mat=new THREE.Matrix4(),back=new THREE.Matrix4(),p=new THREE.Vector3();
@@ -11318,18 +11317,20 @@ function tailorShape(group,build,fit){
    }
    // Size is separate from physique. Move badges with the fabric while
    // keeping collar, shoulders and arm sockets in their original places.
-   const loose=fit>0?1:0,hang=1-THREE.MathUtils.smoothstep(p.y,-.115,.29);
-   const room=collar*(.39+.61*waist);
-   const waistLine=Math.exp(-(((p.y-.14)/.146)**2));
-   p.x*=1+room*fit*(loose?.12:.089)-.029*waistLine;
-   p.z*=1+room*fit*(loose?.106:.10)-.046*waistLine;
-   if(p.y<.24){
-    const a=Math.atan2(p.z,p.x);
-    const pleat=(.019+.008*fit)*hang*Math.sin(7*a+p.y*5)*Math.cos(3*a-.9);
+   const hang=1-THREE.MathUtils.smoothstep(p.y,-.115,.30);
+   const room=collar*(.47+.53*waist),rib=Math.exp(-(((p.y-.137)/.145)**2));
+   const edge=1-THREE.MathUtils.smoothstep(p.y,-.10,.044);
+   // Ease below the chest, then let the bottom turn back in over the hip.
+   // Armholes stay full. The side seam rises between the front and back tails.
+   p.x*=1+room*fit*(fit>0?.086:.073)-.037*rib-edge*(.041+.021*fit);
+   p.z*=1+room*fit*(fit>0?.074:.068)-.046*rib-edge*(.055+.015*fit);
+   if(p.y<.30){
+    const a=Math.atan2(p.z,p.x),seam=Math.sin(a)**4;
+    const pleat=(.019+.008*fit)*hang*Math.sin(6*a+3*p.y)*Math.cos(2*a-.8);
     p.x*=1+pleat;p.z*=1+pleat;
-    p.y+=hang*(.016*Math.abs(Math.sin(a))**4+.009*Math.cos(3*a-.6)-.007*Math.cos(a));
+    p.y+=hang*(.023*seam+.005*Math.sin(3*a-.65)+.007*Math.cos(a)-.013);
    }
-   p.y-=hang*fit*(loose?.051:.036);
+   p.y-=hang*fit*(fit>0?.039:.031);
    p.applyMatrix4(back);pos.setXYZ(i,p.x,p.y,p.z);
   }
   geo.computeVertexNormals();
@@ -11528,7 +11529,10 @@ function dressGolfer(g,L,w,remote,legacy){
    if(fabric){
     const y=rings[k][0];
     tone*=1-.25*side**4-.22*Math.exp(-(((y-.43)/.08)**2))*Math.max(0,1-4*side);
-    tone*=1-.12*Math.cos(6*a+.7*y)*Math.max(0,1-2.45*y);
+    const tuck=Math.exp(-(((y-.075)/.152)**2));
+    tone*=1-.12*Math.cos(6*a+.7*y)*Math.max(0,1-2.45*y)
+     -tuck*(.09+.115*Math.cos(y*42-2.5*Math.sin(a)+.64)+.07*side)
+     -.22*side**4*Math.exp(-(((y-.29)/.10)**2));
    }
    shade.push(tone,tone,tone);
   }
@@ -11946,11 +11950,11 @@ function dressGolfer(g,L,w,remote,legacy){
    [.553,.116,.151],[.563,.107,.131]],.885,28);
  }else loft(torsoShape,shirt,[[-.117,.217,.283,-.009,.59],[-.111,.218,.284,-.009,.96],
   [-.096,.217,.282,-.008,.96],[-.093,.216,.281,-.008,.78],[-.084,.214,.28,-.008,1.03],
-  [-.046,.218,.278,-.005,.97],[-.014,.216,.276,-.004],[.016,.212,.272,-.002],
-  [.055,.205,.264,0,.99],[.091,.195,.256,0,.98],[.126,.189,.254,.001],
-  [.164,.184,.254,.002],[.201,.183,.257,.001],[.237,.181,.26],[.318,.188,.278,.002,.95],[.355,.192,.282,.003,.99],
-  [.426,.196,.299],[.476,.174,.292,-.002,.97],[.521,.141,.231,-.004,.89],
-  [.555,.113,.147,-.002,.86],[.567,.09,.12]],.926,28);
+  [-.058,.216,.278,-.006,.97],[-.032,.217,.277,-.005,.99],[-.007,.215,.275,-.003],[.021,.212,.272,-.002],
+  [.047,.207,.266,0,.99],[.071,.202,.261,0,1.01],[.094,.195,.257,0,.98],[.117,.19,.256,.001],[.14,.188,.255,.002],
+  [.164,.187,.254,.002],[.201,.184,.258,.001],[.237,.185,.263],[.274,.186,.27,.001,.96],[.318,.188,.278,.002,.97],[.355,.192,.282,.003,.99],
+  [.426,.196,.297],[.476,.174,.291,-.002,.97],[.521,.141,.245,-.004,.94],
+  [.555,.113,.147,-.002,.86],[.567,.09,.12]],.966,28);
  if(!kit){
   loft(torsoShape,light,[[.394,.202,.299,0,.93],[.425,.201,.302],[.473,.179,.298,-.002,1.03],[.517,.145,.235,-.004],[.552,.117,.155,-.002,.87]],.898,18);
   for(let i=0;i<2;i++)loft(torsoShape,i?navy:darken(navy,2.3),[[.345+i*.017,.197,.289],[.351+i*.019,.198,.29]],.882,18);
@@ -12097,16 +12101,32 @@ function dressGolfer(g,L,w,remote,legacy){
    }
 
   shoulder.set(.008,.495,s*cut.shoulder);
-  egg(root,light,0,.484,s*(cut.shoulder-.021),.121*size,.071,.116*size);
+  egg(root,light,0,.481,s*(cut.shoulder-.025),.128*size,.068,.114*size);
   // Each limb stretches from its negative Y ring to the positive Y ring.
   // Narrow the exposed wrist and widen the sleeve around the deltoid.
   const limbCut=(parent,color,rings)=>{
-   const group=v(parent),r=size*(parent===upper||parent===cuff?1+fit*.099+(kit?.print?.19:kit?.tee?.05:0):1);group.scale.set(r,1,r);
-   const printed=printedSleeve&&parent===upper;
-   const layer=loft(group,printed?0xffffff:color,rings.map(([y,r,t=1,x=0,z=r])=>{
-    const flare=kit?.print&&(parent===upper||parent===cuff)?1+.091*(parent===cuff?1:y+.5):1;
-    return [y,r*flare,z*flare,x,t];
-   }),.99,printed?24:12);
+   const sleeve=parent===upper||parent===cuff;
+   const group=v(parent),r=size*(sleeve?1+fit*.082+(kit?.print?.085:kit?.tee?.048:0):1);
+   group.scale.set(r,1,r);
+   const printed=printedSleeve&&parent===upper,cols=printed?24:sleeve?16:12;
+   const layer=loft(group,printed?0xffffff:color,rings.map(([y,r,t=1,x=0,z=r])=>[y,r,z,x,t]),.99,cols);
+   if(sleeve){
+    // Shape each layer of the sleeve and piping at the same seam. Let the
+    // inner arm gather while the outer panel falls past the shoulder.
+    const geo=layer.geometry,{position:pos,color:tint}=geo.attributes;
+    for(let k=0;k<pos.count;k++){
+     const t=parent===upper?THREE.MathUtils.smoothstep(pos.getY(k),-.38,.45):1;
+     const a=Math.atan2(pos.getZ(k)*s,pos.getX(k)),inner=.5-.5*Math.sin(a);
+     const fold=Math.sin(4*a+1.9*t)+.56*Math.cos(6*a-t);
+     const ridge=Math.sin(t*11+2*Math.cos(a))*inner*t*(1-t)*4;
+     const width=1+(.024+.009*fit)*fold*t+.035*ridge;
+     const light=1+.083*fold*t+.126*ridge-.16*inner*t;
+     const hem=(parent===upper?.008:.072)*t*t;
+     pos.setXYZ(k,pos.getX(k)*width,pos.getY(k)+hem*(.59*fold+.53-1.6*inner),pos.getZ(k)*width);
+     tint.setXYZ(k,tint.getX(k)*light,tint.getY(k)*light,tint.getZ(k)*light);
+    }
+    geo.computeVertexNormals();
+   }
    if(printed){
     // Split the wrap edge. A shared vertex at 0 and 1 stretches the
     // entire sleeve print across one visible triangle.
@@ -12131,9 +12151,10 @@ function dressGolfer(g,L,w,remote,legacy){
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));layer.material.map=printedSleeve;
    }
   };
-  limbCut(upper,light,[[-.75,.041,.72],[-.623,.082,.98],[-.42,.111,1.06],[-.18,.117,1.03],[.19,.112,1.02],[.37,.109,.9],[.46,.113],[.541,.108,.77]]);
-  limbCut(cuff,jacket?light:deep,[[-.55,.112],[-.28,.113],[.31,.11],[.62,.109,.7]]);
-  if(!jacket)limbCut(cuff,kit?.tee&&w.torso!=='varsity_tee'?darken(light,.77):trim,[[-.32,.114],[-.085,.114]]);
+  limbCut(upper,light,[[-.677,.039,.85],[-.58,.085,1.01],[-.43,.112,1.04],[-.27,.119,1.03],[-.105,.116,1.02],
+   [.035,.112,.97],[.145,.113,1.02],[.268,.108,.96],[.365,.106,.9],[.454,.106],[.541,.103,.76]]);
+  limbCut(cuff,jacket?light:deep,[[-.55,.107],[-.28,.108],[.31,.105],[.62,.105,.72]]);
+  if(!jacket)limbCut(cuff,kit?.tee&&w.torso!=='varsity_tee'?darken(light,.77):trim,[[-.32,.109],[-.085,.109]]);
   if(w.torso==='varsity_tee'){
    limbCut(upper,trim,[[.066,.117],[.142,.117]]);
    limbCut(upper,0xfff1ca,[[.175,.117],[.31,.117]]);
@@ -12214,7 +12235,7 @@ function dressGolfer(g,L,w,remote,legacy){
  batchOutfit(g.root,g);
  const slacks=fitTrousers(g,cut,trouser,L.pants===11||L.pants===12);
  g.fabricRest=g.fabric.geometry.attributes.position.array.slice();
- g.drape=hangingFabric(g.fabric,g.fabricRest,suit,g.topFit,cut.hip);
+ g.drape=hangingFabric(g.fabric,g.fabricRest,suit,g.topFit,cut.hip,g.limbs);
  playerLight(g.root,g);
  installPose(g,rig,cut,slacks);
 }
@@ -12238,7 +12259,7 @@ function clothSpring(frequency,damping,limit){
 }
 // Blend orientations at the waist instead of interpolating the two
 // positions. A twisting shirt must retain its circumference over the belt.
-function hangingFabric(mesh,rest,suit,fit,hipSize){
+function hangingFabric(mesh,rest,suit,fit,hipSize,limbs){
  const ease=[.64,1,1.38][fit+1]*(suit?.58:1);
  const geo=mesh.geometry,pos=geo.attributes.position,hem=[];
  pos.setUsage(THREE.DynamicDrawUsage);
@@ -12247,11 +12268,12 @@ function hangingFabric(mesh,rest,suit,fit,hipSize){
   if(y>.365)continue;
   const angle=Math.atan2(z,x),weight=1-THREE.MathUtils.smoothstep(y,-.05,.342);
   const pleat=.018*Math.cos(8*angle+1.62*y)+.014*Math.sin(5*angle-.6);
-  const bunch=Math.exp(-((y-.075)**2)/.013);
+  const bunch=Math.exp(-((y-.075)**2)/.021);
   hem.push({i,x,y,z,angle,weight,pleat,bunch,front:Math.cos(angle),side:Math.sin(angle)});
  }
  geo.computeBoundingSphere();geo.boundingSphere.radius+=.162;
- const twist=clothSpring(11,11,.238),lift=clothSpring(14,14,.022);
+ const twist=clothSpring(10,11,.25),lift=clothSpring(13,14,.023);
+ const pullDelay=[clothSpring(14,16,.26),clothSpring(14,16,.26)];
  const relative=new THREE.Quaternion(),inverse=new THREE.Quaternion(),blend=new THREE.Quaternion();
  const p=new THREE.Vector3();
  let last=-1,mode=-1;
@@ -12267,25 +12289,43 @@ function hangingFabric(mesh,rest,suit,fit,hipSize){
   inverse.copy(relative).invert();
   const load=seated?0:THREE.MathUtils.clamp(turn-hip.rotation.y,-1,1);
   const wave=ease*lag,swish=Math.abs(wave),beltY=hip.position.y+.765-root.position.y;
-  const waistX=.163*hipSize,waistZ=.205*hipSize;
+  // The sleeve on the raised arm takes up slack on its side of the shirt.
+  // The opposite side bunches. Two small springs settle the tails independently.
+  const left=seated?0:limbs[0].pull||0,right=seated?0:limbs[1].pull||0;
+  const l=left+pullDelay[0](left,dt),r=right+pullDelay[1](right,dt);
+  const lean=seated?0:THREE.MathUtils.clamp(-root.rotation.z,0,.68);
+  const waistX=.164*hipSize,waistZ=.206*hipSize;
   for(const {i,x,y,z,angle,weight,pleat,bunch,front,side} of hem){
    const f=weight*(seated?.3:.87);
    blend.identity().slerp(relative,1-f);
    const ripple=Math.sin(angle*5+y*10+wave*4)+.47*Math.cos(angle*7-15*y);
-   const diagonal=Math.sin(angle*2+42*y+wave*5-3.2*load);
-   const fold=1+weight*(pleat+(.013+.024*swish)*ease*ripple+drift*side)
-      +bunch*diagonal*(.022+ease*(.018+.039*Math.abs(load)));
+   const pull=(l+r+side*(r-l))*.5;
+   const tail=1-THREE.MathUtils.smoothstep(y,-.08,.12);
+   const bias=load*.62+(r-l)*.47;
+   const diagonal=Math.sin(y*42-2.5*side+wave*4-3.4*bias*side);
+   const gather=bunch*(1-.47*pull)*(1+.49*Math.abs(bias));
+   const fold=1+weight*(pleat+(.012+.024*swish)*ease*ripple+drift*side)
+      +gather*ease*((.034-.009*side*side)*diagonal+.012*Math.cos(60*y+2.3*side-3*wave));
    const rise=showBelt?.137+fit*.085:seated?Math.max(0,x)*.65+.042+fit*.05:
-      bounce+.022*ease*side*load+swish*(.079+.064*front+.039*Math.sin(3*angle-9*y+wave*6));
+      bounce+.018*ease*side*load+.042*pull*(.7+.3*ease)
+      +swish*(.058+.04*front+.031*Math.sin(3*angle-9*y+wave*6));
    const dx=x*scale.x*fold,dz=z*scale.z*fold;
    p.set(dx,y*scale.y+waist.position.y,dz).applyQuaternion(blend);
    const px=p.x;
-   p.x+=f*(wave*p.z+drift*.47);
+   p.x+=f*(wave*p.z+drift*.47+.012*pull+tail*lean*(.025-.019*front));
    p.z+=f*(-wave*px+drift+gust)+f*(hip.position.z-root.position.z);
    p.y+=weight*(rise+.65*drift*Math.sin(2*angle+t*1.72)
-     +.024*load*side*bunch-(.006+.008*ease)*Math.cos(angle*2)+.039*x+.005*ease*ripple);
+     +.016*bias*side*bunch-.004*ease*Math.cos(angle*2)+.017*x+.0035*ease*ripple
+     +tail*.023*lean*front);
+   // Tension reaches the waist before it reaches the end of a loose shirt.
+   // Keep the side slit below the waistband when the lead arm comes across.
+   if(!seated&&!showBelt){
+    const bottom=1-THREE.MathUtils.smoothstep(y,-.078-fit*.041,.155);
+    const liftLimit=beltY-.048+(y+.086+fit*.037)*.60;
+    p.y-=bottom*Math.max(0,p.y-liftLimit);
+   }
    if(!seated&&Math.abs(p.y-beltY)<.124){
-    const min=1-THREE.MathUtils.smoothstep(Math.abs(p.y-beltY),.052,.124);
+    const min=1-THREE.MathUtils.smoothstep(Math.abs(p.y-beltY),.066,.124);
     const r=Math.hypot(p.x/waistX,p.z/waistZ);
     if(r<1&&r>.01){
      const k=1+min*(1/r-1);
@@ -12315,9 +12355,10 @@ function fitTrousers(g,cut,color,dress){
   // front offset, fold shade. Give the hem a small break over the shoe.
   [-.045,.09,.078,.005,.51],[-.025,.093,.08,.003,.94],[.032,.091,.08,.005,1.014],
   [.087,.085,.077,-.002,.75],[.132,.089,.082,-.005,1.04],[.187,.086,.08,-.004,.91],
-  [.295,.087,.08,-.009,.96],[.55,.092,.084,-.009,1.01],[.756,.091,.085,-.008,.97],
-  [.89,.089,.084,-.005,.92],[.98,.092,.086,.003,1.02],[1.05,.09,.085,.002,.88],
-  [1.158,.095,.088,-.002,1.01],[1.38,.102,.091,-.002,1.02],[1.6,.109,.095,-.003,1],
+  [.245,.087,.078,-.008,1.015],[.317,.086,.079,-.009,.96],[.54,.088,.078,-.009,1.01],[.69,.086,.078,-.008,.97],[.787,.088,.08,-.007,.965],
+  [.855,.087,.081,-.005,.92],[.928,.091,.083,.001,1.02],[.985,.092,.084,.003,.96],[1.05,.091,.085,.002,.9],
+  [1.14,.096,.087,-.002,.985],[1.242,.102,.089,-.003,1.01],[1.38,.109,.094,-.004,1.02],
+  [1.58,.114,.096,-.005,1],[1.72,.118,.097,-.007,.965],
   [1.81,.12,.097,-.008,.93],
   [2,.132,.187,-.014,.985],[2.3,.14,.187,-.014,.96],[2.6,.132,.18,-.008,.94],[3,.13,.174,-.004,.7]
  ];
@@ -12328,7 +12369,9 @@ function fitTrousers(g,cut,color,dress){
    const [t,depth,width,x,shade]=rings[i],row=[];ids.push(row);
    const fall=1-THREE.MathUtils.smoothstep(t,.15,2.13);
    const cuff=1-THREE.MathUtils.smoothstep(t,.01,.24);
-   const fullness=(fit*(loose?(dress?.126:.225):.164)+(dress?.081:0))*fall-cuff*(dress?.111:.084)+(.028+.019*fit)*Math.sin(t*2.52);
+   const fullness=(fit*(loose?(dress?.109:.184):.154)+(dress?.06:0))*fall-cuff*(dress?.082:.067)+(.023+.014*fit)*Math.sin(t*2.52);
+   const pinch=Math.exp(-(((t-.955)/.214)**2));
+   const stack=Math.exp(-(((t-.19)/.17)**2));
    const vertical=t<2?t/2.46:.813+(t-2)*.186;
    for(let j=0;j<N;j++){
     const half=t>=2,ends=half&&(j<=2||j>=14);
@@ -12340,18 +12383,25 @@ function fitTrousers(g,cut,color,dress){
     const v=half?Math.sin(arc):-Math.cos(a),u=half?Math.cos(arc):Math.sin(a);
     const k=t>=2?cut.hip:t>1?cut.leg:cut.calf;
     const crease=(j===4||j===12)&&t<2?(dress?1.086:loose?1.018:1.064):1;
-    const pleat=dress&&t<2?
-     (.033*Math.cos(5*a+.5*s+t)+.019*Math.cos(8*a+t*4))+
-     (.068*Math.sin(a*2+s+13*t)+.057*Math.cos(5*a+21*t))*Math.exp(-((t-1)**2)/.072):0;
-    const shape=1+pleat+fullness*(1+.151*Math.sin(4*a+.51*i+s)+.06*Math.cos(3*a-2*t))*(v<0&&t>.9?.52:1);
+    const pleat=t<2?(.84+fit*.15)*(dress?1:.74)*(
+     .045*Math.cos(5*a+.5*s+t)+.02*Math.cos(8*a+t*4)+
+     pinch*(.056*Math.sin(a*2+s+13*t)+.052*Math.cos(5*a+21*t))+
+     cuff*.047*Math.cos(3*a-17*t+s)):0;
+    const creaseLine=pinch*(.62-.38*u)*Math.sin(34*t+2.4*Math.cos(a)+s);
+    const ankleFold=stack*(.69+.31*u)*Math.sin(28*t+2.2*Math.cos(a)-.6*s);
+    // Long crease from each pocket, with softer compression folds where the knee flexes.
+    const seam=t<2?.44*Math.cos(4*a+.24*t+s*.39)+.56*Math.sin(5*a-.79*t):0;
+    const pocket=t>=2?0:Math.exp(-(((t-1.53)/.42)**2))*Math.max(0,u)*Math.cos(7*a+2.5*t+.4*s);
+    const under=pinch*(.68+.32*u)*Math.cos(24*t-3.75*Math.cos(a)+s*.53);
+    const shape=1+pleat+.046*seam+.071*ankleFold+.045*pocket+.048*under+fullness*(1+.151*Math.sin(4*a+.51*i+s)+.06*Math.cos(3*a-2*t))*(v<0&&t>.9?.52:1);
     uv.push(dress?((s>0?1:0)+j/N)*.5:j/N,vertical);
     const saddle=half&&(j===1||j===15||!j);
     const dx=half?(saddle?Math.sign(8-j)*(!j?0:.059)*k:depth*k*u+x):u*depth*k*shape*crease*(1+.019*Math.sin(5*a+.9*t))+x;
     const dz=s*(half?width*k*Math.pow(Math.max(0,v),.93):width*k*v*shape);
     let y=t===2?.635+.032*v:t===2.3?.68:t===2.6?.736:.794;
     if(t===2&&saddle)y-=j?.012:.019;
-    const tone=shade*(1+pleat*1.38)*(j===8&&t<2?.82:1)*(1-(half?.14:.085)*v*v)*(t>1.3&&t<=2&&v<0?.73:1)*(saddle&&t===2?.68:1)*(crease>1?1.044:1);
-    paint.push(c.r*tone,c.g*tone,c.b*tone);pts.push({id,i,t,dx,dz,y,fold:t<.24?(.009+.002*fit)*Math.sin(a*2+s+i*.8)+.009*Math.sin(a)-fit*.004:t>.75&&t<1.2?.011*Math.cos(a+s+i*.84):.004*Math.sin(a*3+i)});
+    const tone=shade*(1+pleat*1.51+.207*creaseLine+.178*ankleFold+.134*seam+.16*pocket+.169*under)*(j===8&&t<2?.82:1)*(1-(half?.14:.085)*v*v)*(t>1.3&&t<=2&&v<0?.73:1)*(saddle&&t===2?.68:1)*(crease>1?1.044:1);
+    paint.push(c.r*tone,c.g*tone,c.b*tone);pts.push({id,i,t,dx,dz,y,creaseLine,fold:t<.24?(.009+.002*fit)*Math.sin(a*2+s+i*.8)+.009*Math.sin(a)-fit*.004:t>.75&&t<1.2?.011*Math.cos(a+s+i*.84):.004*Math.sin(a*3+i)});
    }
    // Duplicate the inseam at U=1 so the final face doesn't repeat the
    // entire pocket and hem in the one strip facing the other leg.
@@ -12390,7 +12440,9 @@ function fitTrousers(g,cut,color,dress){
    const drive=Math.min(1,Math.abs(g.shoes[n].rotation.z)),crease=Math.min(1,knee.x*6+drive);
    const lag=g.drape.lag||0;
    const slip=cuffs[n](knee.z+.12*g.pelvis.rotation.y-.078*drive,g.drape.dt);
-   for(const {id,i,t,dx,dz,y,fold} of leg[n]){
+   const bend=1-Math.abs(calf.dot(thigh));
+   const flex=THREE.MathUtils.clamp(bend*7,0,1);
+   for(const {id,i,t,dx,dz,y,creaseLine,fold} of leg[n]){
     if(t>=2){
      p.set(dx,y,dz).applyQuaternion(g.pelvis.quaternion).add(g.pelvis.position);
      if(seated&&t===2)p.x+=.038;
@@ -12408,9 +12460,9 @@ function fitTrousers(g,cut,color,dress){
       if(t<.24)q.slerp(g.shoes[n].quaternion,.7*(1-THREE.MathUtils.smoothstep(t,0,.24)));
      }
      const bunch=t<.3?drive*(1-t/.3):0;
-     const kink=t>.7&&t<1.25?(1-4*Math.abs(t-.98))*(crease*.008+lag*.018):0;
-     const flare=1+strength*(bunch*.091+kink*2.16);
-     const hem=fold*((dress?1.56:1)+bunch)+flow*dz*4-(dress&&t<.295?.011*(1-t/.295):0);
+     const kink=Math.max(0,1-4*Math.abs(t-.98))*(crease*.008+lag*.018);
+     const flare=1+strength*(bunch*.077+kink*1.63)+creaseLine*(.056+.106*flex);
+     const hem=fold*((dress?1.28:1)+bunch)+flow*dz*4-(dress&&t<.295?.011*(1-t/.295):0);
      const press=Math.max(0,1-3.3*Math.abs(t-.92));
      const wrinkle=press*strength*(drive*.006+.46*slip);
      p.set(dx*flare+flow*.46+kink+wrinkle,hem+strength*(.02*bunch+kink)+wrinkle*dx*9,
@@ -12442,15 +12494,18 @@ function installPose(g,rig,cut,slacks){
  function bend(limb,elbow,target){
   const {shoulder,upper,cuff,bicep,joint,fore}=limb;
   joint.position.copy(elbow);
-  const end=.65+g.topFit*.105+(Street.tailoring[g.outfitId]?.print?.159:Street.tees[g.outfitId]?.047:0);
+  const end=.652+g.topFit*.085+(Street.tailoring[g.outfitId]?.print?.09:Street.tees[g.outfitId]?.047:0);
   const ease=1+.54*g.topFit,lag=g.drape?.lag||0;
   const sway=lag*ease*limb.side;
   const trailingX=limb.sleeveX(elbow.x,g.drape.dt)*ease;
   const trailingZ=limb.sleeveZ(elbow.z,g.drape.dt)*ease;
-  const slide=THREE.MathUtils.clamp((elbow.y-shoulder.y)*.082+Math.abs(lag)*.113,0,.061);
+  const reach=THREE.MathUtils.smoothstep(elbow.y-shoulder.y,-.29,.20);
+  const slide=.062*reach+Math.abs(lag)*.088;
+  limb.pull=reach;
   armPoint.lerpVectors(shoulder,elbow,end-.093-slide);forePoint.lerpVectors(shoulder,elbow,end-slide);
   armPoint.z+=.036*sway+.73*trailingZ;forePoint.z+=.041*sway+trailingZ;
-  armPoint.y-=.006*ease;forePoint.y-=.008*ease;
+  const fall=ease*(.004+.012*reach);
+  armPoint.y-=fall*.79;forePoint.y-=fall;
   armPoint.x+=.035*lag+.73*trailingX;forePoint.x+=.04*lag+trailingX;
   stretch(upper,shoulder,armPoint);stretch(cuff,armPoint,forePoint);
   stretch(bicep,forePoint,elbow);
