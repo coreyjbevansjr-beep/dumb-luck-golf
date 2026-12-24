@@ -1,4 +1,4 @@
-// Extra tees stay out of the regulation courses, ranked rotation and party codes.
+// Extra tees stay out of the regulation courses, ranked rotation and regular party codes.
 // Distances in these profiles are measured from the tee, in yards.
 const extras = [
  {id:'unfairgrounds',name:'Double Take',par:3,yardage:174,wind:2,theme:'dusk',
@@ -77,7 +77,7 @@ export function dealThree(pool,recent=[],shown=[]){
 const shuffleIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>';
 const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
-export function quickPicker(courses,title,click,start){
+export function quickPicker(courses,title,click,start,group){
   const pool=featuredHoles(courses,title);
   const storage='dlg3d_quick3_recent';
   // Store only local hole IDs. Four rounds out of rotation, plus the last two previews.
@@ -93,12 +93,13 @@ export function quickPicker(courses,title,click,start){
   const open=document.getElementById('quickOpen'),panel=document.getElementById('quickPicker');
   open.innerHTML='<span class="qDeck" aria-hidden="true"></span><span class="qLabel"><b>Quick 3</b><small>3 random holes</small></span><span class="qGo">'+arrow+'</span>';
   panel.innerHTML=`
-    <header><div class="qOverline">3 random holes · 3 courses · Solo</div>
+    <header><div class="qOverline">3 courses · Solo or with friends</div>
     <h2 id="qTitle">Quick 3</h2><div id="qFacts"></div>
     <button type="button" id="qClose" aria-label="Close Quick 3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <ol id="qLineup" aria-live="polite" aria-atomic="true"></ol>
     <footer><button type="button" id="qShuffle">${shuffleIcon} Shuffle</button>
-    <button type="button" id="qPlay">Tee off ${arrow}</button></footer>`;
+    <button type="button" id="qPlay">Play solo</button>
+    <button type="button" id="qFriends">With friends ${arrow}</button></footer>`;
   const get=id=>panel.querySelector('#'+id);
   let lineup;
   function deal(){
@@ -130,7 +131,9 @@ export function quickPicker(courses,title,click,start){
     if(start(lineup)){remember(lineup);panel.close();deal()}
   };
   deal();
-  return {show,pool};
+  get('qFriends').onclick=()=>{click();panel.close();group()};
+  return {show,pool,current:()=>lineup,deal,played(holes){remember(holes);deal()}};
+
 }
 
 export function quickCard(el,mix,scores,relative){
