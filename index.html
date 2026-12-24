@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=tee321a"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=grid322a"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -1638,6 +1638,14 @@ body:not(.inMatch):has(#cartUI:not(.hidden)) #tr #menuBtn{width:96px;height:39px
  #bigBall{width:auto;height:calc(100% - 24px);aspect-ratio:1}
 }
 body.regroup #hud,body.regroup #fly,body.watching #driveWait,body.showChart #driveWait{display:none!important}
+#gridStart:not([hidden]){
+ position:absolute;top:32%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;
+ padding:9px 14px;gap:12px;border-radius:14px;background:#052a22f5;color:#ffe194;pointer-events:none;
+ box-shadow:0 5px 22px #00190842,inset 0 0 0 1px #ffe19473;font:850 16px/1.2 var(--f);white-space:nowrap
+}
+#gridStart span{border-left:1px solid #fff4;padding-left:12px;font:700 12px/1.2 var(--f);color:#fff}
+#gridStart.go:not([hidden]){background:#a7efb4;color:#052a22;letter-spacing:.08em}
+#gridStart.go span{display:none}
 #driveWait:not([hidden]){
  position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);
  width:min(480px,100vw - 24px);box-sizing:border-box;z-index:9;display:flex;gap:10px;align-items:center;
@@ -2620,7 +2628,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
   <button class="sq" id="aimR" aria-label="Aim right"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7" stroke-width="2.5"/></svg><small>AIM</small></button>
  </div>
 </div>
-<div id="cartUI" class="hidden"><div id="friendBall" class="gp" hidden><b id="ballNeedle">↑</b><div><small id="ballWho"></small><b id="ballRange"></b></div></div><div id="rideState" class="gp" hidden></div><small id="airTime" hidden class="gp"></small>
+<div id="cartUI" class="hidden"><div id="gridStart" role="status" aria-atomic="true" hidden><b></b><span></span></div><div id="friendBall" class="gp" hidden><b id="ballNeedle">↑</b><div><small id="ballWho"></small><b id="ballRange"></b></div></div><div id="rideState" class="gp" hidden></div><small id="airTime" hidden class="gp"></small>
  <div id="cYds" class="gp"><svg id="cNeedle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1L21 22 12 17 3 22Z" fill="#ffdf71"/><path d="M12 1V17L3 22Z" fill="#e2b13f"/></svg><small id="ballLabel">YOUR BALL</small><b id="cYdsV">0<i>YDS</i></b><div id="cHealth" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Cart health"><span>CART HEALTH</span><b id="hpValue">100%</b><i></i></div></div>
  <div id="wreckNote" role="status" hidden></div>
  <button id="cView" class="gp" aria-keyshortcuts="C" title="Switch camera (C)"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3Z" stroke-linejoin="round"/><circle cx="12" cy="13" r="4"/></svg><span></span></button>
@@ -10912,7 +10920,7 @@ function resetHole(randomWind){
  if(roundClock3)queueMicrotask(roundTee3);
 
  if(typeof nightHole==='function')nightHole();
- if(crew){crew.followGroup=null;clearTimeout(crew.teeTimer);crew.teeDeadline=null;}
+ if(crew){clearGrid();crew.landedAt=undefined;crew.followGroup=null;clearTimeout(crew.teeTimer);crew.teeDeadline=null;}
  hideHonor();
  S.lastPower=null;
  CART.health=100;CART.scars=0;CART.fall=null;CART.repair=0;CART.damageUntil=0;CART.riderHealth=null;
@@ -15539,13 +15547,11 @@ function cartTry(released=false){
  if(RANGE.on||(CART_AUTOSKIP&&maySkipCart()&&!rider())||S.pending!=='rest'||S.club===PUTTER)return false;
  const b=ball.position,o=S.prev;if(!o||Math.hypot(b.x-o.x,b.z-o.z)<35||surf(b.x,b.z)==='water')return false;
  if(!cartReach(o.x,o.z,b.x,b.z))return false;
- if(crew&&!crew.practice&&(crew.peers?.size||crew.recoverDrive)){
+ if(!released&&crew&&!crew.practice&&(crew.peers.size||crew.recoverDrive)){
   const group=driveGroup(crew);
-  // The last finisher also reports ready before anyone gets the keys.
-  const paired=!released&&chaos.bumps()&&Array.from(crew.peers.values()).some(p=>
-   p.pos?.phase==='regroup'&&Date.now()-p.last<6500&&!isWatching(crew,p.id)&&onThisShot(crew,p.pos,p.sheet)&&
-   completedSwings(p.sheet)===completedSwings(mySheet(crew)));
-  if(group||paired){waitForDrive(group);return true;}
+  // Even the last golfer enters regroup first. Broadcast a landing before
+  // starting the countdown regardless of whose packets arrived first.
+  if(group||(!crew.qm&&crew.peers.size)){waitForDrive(group);return true;}
  }
  cartStart(o.x,o.z);return true;}
 // Build the same physical starting grid on every client. Tee coordinates
@@ -15615,7 +15621,7 @@ function cartStart(ox,oz){CART.edgeGrace=0;CART.tookOver=false;CART.bumpTime=CAR
  S.state='cart';cartUI(true);cartHum(true);cartReadout();
  if(crew?.online&&!crew.bot)sendPlay();
 }
-function cartEnd(){const C=CART;if(!C.on)return;resetDriveScale();chaos.end();releaseSeats();paintRack(CARTM.rack,GP.finish);
+function cartEnd(){const C=CART;if(!C.on)return;clearGrid();resetDriveScale();chaos.end();releaseSeats();paintRack(CARTM.rack,GP.finish);
  searchZone.mark.visible=false;C.hunt=null;C.clue="";C.slip=0;cartShade.visible=false;C.air=false;C.landed=false;$('airTime').hidden=true;C.on=false;scene.add(golfer);seatPose(false);beacon.visible=false;cartHum(false);cartUI(false);roadOff();cartClearIn();}
 function cartLieHook(){cartEnd();if(!CART.keep)CARTM.root.visible=false;CART.keep=false;}
 function cartArrive(){if(dropRider())return;CART.keep=!crew?.taxi;const b=ball.position;snd.click();setupLie(b.x,b.z,false);
@@ -15623,7 +15629,7 @@ function cartArrive(){if(dropRider())return;CART.keep=!crew?.taxi;const b=ball.p
  const f=dirOf(S.yaw),dx=CART.x-b.x,dz=CART.z-b.z,al=dx*f[0]+dz*f[1],lat=-dx*f[1]+dz*f[0];
  if(Math.hypot(dx,dz)<2.4||(al<1.5&&al>-16&&Math.abs(lat)<3.2))CARTM.root.visible=false;}
 function maySkipCart(){return crew?.allowSkip!==false;}
-function cartSkip(){if(maySkipCart())finishCartRide();}
+function cartSkip(){if(maySkipCart()&&!gridLocked())finishCartRide();}
 function finishCartRide(){if(S.state!=='cart'||CART.fall||CART.repair>0)return;snd.click();const b=ball.position;setupLie(b.x,b.z,false);}
 function cartClearIn(){CART.tap=null;const I=CART.in;for(const k in I)I[k]=0;for(const id of ['cL','cR','cGas','cRev','cDrift'])$(id).classList.remove('on');}
 function cartUI(on){$('cartUI').classList.toggle('hidden',!on);const play=!menuView;$('hud').classList.toggle('hidden',on||!play);$('pill').classList.toggle('hidden',on||!play);$('fly').classList.toggle('hidden',on);}
@@ -15737,7 +15743,7 @@ function cartReadout(){
  const wreck=c.passenger?health===0:c.repair>0;
  const off=c.passenger?c.riderFall:!!c.fall;
  if(off){cartShade.visible=false;$('airTime').hidden=true;$('rideState').hidden=true;}
- $('cSkip').disabled=!maySkipCart()||!!c.repair||!!c.fall;
+ $('cSkip').disabled=gridLocked()||!maySkipCart()||!!c.repair||!!c.fall;
  notice.hidden=chaos.enabled()&&!$('ccFeed').hidden&&(off||wreck)||!off&&!wreck&&(c.passenger||!(c.t<c.damageUntil));
  if(!notice.hidden){
   const kind=c.passenger?c.riderFallKind:c.fall?.kind;
@@ -16439,7 +16445,7 @@ function updCartBtn(){
  $('pCart').disabled=locked;
  $('cartV').textContent=locked?'OFF · HOST':CART_AUTOSKIP?'ON':'OFF';
  $('cSkip').hidden=locked;
- $('cSkip').disabled=locked||!!CART.repair||!!CART.fall;
+ $('cSkip').disabled=locked||gridLocked()||!!CART.repair||!!CART.fall;
 }
 
 // ---------- loop ----------
@@ -16574,14 +16580,20 @@ function update(dt){
   }
   if(S.club!==PUTTER&&!s.heardLanding){const last=trPts[trPts.length-1];if(!last||Math.hypot(last.x-ball.position.x,last.y-ball.position.y,last.z-ball.position.z)>0.5){trPts.push({x:ball.position.x,y:ball.position.y,z:ball.position.z,age:0});if(trPts.length>TRN)trPts.shift();}}
   if(done)finish(s.outcome);
- }else if(S.state==='settle'){S.timer-=dt;if(S.timer<=0){const o=S.pending;showToast(false);if(inPlayoff())pinSettled(o);else if(caddie?.active)caddie.settled(o);else if(daily)pinResult();else if(RANGE.on)rangeRetee();else if(o==='out')setupLie(S.prev.x,S.prev.z,false);else if(o==='water'){
+ }else if(S.state==='settle'){S.timer-=dt;if(S.timer<=0){const o=S.pending;
+   if(crew&&!crew.practice&&!crew.qm)crew.landedAt=Date.now();
+   showToast(false);if(inPlayoff())pinSettled(o);else if(caddie?.active)caddie.settled(o);else if(daily)pinResult();else if(RANGE.on)rangeRetee();else if(o==='out')setupLie(S.prev.x,S.prev.z,false);else if(o==='water'){
     const drop=route?.base.drop,dropX=drop?route.surface.center(drop):0,canDrop=drop&&12-S.prev.z<drop&&12-ball.position.z>=drop&&surf(dropX,12-drop)!=='water';
     setupLie(canDrop?dropX:S.prev.x,canDrop?12-drop:S.prev.z,false);
    }else if(o==='limit')showCard();else if(o==='holed'){if(dayRun)dayGame.complete();else showCard();}else if(!cartTry())setupLie(ball.position.x,ball.position.z,false);
    if(!inPlayoff()&&!caddie?.active&&!daily&&!RANGE.on)followAfterShot();
   }}
  else if(S.state==='regroup')checkDeparture();
- else if(S.state==='cart'&&!sharedStep(dt))cartUpdate(dt);
+ else if(S.state==='cart'){
+  // Board shared carts and accept held controls while the wheels are locked.
+  const held=gridLight();
+  if(!sharedStep(dt)&&!held)cartUpdate(dt);
+ }
  cartLights();
  if(splash.userData.t!==undefined){splash.userData.t+=dt;const t=splash.userData.t;splash.scale.setScalar(1+t*4);splash.material.opacity=Math.max(0,0.8-t);if(t>1)splash.userData.t=undefined;}
  updateTrail(dt);updParts(dt);updGrid(dt);boostAmbient(dt);
@@ -18700,6 +18712,9 @@ function roomTick(r){
   }
   if(r.practice){claimBay(r);stepRangeParty(r);}else if(r.po?.live)playoffTick(r);else if(r.contest)contestTick(r);
   checkSharedTee(r);
+  // A manual spectator camera pauses the local update loop. The room
+  // clock still seats that driver with the group when the last shot lands.
+  if(S.state==='regroup'&&spectator&&!r.qm&&!menuView&&!$('leavePrompt').open)checkDeparture();
   const pos=golferLoc(),key=JSON.stringify(pos);
   if(key!==r.previous||now-r.last>2000||S.state==='flight'){r.last=now;r.previous=key;roomSend(r,'state');}
   for(const [id,p] of r.peers){
@@ -19228,14 +19243,14 @@ function driveGroup(r){
 function drawDriveWait(group){
  const panel=$('driveWait');
  if(!group){panel.hidden=true;document.body.classList.remove('regroup');return;}
- const p=group.rejoining||group.count?null:nextGolfer(crew)?.peer;
- const key=group.rejoining?'offline':JSON.stringify([group.ready,group.total,p?.name,group.count]);
+ const p=group.rejoining?null:nextGolfer(crew)?.peer;
+ const key=group.rejoining?'offline':JSON.stringify([group.ready,group.total,p?.name]);
  if(!panel.hidden&&panel.dataset.group===key)return;
  panel.dataset.group=key;
  const button=$('driveWatch');
  panel.hidden=false;document.body.classList.add('regroup');
- $('driveCount').textContent=group.count?'Drive in '+group.count:group.rejoining?'Reconnecting to party':group.ready+' of '+group.total+' ready';
- $('driveNote').textContent=group.count?'Everyone ready':group.rejoining?'Checking the group…':'Carts unlock when the last ball stops';
+ $('driveCount').textContent=group.rejoining?'Reconnecting to party':group.ready+' of '+group.total+' ready';
+ $('driveNote').textContent=group.rejoining?'Checking the group…':'Carts line up after the last shot';
  button.hidden=!p;
  if(p){
   $('driveName').textContent=p.name;
@@ -19246,43 +19261,61 @@ function waitForDrive(group){
  S.state='regroup';
  crew.cartReady=Date.now();crew.rollAt=0;
  cartClearIn();
- drawDriveWait(group||{count:2});
+ if(group)drawDriveWait(group);
  sendPlay();
 }
-// Everyone derives one departure from the last ready driver's original
-// timestamp. Resends never restart it. A departing or legacy peer cannot
-// hold a group hostage with an old packet or an unbounded clock offset.
-function holdForCarts(r){
- if(!r?.cartReady||!chaos.bumps())return false;
- const now=Date.now();
- if(!r.rollAt){
-  let latest=r.cartReady,others=0;
-  const turn=completedSwings(mySheet(r));
-  for(const p of r.peers.values()){
-   if(now-p.last>6500||isWatching(r,p.id)||!onThisShot(r,p.pos,p.sheet)||completedSwings(p.sheet)!==turn)continue;
-   if(p.pos.driving)return false;
-   if(p.pos.phase!=='regroup'||!Number.isSafeInteger(p.pos.readyAt))continue;
-   const offset=teeOffset(p);
-   latest=Math.max(latest,Math.min(p.last,p.pos.readyAt+offset));
-   others++;
-  }
-  if(!others)return false;
-  r.rollAt=latest+1600;
+// All drivers share the last landing time, including a short shot whose
+// owner stays on foot. A staged cart keeps its stamp until the light goes
+// green, so a later receiver cannot mistake it for an early departure.
+const CART_LIGHTS_MS=2000;
+function gridTime(r){
+ if(!r?.cartReady||r.practice||r.qm)return 0;
+ const now=Date.now(),turn=completedSwings(mySheet(r));
+ let latest=r.cartReady,other=false;
+ for(const p of r.peers.values()){
+  if(now-p.last>6500||isWatching(r,p.id)||!onThisShot(r,p.pos,p.sheet)||completedSwings(p.sheet)!==turn)continue;
+  const q=p.pos;
+  if(q.driving&&!q.readyAt)return 0; // already moving, catch up immediately
+  if(q.phase==='regroup'||q.driving)other=true;
+  const stamp=q.readyAt||q.landedAt;
+  if(Number.isSafeInteger(stamp)&&stamp>0)latest=Math.max(latest,Math.min(p.last,stamp+teeOffset(p)));
  }
- const left=r.rollAt-now;
- if(left<=0||left>1650)return false;
- drawDriveWait({count:Math.ceil(left/1000)});
- return true;
+ return other&&latest+CART_LIGHTS_MS>now?latest+CART_LIGHTS_MS:0;
+}
+function clearGrid(){
+ if(crew)crew.cartReady=crew.rollAt=0;
+ $('gridStart').hidden=true;
+}
+function gridLocked(){
+ return !!crew?.rollAt&&Date.now()<crew.rollAt;
+}
+function gridLight(){
+ const deadline=crew?.rollAt;
+ if(!deadline)return false;
+ const left=deadline-Date.now();
+ if(left<=-500){clearGrid();return false}
+ const box=$('gridStart'),count=Math.max(0,Math.ceil(left/1000));
+ const held=CART.in.gas||CART.in.kg;
+ const note=CART.passenger?'Riding along':held?'Gas ready':document.body.classList.contains('phoneUI')?'Hold Gas':'Hold W or Gas';
+ const label=count?'Drive in '+count:'GO!';
+ if(box.hidden||box.firstElementChild.textContent!==label||box.lastElementChild.textContent!==note){
+  box.firstElementChild.textContent=label;
+  box.lastElementChild.textContent=note;
+  box.classList.toggle('go',!count);
+  box.hidden=false;
+ }
+ return left>0;
 }
 function checkDeparture(){
  const group=driveGroup(crew);
- if(group){if(crew)crew.rollAt=0;drawDriveWait(group);return}
- if(holdForCarts(crew))return;
- if(crew){crew.cartReady=crew.rollAt=0;crew.followGroup=null;}
+ if(group){drawDriveWait(group);return}
+ if(crew){crew.rollAt=gridTime(crew);crew.followGroup=null;}
  if(spectator)stopWatching();
  drawDriveWait(null);
  cartClearIn();
- if(!cartTry(true)){setupLie(ball.position.x,ball.position.z,false);sendPlay()}
+ if(!cartTry(true)){clearGrid();setupLie(ball.position.x,ball.position.z,false);sendPlay()}
+ else if(CART.on)gridLight();
+ else clearGrid();
 }
 function watchNextDrive(){
  if(S.state==='regroup'&&!spectator)followAfterShot();
@@ -20520,7 +20553,8 @@ function ballInfo(p){
 function cartPacket(state){
  const b=ball.position,pair=crew?.pair,travel=crew?.taxi;
  const waiting=['swing','flight','done'].includes(state)||state==='settle'&&S.pending!=='rest';
- return {readyAt:state==='regroup'?crew?.cartReady:undefined,lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
+ return {readyAt:state==='regroup'||gridLocked()?crew?.cartReady:undefined,
+  landedAt:state==='aim'?crew?.landedAt:undefined,lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
   trip:travel?.n,drop:travel?.drop,boarding:CART.on?S.strokes:null,seated:CART.passenger?pair?.id:null,
   shield:CART.on&&chaos.protectedCart(CART),
   bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,
