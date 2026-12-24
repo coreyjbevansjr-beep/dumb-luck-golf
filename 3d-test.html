@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=tour319b"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=ride320c"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -314,10 +314,21 @@ body.movingTarget .dragCue{display:none}
 .inMatch #pauseScore{display:flex!important}
 .inMatch #cardScore:has(+ #cardWatch[hidden]){grid-column:1/-1}
 #follow{background:none;border:0;color:white;position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;padding:0;overflow:hidden}
-#follow::backdrop{background:transparent}
+body.watching #follow::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.watching>*:not(#follow,#leavePrompt,#c,script,style){visibility:hidden!important}
 #tvTop,#tvBase{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;width:min(430px,calc(100vw - 28px));border-radius:15px;padding:10px 13px;gap:10px}
 #tvTop{top:calc(12px + env(safe-area-inset-top))}
+#follow #tvMic{flex:none;width:42px;height:42px;padding:0;border-radius:50%;color:#fff}
+#tvMic svg{display:block;margin:auto}
+#follow #tvMic.active{background:#b5efc6;color:#0c332a}
+#tvMic.active .slash{display:none}
+#tvMic:disabled{opacity:.55}
+#follow #tvMic[hidden]{display:none}
+@media(max-width:390px){
+ #follow #tvTop{gap:4px;padding-inline:8px}
+ #follow #tvTop #tvLeave{max-width:65px;white-space:normal;line-height:1.15}
+ #follow #tvTop :is(#tvName,#tvMode){white-space:nowrap}
+}
 #tvTop small{display:block;color:var(--pc);font:800 10px var(--f);letter-spacing:.15em}
 #tvTop b{display:block;margin-top:3px;font:750 17px var(--f)}
 #tvBase{bottom:calc(12px + env(safe-area-inset-bottom));overflow:hidden}
@@ -2452,7 +2463,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <div class="matchBottom"><button id="matchGroup">GROUP &amp; MIC</button><button id="matchDone">BACK TO PLAY</button></div>
 </dialog>
 <dialog id="follow" aria-label="Watch friend's shot">
- <div class="gp" id="tvTop"><div><small id="tvMode"></small><b id="tvName"></b></div><button id="tvLeave">LEAVE MATCH</button><button id="tvClose" aria-label="Exit shot camera">×</button></div>
+ <div class="gp" id="tvTop"><div><small id="tvMode"></small><b id="tvName"></b></div><button type="button" id="tvMic" aria-label="Enable microphone" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="tvLeave">LEAVE MATCH</button><button id="tvClose" aria-label="Exit shot camera">×</button></div>
  <div id="ntWatch" class="ntPrompt" hidden></div><div id="tvLens" class="gp" role="group" aria-label="Spectator camera">
   <button id="tvWider" aria-label="Zoom out">−</button>
   <button id="tvReset" disabled>DRAG TO ORBIT</button>
@@ -2507,7 +2518,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
    <div class="chooseTee"><div class="teeSelect"><select id="roomHole"></select></div><button type="button" id="previewRoomHole">Preview</button></div>
   </div>
   <button id="createChaos" type="button" role="switch" aria-label="Cart Chaos" aria-checked="false" class="skipRule" hidden>
-   <span>Cart Chaos<small>Peaceful rides. No cart penalties.</small></span><b aria-hidden="true">OFF</b>
+   <span>Cart Chaos<small>Bumps on. No cart penalties.</small></span><b aria-hidden="true">OFF</b>
   </button>
   <button id="createSkip" type="button" role="switch" aria-label="Skip to ball" aria-checked="true" class="skipRule" hidden>
    <span>Skip to ball<small>Players can skip cart rides.</small></span><b aria-hidden="true">ON</b>
@@ -15173,6 +15184,10 @@ function drivingLine(c){
  const at=d+sign*lead,weight=Math.min(1,(distance-lead)/32);
  const dest=parkingTarget(c);
  let x=dest+(s.laneX(at,c.fork)-dest)*weight;
+ // Assist keeps the two starting lanes through the tee exit, then merges.
+ if(c.grid&&sign>0&&at<43&&!c.fork){
+  x+=c.startLane*(1-THREE.MathUtils.smoothstep(at,23,43))*weight;
+ }
  // Hold a passing lane through closely spaced obstacles. A crest in
  // between can otherwise launch the cart while it is changing lanes.
  for(const p of s.detours)for(const q of s.detours){
@@ -15233,33 +15248,31 @@ function cartReach(ox,oz,bx,bz){const d=Math.hypot(bx-ox,bz-oz),n=Math.max(2,Mat
 // A partner sitting in a second seat shares the driver's collision hull.
 // Ignore overlapping starting bays until both vehicles are clear of one another.
 function peerCart(c,x,z){
- if(!crew?.online||c.passenger||!chaos.enabled()||chaos.protectedCart(CART))return null;
+ if(!crew?.online||c.passenger||!chaos.bumps()||chaos.protectedCart(CART))return null;
  const now=Date.now(),f=Math.sin(c.h),g=-Math.cos(c.h);
  for(const p of crew.peers.values()){
   const q=p.pos;
   // Idle carts send a heartbeat every two seconds. Keep the parked
   // hull between updates without extending the moving prediction window.
-  const stale=Math.abs(q?.speed)<.05?2450:1200;
+  const stale=Math.abs(q?.speed)<.05?2450:480;
   if(!q?.driving||q.shield||q.seated||q.overboard||!sameHole(p)||now-p.last>stale){
    p.contactReady=false;continue;
   }
   const separation=Math.hypot(q.x-c.x,q.z-c.z);
-  if(separation>3.1)p.contactReady=true;
-  if(!p.contactReady||separation>12||Math.abs(q.y-c.y)>1.9)continue;
-  const rot=Number.isFinite(q.rot)?q.rot:0;
+  if(separation>2.12)p.contactReady=true;
+  if(!p.contactReady||separation>12||!q.active)continue;
+  const pose=rideView(p,now);
+  if(Math.abs(pose.y-c.y)>1.9)continue;
+  const rot=Number.isFinite(pose.rot)?pose.rot:0;
   const u=Math.sin(rot),v=-Math.cos(rot);
   const speed=Number.isFinite(q.speed)?Math.max(-11,Math.min(40,q.speed)):0;
-  // Sweep the gap between room samples. Don't extrapolate into a stopped
-  // vehicle or turn a receding cart into an invisible barrier.
-  const lead=Math.min(.17,(now-p.last)/1000+.055);
+  // Use the rendered pose. Sweeping the entire packet history here also
+  // blocked the empty road behind moving carts at crossing angles.
   const angle=rot-(Number.isFinite(q.slip)?Math.max(-.72,Math.min(.72,q.slip)):0);
   const vx=Math.sin(angle)*speed,vz=-Math.cos(angle)*speed;
-  const ux=vx*lead,uz=vz*lead;
-  for(const a of [-.58,0,.58])for(const b of [-.58,0,.58]){
-   const dx=x+f*a-q.x-u*b,dz=z+g*a-q.z-v*b;
-   const t=Math.max(0,Math.min(1,(dx*ux+dz*uz)/(ux*ux+uz*uz||1)));
-   const rx=dx-ux*t,rz=dz-uz*t;
-   if(rx*rx+rz*rz>=1.32**2)continue;
+  for(const a of [-.61,0,.61])for(const b of [-.61,0,.61]){
+   const rx=x+f*a-pose.x-u*b,rz=z+g*a-pose.z-v*b;
+   if(rx*rx+rz*rz>=1.46**2)continue;
    // The blocking plane is one-sided so reversing away always works.
    if((x-c.x)*rx+(z-c.z)*rz>=-1e-7)continue;
    const impulse=Math.max(0,((vx-Math.sin(c.h-(c.slip||0))*c.v)*rx+(vz+Math.cos(c.h-(c.slip||0))*c.v)*rz)/Math.max(.25,Math.hypot(rx,rz)));
@@ -15454,12 +15467,15 @@ function kickCart(c,face,speed){
 // A stopped cart doesn't run the forward contact probe. Let a nearby
 // driver's confirmed hit nudge it once. Never echo a hit.
 function receiveCartKick(c,p,q){
- if(!chaos.enabled()||chaos.protectedCart(c)||q.shield||!c.on||c.passenger||c.repair||c.fall||c.spin||!p.contactReady||
+ if(!chaos.bumps()||chaos.protectedCart(c)||q.shield||!c.on||c.passenger||c.repair||c.fall||c.spin||!p.contactReady||
     !q.active||!q.driving||q.seated||q.overboard||Math.abs(q.y-c.y)>1.9||
     c.t<c.bumpUntil||c.t-c.hitAt<.16)return;
  const dx=c.x-q.x,dz=c.z-q.z,d=Math.hypot(dx,dz);
- if(d<.1||d>4)return;
- const nx=dx/d,nz=dz/d;
+ // During packet transit a moving receiver can travel past contact.
+ // Use the sender's impact normal only for a plausible, nearby hit.
+ const dir=q.bumpDir,valid=Array.isArray(dir)&&dir.length===2&&dir.every(Number.isFinite)&&Math.abs(Math.hypot(...dir)-1)<.01;
+ if(d>4+(valid?Math.min(2.5,Math.abs(c.v)*.10):0)||!valid&&d<.1)return;
+ const nx=valid?dir[0]:dx/d,nz=valid?dir[1]:dz/d;
  const front=nz*Math.cos(c.h)-nx*Math.sin(c.h),side=-nx*Math.cos(c.h)-nz*Math.sin(c.h);
  const speed=Number.isFinite(q.bumpPower)?Math.min(38,q.bumpPower):14;
  if(speed<2)return;
@@ -15535,6 +15551,8 @@ function reboundCart(c,dt){
 }
 
 function cartDamage(c,kind,speed){
+ // Both drivers use the same threshold. Parking taps still move the cart.
+ if(kind==='cart'&&speed<16)return 0;
  if(chaos.protectedCart(c)||c.passenger||c.contact||c.repair>0||speed<9||!kind||kind==='boundary'||kind==='green'||kind==='water'||kind==='cliff')return 0;
  if(typeof nightRule==='function'&&!nightRule('damage'))return 0;
  const loss=Math.min(c.health,Math.max(8,Math.round(speed*speed*.052)));
@@ -15546,23 +15564,68 @@ function cartDamage(c,kind,speed){
  }
  return loss;
 }
-function cartTry(){
+function cartTry(released=false){
  if(RANGE.on||(CART_AUTOSKIP&&maySkipCart()&&!rider())||S.pending!=='rest'||S.club===PUTTER)return false;
  const b=ball.position,o=S.prev;if(!o||Math.hypot(b.x-o.x,b.z-o.z)<35||surf(b.x,b.z)==='water')return false;
  if(!cartReach(o.x,o.z,b.x,b.z))return false;
  if(crew&&!crew.practice&&(crew.peers?.size||crew.recoverDrive)){
   const group=driveGroup(crew);
-  if(group){waitForDrive(group);return true;}
+  // The last finisher also reports ready before anyone gets the keys.
+  const paired=!released&&chaos.bumps()&&Array.from(crew.peers.values()).some(p=>
+   p.pos?.phase==='regroup'&&Date.now()-p.last<6500&&!isWatching(crew,p.id)&&onThisShot(crew,p.pos,p.sheet)&&
+   completedSwings(p.sheet)===completedSwings(mySheet(crew)));
+  if(group||paired){waitForDrive(group);return true;}
  }
  cartStart(o.x,o.z);return true;}
-function cartStart(ox,oz){CART.edgeGrace=0;CART.tookOver=false;CART.bumpTime=0;CART.fall=null;CART.repair=0;if(crew)for(const p of crew.peers.values())p.contactReady=false;CART.damageUntil=0;CART.riderHealth=null;
+// Build the same physical starting grid on every client. Tee coordinates
+// and ordered member ids agree even when shot directions or ping differ.
+function groupParking(ox,oz){
+ const r=crew;
+ if(!r?.online||!r.peers.size||r.practice||r.qm||!route||Math.hypot(ox-TEE.x,oz-TEE.z)>1.2)return null;
+ const ids=[r.id,...Array.from(r.peers.values()).filter(p=>sameHole(p)&&!isWatching(r,p.id)).map(p=>p.id)].sort();
+ if(ids.length<2)return null;
+ const slot=ids.indexOf(r.id),s=route.surface;
+ const entry=12-TEE.z,lead=Math.max(15,Math.min(44,TEE.z-CUP.z-18));
+ const h=Math.atan2(s.laneX(entry+lead)-TEE.x,lead);
+ const x=Math.cos(h),z=Math.sin(h);
+ const probe={h,air:false};
+ // Start abreast where there's room. At a narrow tee, stagger the second pair.
+ for(const wide of [true,false])for(const back of [.65,1.55,-.5,2.45,-2])for(const half of [1.25,1.12]){
+  let spot=null;
+  for(let i=0;i<ids.length;i++){
+   const side=wide?(i*2+1-ids.length)*half:(i%2?half:-half)+(i>=2?.72:0);
+   const behind=back+(!wide&&i>=2?4.5:0);
+   const px=TEE.x+x*side-z*behind,pz=TEE.z+z*side+x*behind;
+   // Leave room for the wheels and the first few yards of travel.
+   const clear=![0,2,4,6].some(n=>{
+    const u=px+z*n,v=pz-x*n;
+    return cartBlocked(u,v)||cartContact(probe,u,v)||
+     Math.abs(roadH(u+x*.62,v+z*.62)-roadH(u-x*.62,v-z*.62))>.27;
+   });
+   if(!clear){spot=null;break}
+   if(i===slot)spot={x:px,z:pz,h};
+  }
+  if(spot)return spot;
+ }
+ return null;
+}
+function cartStart(ox,oz){CART.edgeGrace=0;CART.tookOver=false;CART.bumpTime=CART.bumpUntil=0;CART.lastBump=null;CART.bumpDir=null;CART.fall=null;CART.repair=0;if(crew)for(const p of crew.peers.values())p.contactReady=false;CART.damageUntil=0;CART.riderHealth=null;
  const b=ball.position,C=CART;celClear();S.swingT=-1;arms.rotation.set(0,0,0);dots.visible=false;land.visible=false;if(SP.open)openSpin(false);showToast(false);
  C.green=surf(b.x,b.z)==='green';C.tx=b.x;C.tz=b.z;
  if(C.green){const L=Math.hypot(ox-b.x,oz-b.z)||1,ux=(ox-b.x)/L,uz=(oz-b.z)/L;let d=0;while(d<L&&surf(b.x+ux*d,b.z+uz*d)==='green')d+=0.5;const d2=Math.min(L,d+2);
   const tx=b.x+ux*d2,tz=b.z+uz*d2;if(!cartBlocked(tx,tz)){C.tx=tx;C.tz=tz;}else{C.tx=b.x+ux*d;C.tz=b.z+uz*d;}}
  const L=Math.hypot(C.tx-ox,C.tz-oz)||1,ux=(C.tx-ox)/L,uz=(C.tz-oz)/L,rx=-uz,rz=ux;
  let sx=ox+rx*1.9-ux*0.6,sz=oz+rz*1.9-uz*0.6;if(cartBlocked(sx,sz)){sx=ox;sz=oz;}
- C.h=Math.atan2(ux,-uz);C.air=false;C.wheel=0;C.brakeBias=0;CARTM.wheelTurn.rotation.y=0;
+ const grid=groupParking(ox,oz);
+ if(grid){sx=grid.x;sz=grid.z}
+ // Friends get a shared first route, never a steering override.
+ C.packEnd=0;
+ if(chaos.bumps()&&crew.peers.size&&route&&oz-C.tz>35){
+  const entry=12-oz,finish=12-C.tz;
+  const bridge=route.surface.bridges.find(b=>b.a>=entry&&b.a<finish-8&&b.a-entry<110);
+  C.packEnd=Math.min(finish-16,bridge?bridge.b+6:entry+74);
+ }
+ C.grid=!!grid;C.startLane=grid?sx-route.surface.driveX(12-sz):0;C.h=grid?grid.h:Math.atan2(ux,-uz);C.air=false;C.wheel=0;C.brakeBias=0;CARTM.wheelTurn.rotation.y=0;
  // Use a nearby valid parking spot when a ball stopped against a trunk.
  if(route&&cartContact(C,sx,sz)){
   let ok=false;
@@ -15579,6 +15642,7 @@ function cartStart(ox,oz){CART.edgeGrace=0;CART.tookOver=false;CART.bumpTime=0;C
  beacon.position.set(b.x,H(b.x,b.z),b.z);
  C.hunt=roughSearch(C,b);beacon.visible=!C.hunt;
  S.state='cart';cartUI(true);cartHum(true);cartReadout();
+ if(crew?.online&&!crew.bot)sendPlay();
 }
 function cartEnd(){const C=CART;if(!C.on)return;resetDriveScale();chaos.end();releaseSeats();paintRack(CARTM.rack,GP.finish);
  searchZone.mark.visible=false;C.hunt=null;C.clue="";C.slip=0;cartShade.visible=false;C.air=false;C.landed=false;$('airTime').hidden=true;C.on=false;scene.add(golfer);seatPose(false);beacon.visible=false;cartHum(false);cartUI(false);roadOff();cartClearIn();}
@@ -16139,14 +16203,19 @@ function cartStep(dt){
   const repeat=other&&other.id===C.lastBump&&C.t<C.bumpUntil;
   const first=solid&&!repeat&&C.contact!==hit&&C.t-(C.hitAt??-1)>.16;
   const closing=solid?Math.max(0,-C.v*(fn[0]*face.nx+fn[1]*face.nz)):0;
-  const impact=other?other.speed:closing;
+  // A crowded tee can give the second row a tap before the first row
+  // even gets moving. Keep the bounce, blend in full impact off the tee.
+  const rollout=other&&C.grid?THREE.MathUtils.smoothstep(Math.hypot(C.x-TEE.x,C.z-TEE.z),10,24):1;
+  const impact=other?Math.min(other.speed,12+26*rollout):closing;
   // A crash that would wreck the vehicle must stop before any slide.
-  const lethal=(typeof nightRule!=="function"||nightRule("damage"))&&impact>=9&&Math.max(8,Math.round(impact*impact*.052))>=C.health;
+  const lethal=(typeof nightRule!=="function"||nightRule("damage"))&&impact>=(other?16:9)&&Math.max(8,Math.round(impact*impact*.052))>=C.health;
   const bounce=first&&other&&impact>2&&!lethal;
   const scrape=!bounce&&solid&&!guide&&!lethal&&slideCart(C,face,travel,sg,dt,first);
   if(first&&impact>1.4){
    if(other&&impact>2){
     chaos.contact(C,other.id,impact);C.bumpPeer=other.id;C.bumpPower=impact;C.bumpTime=C.t+.32;
+    C.bumpDir=[+(-other.nx).toFixed(3),+(-other.nz).toFixed(3)];
+    C.impactPoint=[Date.now(),C.x,C.y,C.z];
     if(typeof nightImpact==='function'){nightImpact(impact);if(crew?.online)roomSend(crew,'state');}
    }
    collideCart(C,face,hit,impact,scrape||!!(bounce&&closing<av*.67));
@@ -17346,6 +17415,11 @@ let sharedAddress=false;
 // The network packet is authoritative. Keep visual motion separate from
 // contact tests, scoring, seat changes and the last known ball location.
 function recordRide(p,q,at,now){
+ // Minimum packet transit approximates the offset between device clocks.
+ if(Number.isFinite(at)){
+  const gap=now-at;
+  p.timeBase=p.timeBase==null||Math.abs(gap-p.timeBase)>3000?gap:Math.min(p.timeBase,gap);
+ }
  if(!q.driving||q.seated||q.overboard||!Number.isFinite(at)||!Number.isFinite(q.rot)){
   p.motion=null;return;
  }
@@ -17364,15 +17438,18 @@ function rideView(p,now){
  const q=p.pos,m=p.motion;
  if(!m||!q.driving||q.seated||q.overboard||!Number.isFinite(q.speed)||Math.abs(q.speed)<.3||q.bumped||q.buck>0)return q;
  const age=Math.max(0,now-p.last+m.late)*.001;
+ if(p.viewAt===now&&p.viewSample===m)return p.viewPos;
  // Coast for at most one normal update interval. Roll back any prediction
  // smoothly when a tab stalls or a driver loses connection.
  if(age>=.42)return q;
- const t=Math.min(.115,age)*(1-THREE.MathUtils.smoothstep(age,.15,.42));
+ // Bound the lead, even on a suspended tab. Allow for one-way transport
+ // and the short visual blend when carts are moving together.
+ const t=Math.min(.14,age+.046)*(1-THREE.MathUtils.smoothstep(age,.19,.42));
  const speed=THREE.MathUtils.clamp(q.speed,-11,40);
  const slip=Number.isFinite(q.slip)?THREE.MathUtils.clamp(q.slip,-.72,.72):0;
  const turn=m.yaw*t,travel=m.rot+turn*.5-slip;
  const reach=THREE.MathUtils.clamp(speed*t,-1.3,3.6);
- const v=p.viewPos??={};
+ const v=p.viewPos??={};p.viewAt=now;p.viewSample=m;
  v.x=q.x+Math.sin(travel)*reach;v.z=q.z-Math.cos(travel)*reach;
  v.rot=m.rot+turn;
  v.y=q.y+reach*(Number.isFinite(q.pitch)?THREE.MathUtils.clamp(Math.tan(q.pitch),-.37,.37):0);
@@ -17424,8 +17501,9 @@ function moveFriends(dt){
   const takeover=playing&&!driving&&d<1.8&&waiting&&!S.inspect&&!S.strokes&&S.club!==PUTTER;
   if(takeover)sharedAddress=true;
   if(!driving||pos.seated||!CART.on)p.contactReady=false;
-  else if(d>3.1)p.contactReady=true;
-  const offset=driving?(CART.on&&!p.contactReady?lane*spread:0):lane*spread;
+  else if(!pos.shield&&Math.hypot(CART.x-pos.x,CART.z-pos.z)>2.12)p.contactReady=true;
+  // In friends parties the visible chassis and the contact hull share coordinates.
+  const offset=driving?(CART.on&&!CART.grid&&!chaos.bumps()&&!p.contactReady?lane*spread:0):lane*spread;
   const down=driving?0:[.25,1.72,4.8][slot]*spread;
   const atBall=driving?0:-.85*(1-spread);
   const shownPos=driving&&!watching?rideView(p,now):pos;
@@ -17440,7 +17518,7 @@ function moveFriends(dt){
   foot.position.set(driving?-.20:0,driving?-.06:0,driving?-.28:0);
   // Smooth motion at render frequency. Snap across a teleport or a different lie.
   const snap=first||Math.hypot(x-g.position.x,z-g.position.z)>(driving?24:6);
-  const k=snap?1:1-Math.exp(-(driving?(d<14?19:12):pos.phase==='swing'?36:17)*dt);
+  const k=snap?1:1-Math.exp(-(driving?(d<14?44:15):pos.phase==='swing'?36:17)*dt);
   g.position.x+=(x-g.position.x)*k;g.position.z+=(z-g.position.z)*k;
   const ground=driving?shownPos.y+(Number.isFinite(pos.buck)?Math.min(.23,Math.max(0,pos.buck)):0):standY(g.position.x,g.position.z,ring?x:pos.x,ring?z:pos.z);
   g.position.y+=(ground-g.position.y)*k;
@@ -17537,7 +17615,7 @@ function golferLoc(){
  const round=n=>Math.round(n*1000)/1000;
  const range=crew?.practice;
  return {...(range?{games:gamePacket(),bay:crew.bay,target:RANGE.index,wind:RANGE.wind,lie:[TEE.x,0]}:cartPacket(state)),busy:['power','accuracy','swing','flight','settle'].includes(state),
-  playoff:inPlayoff()||undefined,phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch-(CART.dip||0)):0,
+  watching:liveViewPeer(crew),playoff:inPlayoff()||undefined,phase:state,style:GP.style,clubId:S.club,finish:GP.finish,windup:state==='swing'?[S.club,S.lockP,+S.swingT.toFixed(3)]:null,course:COURSE.id,hole:holeIdx,x:round(p.x),z:round(p.z),y:round(CART.on?p.y:H(p.x,p.z)),driving:CART.on,rot:CART.on?round(CART.h):+S.yaw.toFixed(4),pitch:CART.on?round(CART.pitch-(CART.dip||0)):0,
   kit:[GP.skin.color.getHex(),GP.shirt.color.getHex(),GP.pants.color.getHex(),GP.hatColor],active:!document.hidden&&!isWatching(crew)&&(!RANGE.on||!!range)};
 }
 function validLocation(p){
@@ -18013,8 +18091,9 @@ function roomUI(){
  $('pFriends').firstElementChild.textContent='Your party';
  $('pFriends').lastElementChild.textContent=count+'/4  ·  MIC '+(r.mic?'ON':'OFF');
  $('roomOpen').textContent=r.online?'PARTY '+count+'/4':r.wasOnline||r.retries?'RETRYING':'JOINING';
- for(const id of ['roomMic','quickMic']){
-  $(id).textContent=r.busy?'WAIT…':id==='roomMic'?(r.mic?'MUTE MIC':'ENABLE MIC'):(r.mic?'MIC ON':r.micPaused?'MIC PAUSED':'MIC OFF');
+ $('tvMic').hidden=!!r.qm;
+ for(const id of ['roomMic','quickMic','tvMic']){
+  if(id!=='tvMic')$(id).textContent=r.busy?'WAIT…':id==='roomMic'?(r.mic?'MUTE MIC':'ENABLE MIC'):(r.mic?'MIC ON':r.micPaused?'MIC PAUSED':'MIC OFF');
   $(id).classList.toggle('active',!!r.mic);
   $(id).classList.toggle('micPaused',!!r.micPaused&&!r.mic);
   $(id).setAttribute('aria-label',r.mic?'Mute microphone':r.micPaused?'Microphone paused. Tap to enable':'Enable microphone');
@@ -18023,7 +18102,7 @@ function roomUI(){
  }
  if(r.qm&&!box.open)qmStatus(r);
  if(!box.open)return;
- $('connection').textContent=!r.online?(r.retries||r.wasOnline?'Reconnecting automatically. Check your connection.':'Connecting to room…'):!r.peers.size?'Invite up to three friends. They can join from a phone or computer.':r.practice?(partyLead(r)?'You’re the host. Choose Games on the range to start everyone together.':partyName(r)+' picks the mini-game. You’ll join automatically.'):'Chat is loudest within 12 yd and fades to silence at 80 yd.';
+ $('connection').textContent=!r.online?(r.retries||r.wasOnline?'Reconnecting automatically. Check your connection.':'Connecting to room…'):!r.peers.size?'Invite up to three friends. They can join from a phone or computer.':r.practice?(partyLead(r)?'You’re the host. Choose Games on the range to start everyone together.':partyName(r)+' picks the mini-game. You’ll join automatically.'):'Voice fades from 12 to 80 yd. During live spectating, you and the golfer can talk across the hole.';
  if(r.qm)qmStatus(r);
  paintReady(r);
  const players=$('players'),keep=new Set();
@@ -18057,7 +18136,7 @@ function roomUI(){
  const host=r.practice?r.party?.host:r.leader;
  line(r.id,r.name,r.mic?'Mic on':r.micPaused?'Mic paused · Tap Enable mic to talk again':'Mic off');
  for(const p of r.peers.values()){
-  const d=voiceDistance(me,p.pos),where=!p.pos.active?'Away':!Number.isFinite(d)?(p.pos.course===COURSE.id?'Hole '+(p.pos.hole+1):'Other course'):Math.round(d)+' yd'+(d>=80?' · Out of range':'');
+  const d=voiceDistance(me,p.pos),where=!p.pos.active?'Away':!Number.isFinite(d)?(p.pos.course===COURSE.id?'Hole '+(p.pos.hole+1):'Other course'):Math.round(d)+' yd'+(liveVoicePair(r,p)?' · Live view':d>=80?' · Out of range':'');
   const state=p.pc?.connectionState,voice=p.muted?'Muted':p.failed||state==='failed'?'Voice unavailable':state!=='connected'?'Connecting voice…':p.on?'Mic on':'Mic off';
   const about=r.practice&&p.pos.active?stations[p.pos.target].yd+' yd · '+practiceWinds[p.pos.wind][0].toLowerCase():where;
   line(p.id,p.name,r.qm?about:about+' · '+(p.talking?'Speaking':voice),p);
@@ -18074,7 +18153,9 @@ function roomSend(r,type,fields={},to){
     data.contest=r.contest;r.contestSent=r.contest.version;r.contestTime=Date.now();
    }}else data.party=partyWire(r);
   if(r.id===r.leader)data.allowSkip=r.allowSkip;
-  data.shot=playedShot(r);}
+  // The result was sent at landing. Keep a catch-up copy for new arrivals,
+  // not a full flight path on every steering update.
+  if(!data.pos.driving||type==='hello')data.shot=playedShot(r);}
  // Serialize sends so candidates cannot overtake their offer.
  r.out=r.out.then(async()=>{
   const packet=await seal(r.key,data);
@@ -18109,13 +18190,26 @@ async function toggleRoomMic(){
   roomSend(r,'state');
  }catch(e){
   if(crew===r&&ticket===r.request){
+   if(spectator)exitViewer();
    if(!$('friends').open)$('friends').showModal();
    roomError('Mic is off. Allow microphone access for this site in your browser, then try again.');
   }
  }finally{if(ticket===r.request)r.busy=false;roomUI();}
 }
+// Camera proximity applies only to the live pair. Positions, maps, cart
+// contacts and everyone else's chat continue to use physical coordinates.
+function liveViewPeer(r){
+ const w=spectator;
+ if(!r||r.qm||!w||w.replay||w.locate||document.hidden||!sameHole(w.peer)||r.peers.get(w.peer.id)!==w.peer)return;
+ return w.peer.id;
+}
+function liveVoicePair(r,p){
+ return !r.qm&&sameHole(p)&&!document.hidden&&
+  (liveViewPeer(r)===p.id||p.pos.watching===r.id);
+}
 function updateVoice(r,p){
- const d=r.online&&Date.now()-p.last<6000?(r.nt?nightDistance(r,p):voiceDistance(golferLoc(),p.pos)):Infinity;
+ const physical=r.online&&Date.now()-p.last<6000?(r.nt?nightDistance(r,p):voiceDistance(golferLoc(),p.pos)):Infinity;
+ const d=Number.isFinite(physical)&&liveVoicePair(r,p)?0:physical;
  const volume=p.muted||!p.on?0:volumeAt(d);
  if(p.gain&&p.volume!==volume){
   p.volume=volume;p.gain.gain.setTargetAtTime(volume,SFX.ctx.currentTime,.065);
@@ -18271,8 +18365,21 @@ function handleMember(r,m){
  }
  if(m.seq<=p.seq)return;
  syncCartRule(r,m);
- if(m.pos.bumped===r.id&&p.pos?.bumped!==r.id&&m.pos.course===COURSE.id&&m.pos.hole===holeIdx){
-  receiveCartKick(CART,p,m.pos);
+ if(m.pos.bumped===r.id&&m.pos.course===COURSE.id&&m.pos.hole===holeIdx){
+  // Later position packets may arrive first. Carry the original contact
+  // point for the brief hit window and apply that impact only once.
+  const hit=m.pos.impactPoint;
+  if(!hit){
+   if(p.pos?.bumped!==r.id)receiveCartKick(CART,p,m.pos);
+  }else if(Array.isArray(hit)&&hit.length===4&&hit.every(Number.isFinite)){
+   const [stamp,x,y,z]=hit,age=m.at-stamp;
+   const transit=Date.now()-m.at-(p.timeBase??0);
+   if(stamp!==p.lastImpact&&age>=0&&age<=400&&age+transit<540&&
+      Math.hypot(m.pos.x-x,m.pos.z-z)<=.55+.045*age&&Math.abs(m.pos.y-y)<2){
+    p.lastImpact=stamp;
+    receiveCartKick(CART,p,{...m.pos,x,y,z});
+   }
+  }
  }
  if(m.t==='hello'||m.t==='state')p.ready=m.ready===true;
  p.seq=m.seq;p.pos=m.pos;p.last=Date.now();recordRide(p,m.pos,m.at,p.last);p.on=m.mic===true;if(!r.practice&&!nightHear(r,p,m))return;if(r.contest&&m.contest&&p.id===r.leader&&m.nt?.round===r.nt.round)receiveContest(r,m.contest);memberUpdate(r,p,m);if(!r.practice&&!isWatching(r)&&!isWatching(r,p.id))updatePair(r,p);
@@ -18673,8 +18780,8 @@ async function enterRoom(qm){
    }
    if(r.online&&r.peers.size&&!r.practice&&((CART.on&&!CART.passenger)||S.state==='aim'||S.state==='swing')){
     // Send changed transforms between the room heartbeats, never extra flight traces.
-    const near=CART.on&&[...r.peers.values()].some(p=>p.pos.driving&&sameHole(p)&&Math.hypot(p.pos.x-CART.x,p.pos.z-CART.z)<24);
-    if(Date.now()-r.last>(near?52:94)){
+    const near=CART.on&&[...r.peers.values()].some(p=>p.pos.driving&&sameHole(p)&&Math.hypot(p.pos.x-CART.x,p.pos.z-CART.z)<35);
+    if(Date.now()-r.last>(near?48:94)){
      const key=JSON.stringify(golferLoc());
      if(r.previous!==key){r.last=Date.now();r.previous=key;roomSend(r,'state');}
     }
@@ -18798,7 +18905,7 @@ function initFriends(){
  $('stayMatch').onclick=()=>$('leavePrompt').close();
  $('confirmLeave').onclick=leaveToMain;
  $('joinRoom').onclick=()=>enterRoom();
- $('roomMic').onclick=$('quickMic').onclick=toggleRoomMic;
+ $('roomMic').onclick=$('quickMic').onclick=$('tvMic').onclick=toggleRoomMic;
  $('copyRoom').onclick=()=>shareParty(false);
  $('nativeInvite').onclick=()=>shareParty(true);
  window.addEventListener('keydown',e=>{if($('follow').open)viewerKeys(e);if(box.open&&e.target===nick)return;if(box.open||$('match').open||$('follow').open||$('leavePrompt').open)e.stopImmediatePropagation();},{capture:true});
@@ -19126,21 +19233,23 @@ function driveGroup(r){
  for(const p of r.peers.values()){
   if(now-p.last>6500||isWatching(r,p.id)||!onThisShot(r,p.pos,p.sheet))continue;
   total++;
-  if(completedSwings(p.sheet)>=turn)ready++;
+  // The last golfer is still seeing the landing during settle. Their
+  // next cart/regroup/aim packet releases the rest of the group.
+  if(completedSwings(p.sheet)>=turn&&p.pos.phase!=='settle')ready++;
  }
  return ready===total?null:{ready,total};
 }
 function drawDriveWait(group){
  const panel=$('driveWait');
  if(!group){panel.hidden=true;document.body.classList.remove('regroup');return;}
- const p=group.rejoining?null:nextGolfer(crew)?.peer;
- const key=group.rejoining?'offline':JSON.stringify([group.ready,group.total,p?.name]);
+ const p=group.rejoining||group.count?null:nextGolfer(crew)?.peer;
+ const key=group.rejoining?'offline':JSON.stringify([group.ready,group.total,p?.name,group.count]);
  if(!panel.hidden&&panel.dataset.group===key)return;
  panel.dataset.group=key;
  const button=$('driveWatch');
  panel.hidden=false;document.body.classList.add('regroup');
- $('driveCount').textContent=group.rejoining?'Reconnecting to party':group.ready+' of '+group.total+' ready';
- $('driveNote').textContent=group.rejoining?'Checking the group…':'Carts unlock when the last ball stops';
+ $('driveCount').textContent=group.count?'Drive in '+group.count:group.rejoining?'Reconnecting to party':group.ready+' of '+group.total+' ready';
+ $('driveNote').textContent=group.count?'Everyone ready':group.rejoining?'Checking the group…':'Carts unlock when the last ball stops';
  button.hidden=!p;
  if(p){
   $('driveName').textContent=p.name;
@@ -19149,17 +19258,45 @@ function drawDriveWait(group){
 }
 function waitForDrive(group){
  S.state='regroup';
+ crew.cartReady=Date.now();crew.rollAt=0;
  cartClearIn();
- drawDriveWait(group);
+ drawDriveWait(group||{count:2});
  sendPlay();
+}
+// Everyone derives one departure from the last ready driver's original
+// timestamp. Resends never restart it. A departing or legacy peer cannot
+// hold a group hostage with an old packet or an unbounded clock offset.
+function holdForCarts(r){
+ if(!r?.cartReady||!chaos.bumps())return false;
+ const now=Date.now();
+ if(!r.rollAt){
+  let latest=r.cartReady,others=0;
+  const turn=completedSwings(mySheet(r));
+  for(const p of r.peers.values()){
+   if(now-p.last>6500||isWatching(r,p.id)||!onThisShot(r,p.pos,p.sheet)||completedSwings(p.sheet)!==turn)continue;
+   if(p.pos.driving)return false;
+   if(p.pos.phase!=='regroup'||!Number.isSafeInteger(p.pos.readyAt))continue;
+   const offset=Math.abs(p.timeBase)>225?p.timeBase-55:0;
+   latest=Math.max(latest,Math.min(p.last,p.pos.readyAt+offset));
+   others++;
+  }
+  if(!others)return false;
+  r.rollAt=latest+1600;
+ }
+ const left=r.rollAt-now;
+ if(left<=0||left>1650)return false;
+ drawDriveWait({count:Math.ceil(left/1000)});
+ return true;
 }
 function checkDeparture(){
  const group=driveGroup(crew);
- if(group)return;
+ if(group){if(crew)crew.rollAt=0;drawDriveWait(group);return}
+ if(holdForCarts(crew))return;
+ if(crew){crew.cartReady=crew.rollAt=0;crew.followGroup=null;}
+ if(spectator)stopWatching();
  drawDriveWait(null);
  cartClearIn();
- if(!cartTry())setupLie(ball.position.x,ball.position.z,false);
- sendPlay();
+ if(!cartTry(true)){setupLie(ball.position.x,ball.position.z,false);sendPlay()}
 }
 function watchNextDrive(){
  if(S.state==='regroup'&&!spectator)followAfterShot();
@@ -19520,6 +19657,15 @@ function spectatorView(w,dt,x,y,z,lookX,lookY,lookZ,rate){
 
 // Open the camera before impact and hand off to the existing ball trace
 // when actual shot samples arrive. Only the remote ball's current lie is used.
+function syncViewVoice(){
+ const r=crew;
+ if(!r||r.qm||!r.online)return;
+ const id=liveViewPeer(r);
+ if(r.viewVoice===id)return;
+ r.viewVoice=id;
+ for(const p of r.peers.values())updateVoice(r,p);
+ roomSend(r,'state');
+}
 function watchTurn(p,locate=false){
  if(!p||grab||!sameHole(p))return;
  if(p.flight?.hole===holeIdx&&!p.flight.end){watchShot(p);return;}
@@ -19533,7 +19679,7 @@ function watchTurn(p,locate=false){
  $('tvMode').textContent=inPlayoff()?'PLAYOFF  /  ONE SHOT':crew.practice?'LIVE  /  '+practiceCaption(p.pos):'LIVE  /  '+(crew.mix?roundTitle().toUpperCase()+'  ·  '+(scoreIndex()+1)+'/'+scoreHoles().length:'HOLE '+(holeIdx+1));
  $('tvName').textContent=p.name;
  $('tvLine').style.width='0%';$('tvData').textContent='Setting up';
- if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');
+ if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');syncViewVoice();
 }
 // Use the actual spectator lens, including manual orbit and zoom.
 // The ball mesh is a sibling of the avatar, so the lie remains visible.
@@ -19609,13 +19755,13 @@ function watchShot(p){
  if(!inPlayoff()&&S.state==='aim'&&S.strokes&&!crew.practice&&!f.end)$('tvDone').textContent='LINE UP SHOT';
  $('tvMode').textContent=inPlayoff()?'PLAYOFF  /  CLOSEST TO PIN':(f.end?'REPLAY':'LIVE')+'  /  '+(crew.practice?practiceCaption(f):(crew.mix?roundTitle().toUpperCase()+'  ·  '+(scoreIndex()+1)+'/'+scoreHoles().length:'HOLE '+(holeIdx+1))+'  ·  SHOT '+f.no);
  $('tvName').textContent=p.name+'  ·  '+CLUBS[f.club].name;
- if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');
+ if(!$('follow').open)$('follow').showModal();document.body.classList.add('watching');syncViewVoice();
 }
 function stopWatching(){
  if(!spectator)return;
  crowd.endApproach();
  $('tvDone').textContent='BACK TO PLAY';
- resetViewer();$('follow').classList.remove('orbiting');spectator=null;document.body.classList.remove('watching');if($('follow').open)$('follow').close();
+ resetViewer();$('follow').classList.remove('orbiting');spectator=null;document.body.classList.remove('watching');if($('follow').open)$('follow').close();syncViewVoice();
  drawKey='';
 }
 // Sweep the sightline after camera smoothing. Sliding toward the ball along
@@ -20388,11 +20534,13 @@ function ballInfo(p){
 function cartPacket(state){
  const b=ball.position,pair=crew?.pair,travel=crew?.taxi;
  const waiting=['swing','flight','done'].includes(state)||state==='settle'&&S.pending!=='rest';
- return {lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
+ return {readyAt:state==='regroup'?crew?.cartReady:undefined,lie:waiting?null:[+b.x.toFixed(3),+b.z.toFixed(3)],partner:pair?.id,lead:pair?.host,ticket:pair?.key,
   trip:travel?.n,drop:travel?.drop,boarding:CART.on?S.strokes:null,seated:CART.passenger?pair?.id:null,
   shield:CART.on&&chaos.protectedCart(CART),
   bumped:CART.on&&CART.bumpTime>CART.t?CART.bumpPeer:null,
-  buck:CART.on&&CART.buck?+CART.buck.toFixed(3):0,bumpPower:CART.on&&CART.bumpTime>CART.t?Math.round(CART.bumpPower):undefined,
+  bumpDir:CART.on&&CART.bumpTime>CART.t?CART.bumpDir:undefined,
+  impactPoint:CART.on&&CART.bumpTime>CART.t?CART.impactPoint:undefined,
+  buck:CART.on&&CART.buck?+CART.buck.toFixed(3):0,bumpPower:CART.on&&CART.bumpTime>CART.t?CART.bumpPower:undefined,
   speed:CART.on?+CART.v.toFixed(2):0,slip:CART.on?+(CART.slip||0).toFixed(3):0,overboard:!!CART.fall,fallKind:CART.fall?.kind,
   health:CART.on&&!CART.passenger?CART.health:null,scars:CART.on&&!CART.passenger?CART.scars||0:0,
   bank:CART.on?+(CART.roll+(CART.rock||0)).toFixed(3):0};
@@ -20636,7 +20784,12 @@ function roadUpdate(c){
   f=q;
  }
  c.nextFork=f;
- if(!f){btn.hidden=true;driveArrows.visible=false;return;}
+ const pack=chaos.bumps()&&d<c.packEnd-3&&[...crew.peers.values()].some(p=>sameHole(p)&&p.pos.driving&&!p.pos.seated&&!p.pos.overboard);
+ if(!f){
+  btn.hidden=true;
+  if(pack)markRoad(c,s,d,end,null);else driveArrows.visible=false;
+  return;
+ }
  const fork=c.fork===f?f:null,alt=f.kind?'Ridge':'Shortcut',base=f.kind?'Fairway':'Main bridge';
  const dir=f.x<0?'left':'right';
  const label=fork?base:alt;
@@ -20648,15 +20801,22 @@ function roadUpdate(c){
   btn.setAttribute('aria-label',btn.title);
   btn.classList.toggle('alternate',!!fork);
  }
- if(!fork||d>f.b+4){driveArrows.visible=false;return;}
+ if(fork&&d<=f.b+4)markRoad(c,s,d,end,fork);
+ else if(pack)markRoad(c,s,d,end,null);
+ else driveArrows.visible=false;
+}
+function markRoad(c,s,d,end,f){
  if(driveArrows.visible&&c.t-c.markAt<.055)return;
  c.markAt=c.t;
  let count=0;
  const at=t=>s.laneX(t,f);
- for(let t=f.a-35;t<=f.b+5;t+=5){
+ // Reuse the fork's instanced arrows. Show a few local markers and
+ // leave the final approach, rough search, and alternate routes alone.
+ const from=f?f.a-35:Math.ceil((d+3)/7)*7,to=f?f.b+5:Math.min(c.packEnd,d+42);
+ for(let t=from;t<=to;t+=f?5:7){
   if(t<d+2.2||t>d+83||t>=end-8)continue;
   const x=at(t),z=12-t,y=roadH(x,z);
-  if(cartBlocked(x,z)||s.solid(x,z,y,y+2,.5))continue;
+  if(cartBlocked(x,z)||s.solid(x,z,y,y+2,.5)||!f&&Math.abs(c.x-x)>24)continue;
   const a=Math.atan2(at(t+.5)-at(t-.5),1);
   for(const side of [-1,1]){
    const angle=a+side*.77;
@@ -20667,7 +20827,7 @@ function roadUpdate(c){
    laneMarker.rotation.set(Math.atan2(dy,.84),-angle,0,'YXZ');
    laneMarker.scale.set(.17,.026,Math.hypot(.98,dy));laneMarker.updateMatrix();
    driveArrows.setMatrixAt(count,laneMarker.matrix);
-   driveArrows.setColorAt(count++,C(f.kind?0xffd464:0x64fff0));
+   driveArrows.setColorAt(count++,C(!f?0xffe2a1:f.kind?0xffd464:0x64fff0));
   }
  }
  driveArrows.count=count;driveArrows.visible=count>0;
@@ -20681,7 +20841,10 @@ function roadUpdate(c){
 // notices, never commands to change another player's golf score.
 const chaos=(()=>{
  const feed=$('ccFeed'),hint=$('ccHint'),film=$('ccFilm'),sw=$('createChaos');
- const enabled=()=>!!crew?.nt&&!crew.practice&&nightRule('chaos');
+ // Friends can bump in either mode. Only the host's Chaos setting
+ // enables scoring, hazard events, KO credit and replay recording.
+ const bumps=()=>!!crew?.nt&&!crew.practice&&!crew.qm;
+ const enabled=()=>bumps()&&nightRule('chaos');
  const penalties=()=>!crew||enabled();
  // Use the room clock while driving. Shot and spectator playback keep
  // their own time base when there is no cart in control.
@@ -20691,10 +20854,10 @@ const chaos=(()=>{
   if(spin&&clock!=null)spin.rotor.rotation.z=clock%spin.period*Math.PI*2/spin.period;
  }
  const motionTime=fallback=>clock!=null&&CART.on?clock:fallback;
- const protectedCart=c=>enabled()&&(c.t<c.ccUntil||!!c.fall||!!c.repair);
+ const protectedCart=c=>bumps()&&(c.t<c.ccUntil||!!c.fall||!!c.repair);
  function toggle(on){
   sw.setAttribute('aria-checked',String(on));sw.querySelector('b').textContent=on?'ON':'OFF';
-  sw.querySelector('small').textContent=on?'Bump rivals. Watch for hazards. +1 per wreck.':'Peaceful rides. No cart penalties.';
+  sw.querySelector('small').textContent=on?'Bumps and hazards. +1 stroke per wreck.':'Bumps on. No cart penalties.';
  }
  sw.onclick=()=>toggle(sw.getAttribute('aria-checked')!=='true');
  const labels={traffic:'Hit by traffic',train:'Train crossing',mill:'Windmill strike',pit:'Excavation',roof:'Off the roof',lava:'Into the lava',rapids:'Swept away',rock:'Off the ridge',water:'In water',cliff:'Off cliff',bridge:'Off bridge',boundary:'Out of bounds',wreck:'Cart wrecked'};
@@ -20716,7 +20879,59 @@ const chaos=(()=>{
   'highroller:5':['Launch pad',125,'jump'],
   'magnoliapines:4':['Whitewater run',96,'rapids']
  };
+ // Friends' driving routes, independent of scoring. Each entry is a
+ // surveyed, clear section of the cart line. Keep the golf surface intact.
+ const runs={
+  'countryclub:4':['Rolling bank · right','rise',58,1],
+  'countryclub:17':['Narrow Margin · creek crossing','creek',106,-1,true],
+  'coralcliffs:1':['Ocean cut · keep left','ledge',90,1],
+  'coralcliffs:3':['Split rock pass','ledge',66,-1,true],
+  'coralcliffs:5':['Banyan crest · left','rise',74,-1],
+  'magnoliapines:3':['Pine creek · keep right','creek',98,-1],
+  'magnoliapines:6':['Stream bend · keep left','creek',74,1],
+  'magnoliapines:13':['Cathedral crest · right','rise',82,1],
+  'magnoliapines:18':['Last rise · left','rise',146,-1],
+  'concretejungle:4':['Road works · keep right','cut',122,-1],
+  'concretejungle:9':['Canal bend · keep left','creek',82,1],
+  'unfairgrounds:5':['Split Decision · rock pass','ledge',90,1,true],
+  'afterhours:4':['Moonrise · right','rise',74,1]
+ };
+ function run(){
+  if(!route||!bumps()||route.base.elbow)return;
+  return runs[COURSE.id+':'+(holeIdx+1)];
+ }
  function current(){return tracks[COURSE.id+':'+(holeIdx+1)]}
+ // A short rolling shoulder off the main line. The steeper back slope
+ // gives fast carts air through suspension and gravity alone.
+ function rise(x,d){
+  const u=d-zone.mid;
+  if(u<=-18||u>=13)return 0;
+  const w=Math.abs(x-zone.axis);
+  return 1.8*smooth(1-u/(u<0?-18:13))*smooth((6.2-w)/4.6);
+ }
+ // Stagger the two sides of a pass. Keep a two-cart corridor with a
+ // wider exit and leave the outside line open for deliberate overtakes.
+ function edge(d,side){
+  const t=(d-zone.mid+(side===zone.side?3:-3))/21;
+  if(Math.abs(t)>=1)return null;
+  const reach=(1-t*t)**2;
+  const gap=(zone.pair?3.28:3.7)+2.1*(1-reach);
+  const road=route.surface,x=road.driveX(d)+side*gap;
+  // Stay inside the treeline even on a bend, and taper the cut as the
+  // verge changes width. Use these same limits for the mesh and the fall.
+  const room=road.halfWidth(d,side)-side*(x-road.center(d))-.5;
+  return [x,Math.min(zone.pair?4.8:6.1,Math.max(1.85,room))*reach];
+ }
+ function offRoad(x,d){
+  if(!zone?.sides)return false;
+  for(const side of zone.sides){
+   const e=edge(d,side);
+   if(!e)continue;
+   const over=side*(x-e[0]);
+   if(over>.32&&over<e[1]-.32)return true;
+  }
+  return false;
+ }
  function contact(c,id,speed){
   if(enabled()&&!protectedCart(c)&&!c.passenger&&speed>2&&id!==crew.id&&crew.peers.has(id))
    c.ccHit={id,until:c.t+3.4};
@@ -20755,14 +20970,19 @@ const chaos=(()=>{
  }
  function respawn(c){
   c.ccCharged=false;c.ccHit=null;c.ccSafe=null;c.ccTrail=[];c.ccHigh=false;c.spin=c.recoil=null;
-  if(!enabled())return;
+  if(!bumps())return;
   c.ccNext=0;
-  c.ccUntil=c.t+3;c.edgeGrace=c.ccUntil;c.bumpTime=c.bumpUntil=0;
+  c.ccUntil=c.t+(enabled()?3:1.25);c.edgeGrace=c.ccUntil;c.bumpTime=c.bumpUntil=0;
   for(const p of crew.peers.values())p.contactReady=false;
  }
  function start(c){
   c.ccCharged=false;c.ccHit=null;c.ccSafe=null;c.ccTrail=[];c.ccUntil=0;c.ccHigh=false;c.ccNext=0;c.ccOrigin={x:c.x,z:c.z};
-  if(enabled()){tick();prepare();c.ccSafe={x:c.x,z:c.z,h:c.h}}
+  if(enabled()||run()){
+   tick();prepare();c.ccSafe={x:c.x,z:c.z,h:c.h};c.ccTee=c.ccOrigin;
+   if(zone?.run&&c.packEnd&&zone.mid>12-c.z&&zone.mid-(12-c.z)<155){
+    c.packEnd=Math.max(c.packEnd,Math.min(12-c.tz-16,zone.mid+28));
+   }
+  }
  }
  // Small local ring of actual game frames. Never record audio or transmit images.
  function clearFilm(){
@@ -20804,7 +21024,12 @@ const chaos=(()=>{
   }
   if(zone?.cuts){
    const {pos,verts}=zone.cuts;
-   for(const [i,y] of verts)pos.setY(i,y);
+   const normals=zone.cuts.normals;
+   for(const [i,y,nx,ny,nz] of verts){
+    pos.setY(i,y);
+    if(normals)normals.setXYZ(i,nx,ny,nz);
+   }
+   if(normals)normals.needsUpdate=true;
    pos.needsUpdate=true;
   }
   if(group){
@@ -20836,6 +21061,7 @@ const chaos=(()=>{
  function deck(x,z){
   if(!zone||!CART.on)return;
   const d=12-z;
+  if(zone.type==='rise')return H(x,z)+rise(x,d);
   if(causeway(x,z))return islandH(d);
   if(zone.type==='roof'&&d>122&&d<222&&Math.abs(x-X(d)-7)<3.3)return H(x,z)+garage(d);
  }
@@ -20882,15 +21108,18 @@ const chaos=(()=>{
   return true;
  }
  function step(c,dt){
-  if(!enabled()||c.passenger||protectedCart(c))return false;
+  if(c.passenger||protectedCart(c)||!(enabled()||zone?.sides&&bumps()))return false;
   const {x,z,y}=c,d=12-z,u=x-X(d),k=zone?.type;
   const dir=Math.sign(c.v)||1,fx=Math.sin(c.h)*dir,fz=-Math.cos(c.h)*dir;
-  const b=band(k,d),inside=b&&Math.abs(u-b[0])<=b[1];
+  const b=band(k,d),across=offRoad(x,d),inside=across||b&&Math.abs(u-b[0])<=b[1];
   const height=inside||k==='train'||k==='roof'?y-H(x,z):0;
   // Side routes stay optional. Never punish a cart for spawning over a
   // feature at the previous lie, or for parking next to the ball.
   if(c.ccOrigin&&Math.hypot(x-c.ccOrigin.x,z-c.ccOrigin.z)>3)c.ccOrigin=null;
-  const nearLie=Math.hypot(x-c.tx,z-c.tz)<4||!!c.ccOrigin;
+  // Leave enough room to park on the lip or pull out from a ball that
+  // landed where a cart-only cut appears.
+  const nearLie=Math.hypot(x-c.tx,z-c.tz)<(zone?.sides?8:4)||!!c.ccOrigin||
+   (zone?.sides&&c.ccTee&&Math.hypot(x-c.ccTee.x,z-c.ccTee.z)<8);
   if(!nearLie){
    if(k==='mill'&&blade(x,y,z))return fall(c,k,Math.sign(x-spin.rotor.position.x)||1,0);
    if(k==='train'&&Math.abs(d-161)<2.4&&height<3.9){
@@ -20903,6 +21132,17 @@ const chaos=(()=>{
     else c.ccHigh=false;
    }
    if(inside&&height<.68&&!c.air){
+    if(across){
+     const kind=k==='ledge'?'rock':k==='cut'?'pit':'water';
+     if(!fall(c,kind,fx,fz))return false;
+     // Return to the last clean section even without stroke penalties.
+     const back=c.tz<c.z?1:-1,spot=d-back*5;
+     const safe={x:route.surface.driveX(spot),z:12-spot,h:back>0?0:Math.PI};
+     if(!cartBlocked(safe.x,safe.z)&&!cartContact(c,safe.x,safe.z))c.fall.safe=safe;
+     else if(c.ccSafe)c.fall.safe={...c.ccSafe};
+     c.fall.pace=Math.min(c.fall.pace,1.9);
+     return true;
+    }
     if(k==='rapids'){
      const depth=b[1]-Math.abs(u-b[0]);
      if(depth<1.32){
@@ -20913,7 +21153,7 @@ const chaos=(()=>{
     }else if(k==='pit'||k==='rock'||k==='lava')return fall(c,k,fx,fz);
     else return fall(c,'water',fx,fz);
    }
-   if(route.surface.traffic?.vehicle(x,z,y-.08,y+2.06,.76,motionTime(S.t)))return strike(c,'traffic');
+   if(enabled()&&route.surface.traffic?.vehicle(x,z,y-.08,y+2.06,.76,motionTime(S.t)))return strike(c,'traffic');
   }
   if(c.t>=c.ccNext&&!c.air&&!inside&&!cartBlocked(x,z)&&!cartContact(c,x,z)&&
     !(k==='train'&&Math.abs(d-161)<7)&&!(k==='mill'&&Math.abs(d-108)<6)&&!c.ccHigh){
@@ -20927,13 +21167,13 @@ const chaos=(()=>{
   if(activeRoute===route)return;
   dispose();activeRoute=route;tick();
   const traffic=route.surface.traffic;
-  if(traffic){
+  if(traffic&&enabled()){
    savedTraffic={traffic,delay:traffic.delay,hold:traffic.hold};
    traffic.delay=[0,0];traffic.hold=[false,false];
   }
-  const item=current();if(!item)return;
-  const [title,mid,type]=item;
-  zone={title,mid,type};group=new THREE.Group();group.name='Cart Chaos · '+title;scene.add(group);
+  const road=run(),item=road||(enabled()&&current());if(!item)return;
+  const [title,type,mid,side,pair]=road||[item[0],item[2],item[1]];
+  zone={title,mid,type,side,pair,run:!!road};group=new THREE.Group();group.name='Cart Chaos · '+title;scene.add(group);
   const cube=new THREE.BoxGeometry(),lit=new THREE.MeshLambertMaterial(),bright=new THREE.MeshBasicMaterial();
   const batches=new Map(),dummy=new THREE.Object3D(),color=new THREE.Color();
   function block(x,y,z,w,h,l,tint,rz=0,glow=false,parent=group,rx=0){
@@ -20971,7 +21211,97 @@ const chaos=(()=>{
     strip(a,b,(d,v)=>{const x=at(d)+side*(w/2-.3+.12*v);return [x,y(d,x)+.028]},[0xffd369,0xffd369],true);
    }
   }
-  if(type==='mill'){
+  if(road){
+   const s=route.surface,pos=terrNear.geometry.attributes.position,verts=[];
+   zone.cuts={pos,verts};
+   // Touch only the affected rows, and restore exact values at cart end.
+   const {widthSegments:n,heightSegments:m,height}=terrNear.geometry.parameters;
+   const row=d=>(12-d-NB.z0)*m/height;
+   const start=Math.max(0,Math.floor(row(mid+25)))*(n+1);
+   const end=Math.min(m+1,Math.ceil(row(mid-25))+1)*(n+1);
+   if(type==='rise'){
+    zone.axis=s.driveX(mid)+side*5.4;
+    const normals=zone.cuts.normals=terrNear.geometry.attributes.normal;
+    const normal=new THREE.Vector3();
+    for(let i=start;i<end;i++){
+     const x=pos.getX(i),d=12-pos.getZ(i),lift=rise(x,d);
+     if(!lift)continue;
+     const y=pos.getY(i),nx=normals.getX(i),ny=normals.getY(i),nz=normals.getZ(i);
+     verts.push([i,y,nx,ny,nz]);pos.setY(i,y+lift);
+     normal.set(nx+ny*(rise(x-.5,d)-rise(x+.5,d)),ny,nz+ny*(rise(x,d+.5)-rise(x,d-.5))).normalize();
+     normals.setXYZ(i,normal.x,normal.y,normal.z);
+    }
+    normals.needsUpdate=true;
+    // Small trail blazes mark the optional line across the grassy crest.
+    for(const dir of [-1,1]){
+     for(const d of [mid-15,mid-7,mid]){
+      const x=zone.axis+dir*2.8;
+      post(x,d,.74,roadH(x,12-d));
+     }
+     strip(mid-16,mid+2,(d,v)=>{
+      const x=zone.axis+dir*(2.3+v*.11);
+      return [x,roadH(x,12-d)+.095];
+     },[0xffd367,0xffeeac],true);
+    }
+   }else{
+    const wet=type==='creek',depth=wet?.73:type==='cut'?3.6:5.2;
+    const paint=wet?[0x837c4d,0x96cfc1,0x378d99,0x1c647c,0x286f83,0x81bfbb,0x857e51]:
+     type==='cut'?[0x797474,0x615646,0x453d35,0x24212a,0x383235,0x6c5d54,0x797474]:
+     [0x977e57,0xad8e6f,0x736051,0x433e3d,0x272837,0x514139,0x7b6349,0xad9260];
+    zone.sides=pair?[side,-side]:[side];
+    for(const dir of zone.sides){
+     const center=mid+(dir===side?-3:3),a=center-21,b=center+21;
+     for(let j=start;j<end;j+=n+1){
+      const e=edge(12-pos.getZ(j),dir);
+      if(!e)continue;
+      for(let i=j;i<=j+n;i++){
+       const dx=(pos.getX(i)-e[0])*dir,inside=Math.min(dx,e[1]-dx);
+       if(inside<=0)continue;
+       const y=pos.getY(i);verts.push([i,y]);pos.setY(i,y-(depth+.8)*smooth(inside/1.52));
+      }
+     }
+     const palette=Array.from({length:21},(_,i)=>paint[Math.round((paint.length-1)*i/20)]);
+     const channel=(d,v)=>{
+      const [x0,w]=edge(d,dir),x=x0+dir*w*v;
+      const rim=H(x,12-d),low=Math.min(H(x0,12-d),H(x0+w*dir,12-d));
+      const fade=smooth(w*Math.min(v,1-v)/(wet?.92:1.72));
+      const bottom=wet?Math.max(rim-.78,low-.36):rim-depth+.28*Math.sin(2*d+v*12);
+      return [x,rim+.095+(bottom-rim)*fade];
+     };
+     strip(a+.02,b-.02,channel,palette);
+     // Broken strata on the cut face and glints on the stream bed.
+     for(let k=0;k<47;k++){
+      const d=center-17+k*.73,[x0,w]=edge(d,dir);
+      if(w<1.7)continue;
+      if(wet){
+       const [x,y]=channel(d,.31+.38*((k*.617)%1));
+       block(x,y+.05,12-d,.08+(k%4)*.07,.032,.14+(k%3)*.19,k%3?0x69acb6:0xb6ded3,0,true);
+      }else{
+       const sign=k%2?1:-1;
+       const x=x0+dir*(sign>0?w-.51:.51);
+       const y=H(x,12-d),cut=type==='cut',height=Math.min(depth,.81*w);
+       block(x,y-height*.54-.11,12-d,.61+.24*Math.sin(k),height,1.55,
+        cut?(k%3?0x66574a:0x866e55):[0x82634b,0xa28969,0x6d5241,0x886f5b][k%4],
+        dir*sign*(cut?.06:.19+.08*Math.sin(d)));
+       if(cut&&k%4===0){
+        block(x,y+.06,12-d,.35,.13,.37,0x252932);
+        block(x,y+.32,12-d,.21,.48,.21,0xef651b);
+        block(x,y+.4,12-d,.22,.11,.22,0xffedce);
+       }
+      }
+     }
+     strip(a+2,b-2,(d,v)=>{
+      const x=edge(d,dir)[0]-dir*(.24+.13*v);
+      return [x,H(x,12-d)+.09];
+     },[0xffc14a,0xffecad],true);
+     for(let d=a+4;d<b-2;d+=6){
+      const x=edge(d,dir)[0]-.07*dir;
+      post(x,d,.83);
+     }
+    }
+   }
+   pos.needsUpdate=true;
+  }else if(type==='mill'){
    const feature=route.surface.features.find(f=>f.rotor),r=feature?.rotor;
    if(r){
     spin={rotor:r,sy:r.scale.y,sx:r.scale.x,period:feature.period};
@@ -21117,7 +21447,7 @@ const chaos=(()=>{
  }
  function update(){
   if(!feed.hidden&&performance.now()>toastEnd)feed.hidden=true;
-  if(!CART.on||!enabled()||!route){
+  if(!CART.on||!route||!(enabled()||run())){
    if(activeRoute)dispose();
    hint.hidden=true;return;
   }
@@ -21137,11 +21467,11 @@ const chaos=(()=>{
    if(train&&((zone.mid-12+c.z)*(c.tz<c.z?1:-1)<-3)){msg=''}
    else if(lights?.visible){msg='Train approaching · brake';alert=1}
    else if(train)msg='Crossing clear';
-  }else if(c.t<2.6)msg='Cart Chaos · +1 per wreck';
+  }else if(enabled()&&c.t<2.6)msg='Cart Chaos · +1 per wreck';
   hint.hidden=!msg||!c.on||!feed.hidden||!!c.fall||!!c.repair||!!menuView;
   if(!hint.hidden&&hint.textContent!==msg){hint.textContent=msg;hint.dataset.alert=String(alert)}
  }
- return {enabled,end,tick,motionTime,wall,penalties,protectedCart,label,wet,stop,charge,contact,hear,respawn,start,reset,toggle,step,strike,deck,causeway,update,capture};
+ return {enabled,bumps,end,tick,motionTime,wall,penalties,protectedCart,label,wet,stop,charge,contact,hear,respawn,start,reset,toggle,step,strike,deck,causeway,update,capture};
 })();
 
 const ntRules={
@@ -21191,7 +21521,7 @@ function nightLeave(r){
 function nightLobby(r){
  $('ntPanel').hidden=!r?.nt;if(!r?.nt)return;
  const n=r.nt;
- $('ntSummary').textContent=[golfLevels[n.options.difficulty].name,nightRule('chaos')?'Cart Chaos on':'Cart Chaos off',nightRule('back')?'Back Off':'',nightRule('pressure')?'Pressure putts':'',nightRule('gimme')?nightRule('gimme')+' ft gimmes':'',ntRules.sky[1][n.options.sky]+' weather'].filter(Boolean).join(' · ');
+ $('ntSummary').textContent=[golfLevels[n.options.difficulty].name,r.qm?'Ranked':nightRule('chaos')?'Cart Chaos · +1 per wreck':'Bumps on · No cart penalties',nightRule('back')?'Back Off':'',nightRule('pressure')?'Pressure putts':'',nightRule('gimme')?nightRule('gimme')+' ft gimmes':'',ntRules.sky[1][n.options.sky]+' weather'].filter(Boolean).join(' · ');
  $('ntClub').disabled=!!(S.strokes||CART.on||S.state==='done');
  if($('ntSetup').open){
   const editable=!r.qm&&!r.po&&nightHost(r)&&!S.strokes&&['menu','aim'].includes(S.state)&&!Array.from(r.peers.values()).some(p=>p.sheet?.now||p.pos?.busy);
