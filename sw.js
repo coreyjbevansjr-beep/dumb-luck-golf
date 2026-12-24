@@ -1,9 +1,9 @@
 /* Dumb Luck Golf service worker - offline shell, never cache Supabase */
-const CACHE = 'dlg-golf-v321-shared-tee';
+const CACHE = 'dlg-golf-v322-grid-start';
 // v8.20+: include the exact ?v= URLs index.html requests (cache-first lookups match the full URL incl. query)
 const PRECACHE = [
   './', './classic.html', './3d-test.html', './3d.html',
-  './manifest.webmanifest?v=89', './install.js?v=tee321a', './clubhouse.css?v=1', './polish.css?v=1',
+  './manifest.webmanifest?v=89', './install.js?v=grid322a', './clubhouse.css?v=1', './polish.css?v=1',
   './sunday.css?v=2', './round-menu.css?v=d1fe4dc', './links-vignette.svg?v=1',
   './scorecards/afterhours.svg?v=d1fe4dc',
   './scorecards/concretejungle.svg?v=d1fe4dc',
