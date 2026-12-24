@@ -1,9 +1,9 @@
 /* Dumb Luck Golf service worker - offline shell, never cache Supabase */
-const CACHE = 'dlg-golf-v318-playoff';
+const CACHE = 'dlg-golf-v319-quick-match';
 // v8.20+: include the exact ?v= URLs index.html requests (cache-first lookups match the full URL incl. query)
 const PRECACHE = [
   './', './classic.html', './3d-test.html', './3d.html',
-  './manifest.webmanifest?v=89', './install.js?v=duel6df5', './clubhouse.css?v=1', './polish.css?v=1',
+  './manifest.webmanifest?v=89', './install.js?v=tour319b', './clubhouse.css?v=1', './polish.css?v=1',
   './sunday.css?v=1', './round-menu.css?v=d1fe4dc', './links-vignette.svg?v=1',
   './scorecards/afterhours.svg?v=d1fe4dc',
   './scorecards/concretejungle.svg?v=d1fe4dc',
@@ -11,7 +11,8 @@ const PRECACHE = [
   './scorecards/highroller.svg?v=d1fe4dc',
   './scorecards/magnoliapines.svg?v=d1fe4dc',
   './scorecards/unfairgrounds.svg?v=d1fe4dc',
-  './quick3/social.js?v=affd2db87', './quick3/quick.js?v=affd2db87', './quick3/quick.css?v=duel6df5', './quick3/playoff.js?v=duel6df5', './quick3/deck.webp',
+  './quick3/tour.css?v=tour319b', './quick3/tour.js?v=tour319b', './quick3/queue.js?v=tour319b', './quick3/rank.js?v=tour319b',
+  './quick3/social.js?v=affd2db87', './quick3/quick.js?v=tour319b', './quick3/quick.css?v=duel6df5', './quick3/playoff.js?v=duel6df5', './quick3/deck.webp',
   './quick3/afterhours.webp', './quick3/concretejungle.webp', './quick3/coralcliffs.webp',
   './quick3/countryclub.webp', './quick3/highroller.webp', './quick3/magnoliapines.webp', './quick3/unfairgrounds.webp',
   './streetwear.js?v=308', './golf-audio.js?v=311', './camo-angles.webp',
