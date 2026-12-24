@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=fit323a"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=308"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=gear324a"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -11292,8 +11292,107 @@ const SHAPES=[
  {hip:.885,leg:.89,calf:.91,arm:.566,shoulder:.171,cheek:.95,neck:.835,width:.771,depth:.744},
  {hip:1.243,leg:1.22,calf:1.14,arm:.845,shoulder:.222,cheek:1.08,neck:1.10,width:.824,depth:.831}
 ];
-// Warp all layers in garment space together, including lapels, trim, necklaces
-// and decals. Take care to leave club, face and floor anchors untouched.
+// Lay the links on the finished garment once, after the build and fit have
+// changed its shape. All metal, enamel and trim share one draw per golfer.
+function fitNecklace(g,id){
+ const silver=id==='silver_chain',shirt=g.fabric.geometry;
+ const {position:pos}=shirt.attributes,indices=shirt.index.array;
+ const V=THREE.Vector3,scale=new V(g.jersey.scale.x,.872,g.jersey.scale.z);
+ const ray=new THREE.Ray(),a=new V(),b=new V(),c=new V(),hit=new V();
+ const metal=silver?0xc4cfdb:0xe4a737,edge=silver?0xf8fbff:0xffdf81;
+ const shadow=silver?0x4f6579:0x87511c,enamel=silver?0x174462:0x073e32;
+ // Shorten the drop above the Lucky Break wordmark and crew necks.
+ const tee=TORSO3D[g.outfitId]?.tee;
+ const bottom=g.outfitId==='field_zip'?.429:tee?.393:.381;
+ const path=[];
+ // Trace the upper chest from collar to collar. End links tuck under
+ // the neckband, and the centre hangs just below the placket.
+ for(let j=-12;j<=12;j++){
+  const angle=j*(tee?.106:.111),u=Math.abs(j)/12;
+  const y=bottom+(.555-bottom)*THREE.MathUtils.smoothstep(u,0,1)**.72;
+  const radial=new V(Math.cos(angle),0,Math.sin(angle));
+  ray.origin.copy(radial).multiplyScalar(.55);ray.origin.y=y;
+  ray.direction.copy(radial).negate();
+  let depth=0;
+  for(let k=0;k<indices.length;k+=3){
+   if(pos.getY(indices[k])<.29)continue;
+   a.fromBufferAttribute(pos,indices[k]);b.fromBufferAttribute(pos,indices[k+1]);c.fromBufferAttribute(pos,indices[k+2]);
+   if(ray.intersectTriangle(a,b,c,false,hit))depth=Math.max(depth,hit.dot(radial));
+  }
+  const recess=THREE.MathUtils.smoothstep(u,.79,1);
+  const lift=.008+(g.outfitId?0:.009)+(tee?0:.005*Math.exp(-((y-.491)**2)/.0012));
+  const point=radial.multiplyScalar(depth+lift-.028*recess);
+  point.y=y;path.push(point.multiply(scale));
+ }
+ const curve=new THREE.CatmullRomCurve3(path),length=curve.getLength();
+ const steps=2*Math.round(length/(silver?.021:.023)),spacing=length/steps;
+ const xyz=[],rgb=[],tri=[],color=new THREE.Color();
+ function vertex(p,tint,shade=1){
+  xyz.push(p.x,p.y,p.z);color.set(tint).multiplyScalar(shade);
+  rgb.push(color.r,color.g,color.b);
+ }
+ function connect(start,count){
+  for(let i=0;i<count;i++){
+   const j=start+i,k=start+(i+1)%count;
+   tri.push(j,k,j+count,k,k+count,j+count);
+  }
+ }
+ // Elliptical cable links alternate their pitch to weave through one another.
+ const across=new V(),normal=new V(),p=new V(),v=new V(),axis=new V();
+ function link(center,along,widthAxis,long,short,r,tint){
+  normal.crossVectors(along,widthAxis).normalize();
+  const start=xyz.length/3;
+  for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4,x=Math.cos(angle),y=Math.sin(angle);
+   v.copy(center).addScaledVector(along,long*x).addScaledVector(widthAxis,short*y);
+   axis.copy(along).multiplyScalar(x*short).addScaledVector(widthAxis,y*long).normalize();
+   for(let j=0;j<4;j++){
+    const t=j*Math.PI/2;
+    vertex(p.copy(v).addScaledVector(axis,r*Math.cos(t)).addScaledVector(normal,r*Math.sin(t)),tint,j===2?.65:1);
+   }
+  }
+  for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+   const h=start+4*i,k=start+4*((i+1)%8),n=(j+1)%4;
+   tri.push(h+j,k+j,h+n,k+j,k+n,h+n);
+  }
+ }
+ const facing=new V(1,0,0),up=new V(0,1,0),lateral=new V(0,0,1);
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,tangent=curve.getTangentAt(t);
+  across.crossVectors(facing,tangent).normalize().applyAxisAngle(tangent,i%2?-.81:.62);
+  link(curve.getPointAt(t),tangent,across,spacing*.81,spacing*.48,spacing*.237,i%2?metal:edge);
+ }
+ const bail=curve.getPointAt(.5);bail.x+=.004;
+ link(bail.clone().addScaledVector(up,-.006),up,lateral,.010,.005,.0029,edge);
+ const origin=bail.clone().addScaledVector(up,-.033);
+ // Machined bezel with a recessed face and a raised Dumb Luck sparkle.
+ const radius=silver?.020:.022;
+ let row=0;
+ for(const [x,r,tint] of [[-.004,0,shadow],[-.004,.94,shadow],[-.002,1,metal],[.003,1,metal],[.005,.91,edge],[.005,.78,edge],[.0035,.73,shadow],[.0035,.728,enamel],[.0035,0,enamel]]){
+  const base=xyz.length/3;
+  for(let i=0;i<28;i++){
+   const t=i*Math.PI/14;
+   vertex(p.set(x,r*radius*Math.cos(t),r*radius*Math.sin(t)).add(origin),tint,1+.18*Math.cos(t-.7));
+  }
+  if(row++)connect(base-28,28);
+ }
+ const center=xyz.length/3;
+ vertex(p.copy(origin).addScaledVector(facing,.0075),edge);
+ for(let i=0;i<8;i++){
+  const t=i*Math.PI/4+.20,r=i%2?.193:.58;
+  vertex(p.set(.0046,r*radius*Math.cos(t),r*radius*Math.sin(t)*.81).add(origin),i%2?metal:edge);
+  tri.push(center,center+1+i,center+1+(i+1)%8);
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+ geometry.setIndex(tri);geometry.computeVertexNormals();
+ const chain=new THREE.Mesh(geometry,new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,
+  specular:silver?0xe1f2ff:0xffdfa0,shininess:38,emissive:silver?0x0d1017:0x180f02}));
+ chain.name=id;chain.scale.set(1/scale.x,1/scale.y,1/scale.z);g.jersey.add(chain);
+}
+
+// Warp all layers in garment space together, including lapels, trim and decals. Take care to leave club, face and floor anchors untouched.
 function tailorShape(group,build,fit){
  const heavy=build===2;
  group.updateWorldMatrix(true,true);
@@ -11538,7 +11637,7 @@ function dressGolfer(g,L,w,remote,legacy){
   }
   closeEnds(shade,3);geo.setAttribute('color',new THREE.Float32BufferAttribute(shade,3));
   obj.material.vertexColors=true;obj.material.flatShading=false;
-  if(fabric)g.fabric=obj;
+  if(fabric){g.fabric=obj;geo.userData.columns=n;}
   if(fabric&&kit){
    const uv=[];
    for(let [y] of rings)for(let j=0;j<n;j++){
@@ -11816,8 +11915,9 @@ function dressGolfer(g,L,w,remote,legacy){
       [end*.875,.031,.03,-.012],[end*.56,.039,.039,-.012],[.008,.033,.032],[.054,.014,.022,.012]],.96,9);
     }
     if(ponytail){
-     egg(locks,hair,-.164,fitted?-.004:.006,0,.052,fitted?.039:.052,.049);
-     const tail=v(locks,-.2,-.02,0);tail.rotation.z=-.21;
+     const low=w.head?.endsWith('_bucket');
+     egg(locks,hair,-.164,low?-.033:fitted?-.004:.006,0,.052,low?.029:fitted?.039:.052,.049);
+     const tail=v(locks,-.2,low?-.048:-.02,0);tail.rotation.z=-.21;
      loft(tail,hair,[[-.187,.013,.017,-.02],[-.147,.041,.05],[-.064,.045,.055,-.011],[-.017,.036,.034],[.028,.024,.023]],.94,12);
      loft(tail,navy,[[-.014,.039,.037],[.007,.036,.034]],1,12);
     }
@@ -11825,7 +11925,29 @@ function dressGolfer(g,L,w,remote,legacy){
   }
  }
 
- const hats=g.hatG=v(head,0,.003,0);hats.scale.set(.99,.935,.989);
+ const hats=g.hatG=v(head,0,.003,0);
+ const tee={tee_wood:['#bc773e','#deaa64'],tee_neon:['#30dd99','#fc428f'],white_tee:['#faf8ef','#d9dfe1'],practice_tee:['#ece2c9','#ac8353']}[w.held];
+ // Use the fitted crown as the anchor, so the tee follows the hat during a tip.
+ function mountTee(parent,y,radius,reverse=false,band=true){
+  const holder=v(parent,reverse?.004:-.004,y,reverse?-radius:radius);
+  const pin=v(holder);
+  const axis=new THREE.Vector3(-.99,.132,-.048).normalize();
+  if(reverse)axis.set(-axis.x,axis.y,-axis.z);
+  pin.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis);
+  const profile=[[.0003,-.043],[.0022,-.031],[.00255,.021],[.0035,.028],
+   [.0071,.034],[.0077,.036],[.0075,.037],[.006,.037],[.003,.035],[0,.0346]];
+  const shape=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),12);
+  mesh(pin,tee[0],shape,0,0,0).material.flatShading=false;
+  mesh(pin,tee[1],new THREE.CylinderGeometry(.0078,.0073,.002,12),0,.0356,0);
+  mesh(pin,w.held==='white_tee'?0x19473c:tee[1],new THREE.CylinderGeometry(.00282,.00282,.003,10),0,.017,0);
+  if(band){
+   // Stitched keeper covering the shaft, with a fine bartack on either edge.
+   const loop=v(holder);loop.rotation.z=reverse? .12:-.12;
+   const thread=reverse?-1:1,cloth=id==='camo_hat'?0x30291f:d.a;
+   box(loop,darken(cloth,.65),0,0,-thread*.002,.012,.016,.013);
+   for(const sign of [-1,1])box(loop,darken(cloth,2.1),0,sign*.0057,thread*.0047,.010,.0013,.0009);
+  }
+ }hats.scale.set(.99,.935,.989);
  const id=w.head||(L.hatStyle===0?'base_cap':L.hatStyle===1?'base_visor':null);
  const h=HATS[L.hat],d=GEAR_BY[id]||{a:legacy?.[3]??h[0],b:legacy?.[3]??h[1]};
  g.hatColor=new THREE.Color(id?d.a:hair).getHex();
@@ -11913,6 +12035,13 @@ function dressGolfer(g,L,w,remote,legacy){
    profile(raw);
    raw.position.set(sand?-.03:-.026,sand?-.804:-.756,0);
   }
+  if(tee&&id!=='pumpkin_head'&&id!=='hall_crown'){
+   if(id.endsWith('_bucket'))mountTee(hat,.022,.154);
+   else if(visor)mountTee(hat,-.012,.155);
+   else if(profile.knit)mountTee(hat,.004,.169);
+   else if('straw' in profile)mountTee(hat,.09,.155);
+   else mountTee(hat,.021,.154,rev);
+  }
  }
 
  if(w.face&&w.head!=='pumpkin_head'){
@@ -11931,13 +12060,7 @@ function dressGolfer(g,L,w,remote,legacy){
    for(let z of [-1,1])box(head,0x161820,.027,.007,z*.127,.132,.02,.013);
   }
  }
- const tee={tee_wood:['#c88848','#e0a868'],tee_neon:['#39ffb0','#ff4ad8'],white_tee:['#fcfcfc','#d0d4dc'],practice_tee:['#f7f3ea','#e4d8c4']}[w.held];
- if(tee&&w.head!=='pumpkin_head'){
-  const t=L.hair===5?v(head,-.038,.011,.19):v(head,-.048,.017,.143);
-  mesh(t,tee[0],new THREE.CylinderGeometry(.009,.004,.13,6),0,0,0);
-  mesh(t,tee[1],new THREE.CylinderGeometry(.022,.01,.018,8),0,.07,0);
-  t.rotation.z=1.36;}
-
+ if(tee&&(!id||id==='hall_crown'))mountTee(head,.019,L.hair>=4?.163:.136,false,false);
  const neck=v(root,.014,.581,0);
  neck.scale.set(cut.neck,1.155,cut.neck);
  loft(neck,darken(skin,.76),[[-.066,.107,.108],[-.002,.080,.082],[.068,.071,.068,.009],[.111,.065,.073,.023],[.139,.056,.059,.025]],.97,12);
@@ -12020,17 +12143,8 @@ function dressGolfer(g,L,w,remote,legacy){
  if(w.logo){
    const star=badgeOn(torsoShape,.176,.409,.164,.096,w.torso==='tour_polo'?'#263953':'#ffda69');star.rotation.y-=.394;
  }
- if(w.neck){
-   const silver=w.neck==='silver_chain';
-   for(let i=0;i<=36;i++){
-    const a=i*Math.PI/36,mid=Math.sin(a);
-    egg(torsoShape,i%2?GEAR_BY[w.neck].a:silver?white:0xe4a631,.048+.159*mid**.67,.555-.204*mid**2,.178*Math.cos(a),.0075,.0087,.0087);
-   }
-   egg(torsoShape,silver?white:gold,.211,.326,0,.009,.025,.025);
-   egg(torsoShape,silver?0x378396:navy,.219,.326,0,.005,.019,.019);
- }
-
  tailorShape(torsoShape,build,fit);
+ if(w.neck)fitNecklace(g,w.neck);
  const belt=v(g.pelvis);belt.scale.set(cut.hip,1,cut.hip);
  {
   const leather=GEAR_BY[w.waist]?.a||navy;
@@ -12269,13 +12383,15 @@ function hangingFabric(mesh,rest,suit,fit,hipSize,limbs){
   const angle=Math.atan2(z,x),weight=1-THREE.MathUtils.smoothstep(y,-.05,.342);
   const pleat=.018*Math.cos(8*angle+1.62*y)+.014*Math.sin(5*angle-.6);
   const bunch=Math.exp(-((y-.075)**2)/.021);
-  hem.push({i,x,y,z,angle,weight,pleat,bunch,front:Math.cos(angle),side:Math.sin(angle)});
+  // Measure from this column's own curved hem, including the duplicate bottom cap.
+  const aboveHem=y-rest[3*(i%geo.userData.columns)+1];
+  hem.push({i,x,y,z,angle,weight,pleat,bunch,aboveHem,front:Math.cos(angle),side:Math.sin(angle)});
  }
  geo.computeBoundingSphere();geo.boundingSphere.radius+=.162;
  const twist=clothSpring(10,11,.25),lift=clothSpring(13,14,.023);
  const pullDelay=[clothSpring(14,16,.26),clothSpring(14,16,.26)];
  const relative=new THREE.Quaternion(),inverse=new THREE.Quaternion(),blend=new THREE.Quaternion();
- const p=new THREE.Vector3();
+ const p=new THREE.Vector3(),waistOffset=new THREE.Vector3();
  let last=-1,mode=-1;
  const drape=(clock,root,hip,turn,seated=false,showBelt=false)=>{
   const dt=drape.dt;
@@ -12285,7 +12401,9 @@ function hangingFabric(mesh,rest,suit,fit,hipSize,limbs){
   const drift=RM||seated?0:ease*(.008*Math.sin(t*2.7)+(.003+air*.006)*Math.sin(t*4.04));
   const gust=RM||seated?0:ease*air*.006*(.64+.36*Math.cos(t*3.23));
   const waist=mesh.parent,scale=waist.scale;
-  relative.copy(hip.quaternion).invert().multiply(root.quaternion);
+  relative.copy(hip.quaternion).invert();
+  if(showBelt)waistOffset.subVectors(root.position,hip.position).applyQuaternion(relative);
+  relative.multiply(root.quaternion);
   inverse.copy(relative).invert();
   const load=seated?0:THREE.MathUtils.clamp(turn-hip.rotation.y,-1,1);
   const wave=ease*lag,swish=Math.abs(wave),beltY=hip.position.y+.765-root.position.y;
@@ -12295,7 +12413,7 @@ function hangingFabric(mesh,rest,suit,fit,hipSize,limbs){
   const l=left+pullDelay[0](left,dt),r=right+pullDelay[1](right,dt);
   const lean=seated?0:THREE.MathUtils.clamp(-root.rotation.z,0,.68);
   const waistX=.164*hipSize,waistZ=.206*hipSize;
-  for(const {i,x,y,z,angle,weight,pleat,bunch,front,side} of hem){
+  for(const {i,x,y,z,angle,weight,pleat,bunch,aboveHem,front,side} of hem){
    const f=weight*(seated?.3:.87);
    blend.identity().slerp(relative,1-f);
    const ripple=Math.sin(angle*5+y*10+wave*4)+.47*Math.cos(angle*7-15*y);
@@ -12306,7 +12424,7 @@ function hangingFabric(mesh,rest,suit,fit,hipSize,limbs){
    const gather=bunch*(1-.47*pull)*(1+.49*Math.abs(bias));
    const fold=1+weight*(pleat+(.012+.024*swish)*ease*ripple+drift*side)
       +gather*ease*((.034-.009*side*side)*diagonal+.012*Math.cos(60*y+2.3*side-3*wave));
-   const rise=showBelt?.137+fit*.085:seated?Math.max(0,x)*.65+.042+fit*.05:
+   const rise=seated?Math.max(0,x)*.65+.042+fit*.05:
       bounce+.018*ease*side*load+.042*pull*(.7+.3*ease)
       +swish*(.058+.04*front+.031*Math.sin(3*angle-9*y+wave*6));
    const dx=x*scale.x*fold,dz=z*scale.z*fold;
@@ -12324,7 +12442,16 @@ function hangingFabric(mesh,rest,suit,fit,hipSize,limbs){
     const liftLimit=beltY-.048+(y+.086+fit*.037)*.60;
     p.y-=bottom*Math.max(0,p.y-liftLimit);
    }
-   if(!seated&&Math.abs(p.y-beltY)<.124){
+   if(showBelt){
+    // Tuck the cloth into the belt in pelvis space. Keep the seam inside
+    // the leather through every idle pose, then release the folds above it.
+    const h=aboveHem*scale.y,free=THREE.MathUtils.smoothstep(h,.067,.282);
+    const lip=THREE.MathUtils.smoothstep(h,.016,.087);
+    p.x=THREE.MathUtils.lerp((front*(.122+.025*lip)-.004)*hipSize-waistOffset.x,p.x,free);
+    p.z=THREE.MathUtils.lerp(side*(.168+.032*lip)*hipSize-waistOffset.z,p.z,free);
+    const tucked=beltY-.011+h*(.81-.083*fit);
+    p.y=THREE.MathUtils.lerp(tucked,p.y,free);
+   }else if(!seated&&Math.abs(p.y-beltY)<.124){
     const min=1-THREE.MathUtils.smoothstep(Math.abs(p.y-beltY),.066,.124);
     const r=Math.hypot(p.x/waistX,p.z/waistZ);
     if(r<1&&r>.01){
