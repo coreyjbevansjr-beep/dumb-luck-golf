@@ -272,6 +272,53 @@ export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
  }
 }
 
+// Paint thread and the recessed panel seams onto the product projections
+// once per page. A party can wear the same hat without extra draw calls.
+const capPanels=new WeakMap();
+function snapbackPanel(img,sides){
+ if(capPanels.has(img))return capPanels.get(img);
+ const panel=document.createElement('canvas');
+ panel.width=img.naturalWidth;panel.height=img.naturalHeight;
+ const x=panel.getContext('2d');
+ x.drawImage(img,0,0);
+ function sew(d,weight=1.5){
+  const line=new Path2D(d);
+  x.save();x.lineCap='round';
+  x.strokeStyle='rgba(24,14,8,.55)';x.lineWidth=weight+2;x.stroke(line);
+  x.setLineDash([5,4]);x.strokeStyle='rgba(221,194,149,.72)';x.lineWidth=weight;x.stroke(line);x.restore();
+ }
+ if(sides){
+  x.globalCompositeOperation='multiply';
+  x.fillStyle='#967c69';x.fillRect(0,0,panel.width,panel.height);
+  x.globalCompositeOperation='source-over';
+  for(const u of [225,822,1413]){
+   // The rear seam terminates at the arched snap opening.
+   const y=u===822?94:226;
+   for(const side of [-1,1])sew('M'+(u+side*2)+' 28 q'+(side*5)+' 48 '+(side*3)+' '+(y-28));
+  }
+  sew('M110 235 Q222 249 340 222 M1297 223 Q1402 244 1531 231');
+ }else{
+  // Preserve the photographed embroidery. Catch light on the upper
+  // edge of the orange thread and leave the woodland print untouched.
+  const patch=x.getImageData(182,45,353,259),p=patch.data,row=patch.width*4;
+  const edge=new Uint8ClampedArray(p.length/4);
+  for(let j=0;j<p.length;j+=4)edge[j/4]=Math.min(255,(p[j]-p[j+1]-34)*3);
+  for(let j=row;j<p.length-row;j+=4){
+   const a=edge[j/4]/255;
+   if(!a)continue;
+   const sheen=(edge[(j+row)/4]-edge[(j-row)/4])/255;
+   p[j]+=a*(18+sheen*33);p[j+1]+=a*(10+sheen*35);p[j+2]+=a*(4+sheen*13);
+  }
+  x.putImageData(patch,182,45);
+  for(const s of [-1,1]){
+   sew('M'+(357+s*4)+' 16 l'+(s*2)+' 61');
+   sew('M'+(357+s*151)+' 19 Q'+(357+s*235)+' 48 '+(357+s*236)+' 325');
+  }
+  sew('M116 316 Q357 349 598 316');
+ }
+ capPanels.set(img,panel);
+ return panel;
+}
 let sources;
 function camoPrint(art){
  // The original product photo provides lettering and bill. The three
@@ -285,11 +332,7 @@ function camoPrint(art){
    // Match the sides from the brighter spin to the deep woodland tones of
    // the product shot. Retain the saturated orange of the embroidery.
    const x=map.image.getContext('2d');
-   x.drawImage(img,0,i?528:0);
-   if(i){
-    x.save();x.globalCompositeOperation='multiply';
-    x.fillStyle='#967c69';x.fillRect(0,528,1656,336);x.restore();
-   }
+   x.drawImage(snapbackPanel(img,i===1),0,i?528:0);
    map.needsUpdate=true;
   };
   if(img.naturalWidth)apply();else img.addEventListener('load',apply,{once:true});
@@ -419,7 +462,7 @@ export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
   }
  }
  const crown=camo?[
-  [-.014,.154,.148,1],[-.004,.155,.15,.956],[.033,.156,.15,.73],[.069,.154,.147,.50],
+  [-.016,.154,.148,1],[-.006,.155,.15,.956],[.033,.156,.15,.73],[.069,.154,.147,.50],
   [.097,.147,.138,.326],[.118,.13,.123,.186],[.133,.096,.094,.102],[.142,.056,.054,.043],[.146,.022,.022,.011],[.146,0,0,0]
  ]:[[-.01,.158,.153,1],[.017,.155,.15,.87],[.088,.142,.138,.36],[.105,.138,.134,.26],[.112,.135,.131,.225],[.114,.121,.118,.18],[.11,0,0,0]];
  const sectors=camo?4:1;
@@ -465,12 +508,15 @@ export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
    const a=(t-.5)*2.32;
    const x=.15*Math.cos(a)*(1-r)+(.067+.192*k)*r;
    const z=.145*Math.sin(a)*(1-r)+.145*r*s;
-   const y=.005-.009*s*s-r*(.022+.009*s*s)*k+h;
+   // Seat the bill under the crown and roll its bound edge down
+   // towards the temples while keeping the middle nearly flat.
+   const y=.003-.011*s*s-r*(.021+.016*s*s)*k+.003*Math.sin(Math.PI*r)*k+h;
    const u=357-(248+39*r)*s,v=357-25*s*s+(151-28*s*s)*r;
    return [x,y,z,u/1656,v/864];
   };
   cloth(8,36,(i,t)=>bill(i/7,t,0),0xffffff,map);
-  cloth(4,36,(i,t)=>bill([1,1,.84,0][i],t,i?-.008:0),0x302b25);
+  cloth(4,36,(i,t)=>bill([1,1,.84,0][i],t,i?-.0065:0),0x241e19);
+  cloth(2,36,(i,t)=>bill(.977+.022*i,t,.00045),0x574538);
  }else{
   const brim=(r,t,h)=>{
    const a=t*Math.PI*2,edge=Math.cos(a)*.009+Math.sin(3*a+.3)*.005;
