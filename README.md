@@ -13,3 +13,7 @@ A retro pixel golf game playable at https://coreyjbevansjr-beep.github.io/dumb-l
 - Title: Esc
 
 The leaderboard uses Supabase.
+
+## iOS preview
+
+A Capacitor wrapper lives in `ios/` so the same game can be opened as a native iPhone app. The GitHub Pages site still serves the files at the repo root. See [ios/README.md](ios/README.md) for sync and Simulator steps.
