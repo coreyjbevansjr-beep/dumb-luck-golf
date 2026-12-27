@@ -39,7 +39,7 @@ export const tees=Object.fromEntries(items.filter(r=>r[0].endsWith('_tee')).map(
 const script=()=>new Path2D(document.querySelector('#dlgScript path').getAttribute('d'));
 export function shirtPrint(id,kit,back,art,crest){
  return art(448,576,(x,path,spot)=>{
-  const varsity=id==='varsity_tee',bone=id==='bone_tee',cream='#fdf0d0';
+  const varsity=id==='varsity_tee',bone=id==='bone_tee',cream=kit.ink||'#fdf0d0';
   const ink=kit.cuff;
   x.fillStyle=kit.body;x.fillRect(0,0,448,576);
   if(back){x.translate(448,0);x.scale(-1,1)}
@@ -88,14 +88,22 @@ export function shirtPrint(id,kit,back,art,crest){
 
 // Keep the cloth design attached to each knee and cuff as the rig flexes.
 // Texture wraps from inseam to inseam. The sides share a mirrored pattern.
-export function twill(art,baggy,dress){
+export function twill(art,baggy,dress,track=false,draped=false){
  return art(dress?768:384,640,(x,path,spot)=>{
   x.fillStyle='#faf8f2';x.fillRect(0,0,384,640);
   for(let j=-640;j<384;j+=5)path(null,'M'+j+' 0l640 640','#0000000a',1.6);
-  path(null,'M192 0 V640 M58 600 H325 M58 605 H325','#0000004d',5);
-  x.setLineDash([4,3]);path(null,'M188 0V640M196 0V640M0 598H384M0 604H384','#ffffffc0',2);x.setLineDash([]);
+  path(null,'M192 0 V640','#0000003d',3);
+  if(!draped)path(null,'M58 600 H325 M58 605 H325','#0000004d',5);
+  x.setLineDash([4,3]);path(null,'M188 0V640M196 0V640'+(draped?'M0 635H384':'M0 598H384M0 604H384'),'#ffffffc0',2);x.setLineDash([]);
   path(null,'M184 178L118 84 M257 109H345V180L302 193L257 180Z','#12121248',4);
   x.setLineDash([4,2]);path(null,'M181 178L115 85 M261 116H341V177L302 188L261 177Z','#ffffffe5',2);x.setLineDash([]);
+  if(track){
+   // Double satin stripe follows the outside of the leg in the UV map.
+   path(null,'M192 77V640','#13172196',37);
+   path(null,'M186 77V640 M198 77V640','#fff',7);
+   path(null,'M124 114L175 211','#33374499',9);
+   path(null,'M124 114L175 211','#fafafa',3);
+  }
   if(dress){
    // Twin front pleats taper away down the thigh. Outside calf script.
    for(const i of [79,105]){
@@ -153,33 +161,69 @@ export function shoes(art,a,b,wing,id){
 
 // Dimensions in head space. Shape each model around the same nose and
 // ear anchors. All parts use vertex colours so they batch with the head.
-export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
+// The locker icon and mesh share the same lens outline. Coordinates are
+// millimetres from the bridge, horizontal and vertical radii, edge width,
+// cheek wrap, upsweep, and the taper at the bottom near the nose.
+const frameCuts={
+ dlg_shades:      [59,48,27,.94,3.35,2.45,3.8,.081],
+ block_90:        [60,50,27,.80,4.30,2.65,3.4,.090],
+ amber_90:        [59,48,26,1.04,4.00,2.50,4.6,.018],
+ ice_90:          [60,51,24,1.12,3.00,3.13,6.8,.042],
+ clubhouse_shades:[60,51,25,.99,3.20,3.18,7.2,.112],
+ tour_shades:     [59,49,25,1.07,2.95,3.00,5.7,.035],
+ streak_shades:   [60,52,22,1.16,2.80,3.12,6.3,.070],
+ icon_shades:     [59,47,32,.97,2.45,2.07,3.5,.109],
+ copper_shades:   [56,41,38,1,  2.55,1.97, .7,.018],
+ tide_shades:     [57,44,32,.98,3.20,2.19,2.5,.064],
+ ski_shades:      [0,116,36,.86,4.4, 3.16,3.9,.064],
+ race_shades:     [0,114,30,.94,3.3, 3.36,7.1,.087]
+};
+function frameShape(id){
+ const [center,width,height,power,edge,arc,sweep,taper]=frameCuts[id]||frameCuts.dlg_shades;
+ const w=width*.001,h=height*.001,cx=center*.001,shield=!cx,bevel=edge*.001;
+ const pow=x=>Math.sign(x)*Math.abs(x)**power;
+ function contour(u,v){
+  const bottom=Math.max(0,-v);
+  const span=u*(1-taper*bottom);
+  const z=cx+w*(span+(!shield?.052*bottom*(1-u*u):0));
+  const notch=shield?.022*Math.exp(-((z/.023)**2))*bottom:0;
+  const lift=sweep*.001*(shield?u*u:u);
+  // A subtly flatter brow, fuller lower arc and a swept outer corner.
+  const y=h*v*(v>0?1-.09*v*(1-u*u):1)+lift+notch-.001;
+  return [z,y];
+ }
+ return {cx,w,h,power,bevel,arc,pow,shield,contour};
+}
+export function frameIcon(id,rim,tint){
+ const {pow,shield,contour}=frameShape(id);
+ let art=shield?'':'<path d="M19 23 Q24 19 29 23" stroke="'+rim+'" stroke-width="2.2" fill="none"/>';
+ for(const side of shield?[1]:[-1,1]){
+  let d='';
+  for(let i=0;i<56;i++){
+   const a=i*Math.PI/28,[z,y]=contour(pow(Math.cos(a)),pow(Math.sin(a)));
+   d+=(i?'L':'M')+(24+side*188*z).toFixed(2)+' '+(24-222*y).toFixed(2);
+  }
+  art+='<path d="'+d+'Z" stroke="'+rim+'" fill="'+tint+'" stroke-width="2.2"/>';
+  const x=shield?12:24+side*11;
+  art+='<path d="M'+(x-4)+' 23q2 -2 5 -2" stroke="#fff" stroke-opacity=".78" stroke-width="1.6" stroke-linecap="round" fill="none"/>';
+ }
+ return art;
+}
+export function frames(id,parent,{THREE,mesh,egg},rim,glass){
+ const {cx,w,h,power,bevel,arc,pow,shield,contour}=frameShape(id);
  const round=id==='copper_shades'||id==='tide_shades';
- const shield=id==='ski_shades'||id==='race_shades';
- const ice=id==='ice_90',amber=id==='amber_90',block=id==='block_90';
- const club=id==='clubhouse_shades',chunky=block||amber||ice;
- const gold=amber||block||round||id==='dlg_shades'||id==='icon_shades';
+ const amber=id==='amber_90',chunky=amber||id==='block_90';
+ const gold=chunky||round||id==='dlg_shades'||id==='icon_shades';
  const frame=new THREE.Color(rim),lens=new THREE.Color(glass);
  const metal=gold?0xe5bd78:0xc5d5dc,edge=new THREE.Color(metal);
  const sky=new THREE.Color(id==='race_shades'?0xffb63b:amber?0xffdda2:0xc6e6ee);
- const [cx,w,h,power,bevel]=round?[.056,.041,.039,1,.0036]:
-  shield?[0,.121,.034,.55,.0045]:
-  block?[.063,.054,.030,.39,.0065]:
-  amber?[.062,.052,.029,.52,.0055]:
-  ice?[.064,.055,.028,.79,.006]:
-  club?[.062,.054,.03,.85,.005]:[.062,.054,.025,.62,.004];
- const arc=round?1.6:shield||ice?2.96:2.45;
  const depth=z=>.142-arc*z*z;
- // Treat the large one-piece shields as a single curved window with a
- // nose cutout. Tilt the other lenses back slightly along the cheeks.
  function at(u,v,yoff,side){
-  const z=(cx+u*w)*side;
-  const notch=shield?.023*Math.exp(-((z/.021)**2))*(1-v)*.5:0;
-  const y=h*v+notch+(round?-.002:shield?.003*u*u:.004*u-.001);
-  return [depth(z)+y*.075+yoff,y,z];
+  const [z,y]=contour(u,v);
+  return [depth(z)+y*.075+yoff,y,z*side];
  }
  const move=(base,n)=>base.clone().multiplyScalar(n);
- const pow=x=>Math.sign(x)*Math.abs(x)**power;
+ 
  const metalRim=id==='dlg_shades'||id==='icon_shades';
  // Roll a polished front lip into a darker inner rim and an opaque back.
  for(const side of shield?[1]:[-1,1]){
@@ -188,10 +232,10 @@ export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
   function quad(a,b,c,d){
    if(side>0)ix.push(a,b,c,b,d,c);else ix.push(a,c,b,b,c,d);
   }
-  const base=shield?64:36;
+  const base=shield?72:44;
   const rimProfile=[
-   [0,-.003,.48],[0,.003,.8],[.23,.005,1.22],[.74,.005,1],[1,.002,1.18],
-   [1,round?-.004:-.009,.71],[.86,round?-.005:-.010,.42],[0,-.005,.56],[0,-.003,.48]
+   [0,-.003,.48],[0,.002,.8],[.23,.0036,1.22],[.74,.0036,1],[1,.001,1.18],
+   [1,round?-.003:-.006,.71],[.86,round?-.004:-.007,.42],[0,-.005,.56],[0,-.003,.48]
   ];
   for(const [j,[r,d,k]] of rimProfile.entries()){
    for(let i=0;i<base;i++){
@@ -214,7 +258,7 @@ export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
    const span=Math.max(0,1-Math.abs(v)**(2/power))**(power/2);
    for(let i=0;i<=cols;i++){
     const u=span*(2*i/cols-1),k=pts.length/3;
-    const y=v+.16*(1-u*u)*(1-v*v)*u*side;
+    const y=v;
     const c=move(lens,(amber?.44:1)*(.18+.17*(1-v)+.37*(1-v*v)));
     if(v>.02)c.lerp(sky,(shield?.62:round?.17:.19)*(.5+.5*Math.sin(Math.PI*v)));
     const shine=Math.max(0,1-Math.abs(u*side-.47*y+.47)/.215);
@@ -228,19 +272,19 @@ export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geo.setIndex(ix);geo.computeVertexNormals();
   const obj=mesh(parent,0xffffff,geo);
-  obj.material.vertexColors=true;obj.material.flatShading=false;
+  obj.userData.eyewear=true;obj.material.vertexColors=true;obj.material.flatShading=false;
  }
  if(!shield){
-  const reach=cx-w+bevel*.45;
+  const reach=cx-w+bevel*.65+w*.063;
   const path=new THREE.CatmullRomCurve3([-1,-.6,0,.6,1].map(t=>
-   new THREE.Vector3(.139-.003*t*t,.014-.005*t*t,reach*t)));
-  mesh(parent,rim,new THREE.TubeGeometry(path,10,round?.0028:chunky?.0053:.0041,8));
+   new THREE.Vector3(.143-.004*t*t,.011-.006*t*t,reach*t)));
+  mesh(parent,rim,new THREE.TubeGeometry(path,10,round?.0021:chunky?.0037:.0029,8));
  }
  for(const s of [-1,1]){
   // Hinge, taper and hooked ear tip. The endpoint stays behind the
   // pinna on every build, including when the head turns in the cart.
-  const z0=cx+w-.002,x0=depth(z0)-.003,y0=round?.007:.011;
-  const thick=round?.004:chunky?.009:.007;
+  const [z0,y0]=contour(.961,.23),x0=depth(z0)-.002;
+  const thick=round?.0031:chunky?.0058:.0046;
   const stations=[[x0+.001,y0,z0,.87],[x0-.009,y0,.123,1],
    [.077,.012,.126,1],[.042,.014,.126,.80],[.011,.016,.125,.52],
    [-.012,.016,.123,.49],[-.029,.009,.121,.54],[-.04,-.011,.119,.42],[-.043,-.014,.119,.18]];
@@ -259,12 +303,12 @@ export function frames(id,parent,{THREE,mesh,box,egg},rim,glass){
   const arm=new THREE.BufferGeometry();
   arm.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
   arm.setIndex(idx);arm.computeVertexNormals();
-  mesh(parent,rim,arm);
+  mesh(parent,rim,arm).material.flatShading=false;
   const pivot=round?.003:.004;
   egg(parent,metal,x0-.01,y0,.127*s,pivot,pivot,.0016);
   if(!round){
-   box(parent,metal,.075,.013,.130*s,.018,.0026,.0013);
-   const pin=at(.943,.29,.0052,s);
+   egg(parent,metal,.075,.013,.130*s,.008,.00145,.0009);
+   const pin=at(.943,.25,.0037,s);
    egg(parent,metal,...pin,.0017,.0019,.002);
   }else{
    egg(parent,0xceb393,.132,-.004,.014*s,.004,.009,.003);
@@ -623,7 +667,7 @@ export function fieldCloth(kit,art,crest,back,sleeve=false){
    }
   }
   if(!sleeve&&!kit.print){
-   const ink='#efe7d8';
+   const ink=kit.ink||'#efe7d8';
    if(!back){
     x.save();x.translate(89,121);x.scale(.169,.169);x.fillStyle=ink;x.fill(script());x.restore();
    }else crest(x,w/2,89,.034,ink);
@@ -631,4 +675,106 @@ export function fieldCloth(kit,art,crest,back,sleeve=false){
   for(let y=0;y<h;y+=4){x.fillStyle='#21212108';x.fillRect(0,y,w,1)}
   x.setLineDash([3,4]);path(null,'M0 '+(h-22)+'h'+w+'M0 '+(h-17)+'h'+w,'#fffcf1a0',1.7);
  });
+}
+
+
+// Keep the original color array stable in crew packets. Fit and cut are
+// independent after importing the original color/fit-driven pant styles.
+export const pants=['Chino','Cargo','Pleated','Track'];
+export const hems=['Standard','Over shoe'];
+export function details(look){
+ const type=look?.pantStyle;
+ const inherited=[11,12].includes(look?.pants)?2:look?.pantFit===2?1:0;
+ return {
+  pantStyle:Number.isInteger(type)&&type>=0&&type<pants.length?type:inherited,
+  hem:look?.hem===1?1:0,
+  dyed:look?.dyed===true
+ };
+}
+export function shirtKit(kit,color){
+ if(!kit||!color)return kit;
+ const shade=(amount)=>{
+  const n=parseInt(color.slice(1),16);
+  return '#'+[16,8,0].map(shift=>Math.min(255,Math.round(((n>>shift)&255)*amount)).toString(16).padStart(2,'0')).join('');
+ };
+ const ink=parseInt(color.slice(1,3),16)*.25+parseInt(color.slice(3,5),16)*.65+parseInt(color.slice(5),16)*.1>164?'#182c31':'#fff5df';
+ const copy={...kit,body:color,sleeve:kit.sleeve===kit.body?color:shade(.90),dyed:true,ink};
+ if(kit.collar===kit.body)copy.collar=shade(.78);
+ if(kit.tee)copy.cuff=ink;
+ if(kit.paint)copy.paint=(f,...rest)=>kit.paint((x,y,w,h,c)=>{
+  if(c===kit.body)c=color;
+  else if(c===kit.sleeve)c=copy.sleeve;
+  else if(c===kit.collar)c=copy.collar;
+  else if(w===16&&h===3&&kit.body==='#b94335')c=shade(1.5-.035*y);
+  else if(c==='#fff3d3'||c==='#efe6c6')c=ink;
+  f(x,y,w,h,c);
+ },...rest);
+ return copy;
+}
+
+
+
+// Low leather golf sneaker. Model the toe roll and the narrowed arch in
+// one space so all three sole layers and the upper share a silhouette.
+export function courtLow({THREE,loft,mesh,art},foot,side,leather,remote){
+ const N=remote?20:36;
+ function last(col,rings,power=.79){
+  const o=loft(foot,col,rings,power,N);
+  const p=o.geometry.attributes.position;
+  for(let j=0;j<p.count;j++){
+   const x=p.getX(j),arch=Math.exp(-((x+.015)**2)/.0022);
+   const toe=THREE.MathUtils.smoothstep(x,.127,.197);
+   const heel=1-THREE.MathUtils.smoothstep(x,-.12,-.06);
+   p.setY(j,p.getY(j)+.013*toe+.003*heel+.0035*arch);
+   p.setZ(j,p.getZ(j)*(1-.085*arch-.075*heel+.034*toe)-side*.005*toe);
+  }
+  o.geometry.computeVertexNormals();return o;
+ }
+ last('#202329',[[-.04,.148,.067,.037,.64],[-.037,.156,.070,.038],[-.03,.159,.071,.038],[-.027,.158,.071,.038,.82]]);
+ last('#f1f0e9',[[-.028,.158,.071,.038,.76],[-.023,.159,.072,.038],[-.011,.158,.071,.038],[-.008,.157,.071,.038,.88]]);
+ last('#a4a5aa',[[-.009,.157,.071,.038],[-.005,.156,.070,.038]]);
+ const layer=last('#ffffff',[[-.005,.156,.07,.038,.61],[.003,.155,.070,.038,.97],
+  [.015,.151,.069,.035],[.024,.14,.068,.026],[.031,.129,.065,.017],
+  [.037,.114,.062,.004],[.057,.095,.059,-.014,.96],[.08,.081,.054,-.028,.87],
+  [.092,.072,.05,-.034,.77],[.10,.065,.048,-.037,.57]],.84);
+ const p=layer.geometry.attributes.position,uv=[];
+ for(let j=0;j<p.count;j++){
+  uv.push((p.getZ(j)*side+.08)/.16,(.205-p.getX(j))/.34);
+ }
+ layer.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ layer.material.map=art(256,544,(x,path,spot)=>{
+  const white=leather==='#fcfcfc',brown=leather==='#8c5028';
+  const thread=white?'#c2c3c7':brown?'#e1b893':'#ecead9',ink=white?'#9b9da3':'#24191b';
+  x.fillStyle=leather;x.fillRect(0,0,256,544);
+  path(white?'#c03232':'#23232c','M0 0H256V209Q126 176 0 204Z');
+  path(white?'#dcdde1':'#16171c52','M0 100Q113 136 256 94V262L176 356H75L0 266Z');
+  path(leather,'M0 203L62 269L78 302H173L191 267L256 206V544H0Z');
+  for(const s of [-1,1]){
+   x.save();x.translate(128,0);x.scale(s,1);
+   path(null,'M54 290Q81 238 111 212 M68 290L107 238',ink,3);
+   x.setLineDash([4,3]);path(null,'M55 297Q81 248 111 222',thread,2);x.setLineDash([]);x.restore();
+  }
+  // Stitched toe apron, flex lines and perforated vamp.
+  const apron='M11 353Q24 501 119 504Q225 504 244 353';
+  path(null,apron,ink,4);x.setLineDash([4,3]);path(null,'M20 353Q34 489 119 495Q215 495 235 353',thread,2);x.setLineDash([]);
+  for(let j=0;j<3;j++){
+   const y=359+27*j;
+   path(null,'M45 '+y+' Q122 '+(y+17)+' 208 '+y,'#1116253d',5);
+   path(null,'M45 '+(y+4)+' Q122 '+(y+21)+' 208 '+(y+4),'#ffffff74',4);
+  }
+  for(let j=0;j<3;j++)for(let k=-3+j;k<=3-j;k++)spot(121+k*16,443+j*15-1.1*k*k,2.35,ink);
+  for(let j=0;j<5;j++){
+   const y=225+26*j;
+   for(const z of [75,181]){spot(z,y,7,ink);spot(z,y,4,'#323338')}
+   path(null,'M75 '+y+'L181 '+(y+(j%2?8:-8)),thread,9);
+  }
+ });
+ if(remote)return;
+ const lace=leather==='#8c5028'?'#f8e0bb':leather==='#2c2c2c'?'#49494b':'#fffefa';
+ for(let j=0;j<5;j++){
+  const x=.042+.017*j,y=.095-.50*x,skew=j%2?.004:-.004;
+  const nodes=[[-skew,-.009,-.033],[0,.001,-.017],[0,.002,.015],[skew,-.009,.033]];
+  const curve=new THREE.CatmullRomCurve3(nodes.map(([dx,dy,z])=>new THREE.Vector3(x+dx,y+dy-.5*dx,z)));
+  mesh(foot,lace,new THREE.TubeGeometry(curve,8,.0028,5,false));
+ }
 }
