@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=326"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=fit326a"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=326"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=clips327a"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -717,6 +717,24 @@ body.watching .peerBall,body.showChart .peerBall{display:none}
 #tr .tb svg{color:#fff}
 #tr #fly svg,#tr #fly[aria-pressed=true]{color:var(--honey)}
 #tr #fly[aria-pressed=true]{border-color:#f4d77aab}
+#top #tr #shotView[hidden],body:is(.showChart,.watching,.regroup,.inLesson,.practicing,.targeting) #top #shotView,body:has(#cartUI:not(.hidden)) #top #shotView{display:none}
+#top #tr #shotView svg{color:var(--honey)}
+#top #tr #shotView[aria-pressed=true]{color:#08291f;background:#ffda65}
+#top #tr #shotView[aria-pressed=true] svg{color:inherit}
+body.adjustView #c{cursor:grab}
+body.adjustView #c:active{cursor:grabbing}
+body.adjustView #carryPin{pointer-events:none}
+/* Share the Map row on narrow phones, leaving the shot readout intact. */
+@media(max-width:610px){
+ .phoneUI #top #tr #shotView{position:fixed;top:var(--belowNav);right:calc(var(--shotRight) + 66px);width:46px;height:44px;gap:3px;font-size:9px}
+ .phoneUI #book:not(.open,.flying,.hidden){max-width:60px;column-gap:3px}
+ .phoneUI #book:not(.open,.flying) .phoneMap{max-width:14px}
+}
+@media(max-width:375px){
+ .phoneUI #top #tr #shotView{right:calc(var(--shotRight) + 50px)}
+ .phoneUI #book:not(.open,.flying,.hidden){max-width:46px}
+ .phoneUI #book:not(.open,.flying) .phoneMap{display:none!important}
+}
 #fly>span:where(:not(#viewLabel)){display:none}
 #fly[data-view=target] .targetGlyph,#fly[data-view=back] .backGlyph,#fly[data-view=fly] .flyGlyph{display:block}
 #book:not(.open),body.targeting #book.open{right:var(--shotRight);top:var(--belowNav)}
@@ -1676,6 +1694,51 @@ dialog.ntDialog{box-sizing:border-box;padding:23px;width:min(530px,94vw);margin:
 .ntDialog .ntClose,.ntPair #ntAgain,#ntTow.active,.ntPrompt .ntAction{background:#ffe18c;color:#10241f}
 .ntDialog>button{width:100%;margin-top:12px}.ntDialog canvas{width:100%;height:auto;border-radius:13px;touch-action:none}
 .ntDialog label,#ntAwards div,#ntList button{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eaffed1c;padding:7px 0}
+#ntScreen [hidden],#mPauseP #keepShot[hidden],#notePanel #noteFilm[hidden],#card #keepFinish[hidden],#daySheet #keepDaily[hidden],#pinPanel #keepPin[hidden]{display:none!important}
+#clipShot{position:fixed;right:var(--shotRight);bottom:calc(env(safe-area-inset-bottom) + var(--dockPad) + var(--meterHeight,178px) + 10px);z-index:6;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;min-height:44px;cursor:pointer;font:820 12px/1 var(--f);letter-spacing:.045em;text-transform:uppercase;background:#05332ef5;color:#fffef6;border:1px solid #ffdf7866;border-bottom:3px solid #ffdb53;border-radius:5px;box-shadow:0 3px 10px #021d1840;touch-action:manipulation}
+#clipShot svg{color:#ffdb53;width:19px;height:19px}
+#clipShot>*{pointer-events:none}
+#clipShot.saved,#clipShot:active{background:#ffdf72;color:#052c25}
+#clipShot.saved svg,#clipShot:active svg{color:inherit}
+#clipShot[hidden],body:has(#menu:not(.hidden),dialog[open],#card[style*="flex"],#spinPop:not(.hidden):not([hidden])) #clipShot,body:is(.showChart,.watching,.inLesson,.practicing,.targeting,.openingCourse) #clipShot{display:none}
+@media(max-width:950px) {
+ #clipShot{font-size:11px;padding:0 10px;gap:5px}
+}
+body:has(#cartUI:not(.hidden)) #clipShot{bottom:calc(env(safe-area-inset-bottom) + 158px)}
+@media(max-width:950px) and (min-height:741px){
+ body:has(#clipShot:not([hidden])) #tvTitle[data-kind=result]{bottom:calc(env(safe-area-inset-bottom) + 265px)}
+}
+@media(max-width:760px){
+ body:has(#clipShot:not([hidden])) #ntMood{bottom:calc(env(safe-area-inset-bottom) + 258px)}
+}
+@media(min-width:950px){
+ #menu #mMain #homeBar #homeTools #homeFilms{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;padding:0 11px;color:#ffdf78}
+ #homeFilms::after{content:'My clips';white-space:nowrap;font:750 13px var(--f)}
+}
+#ntScreen #clipTabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #b5dbd23d;margin:4px 0 12px}
+#clipTabs button{background:none;border:none;border-radius:0;min-height:43px;border-bottom:3px solid transparent;color:#afcfc6;padding:8px 4px}
+#clipTabs button[aria-pressed=true]{border-color:#ffda42;color:#ffdf78;background:#fffdf509}
+#ntScreen #ntList{max-height:min(47dvh,420px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#ntScreen #ntList button{display:flex;align-items:center;gap:12px;justify-content:flex-start;border:1px solid #8cc7af26;padding:9px;background:#154338;margin:0 0 7px;border-radius:5px;text-transform:none;letter-spacing:0}
+#ntScreen #ntList button:hover{background:#235748}
+#ntList .clipCover{width:76px;aspect-ratio:1.45;position:relative;background:#225946;overflow:hidden;border-radius:3px;flex:none;display:grid;place-items:center}
+#ntList .clipCover:after{content:'';position:absolute;width:0;height:0;border:7px solid transparent;border-left:11px solid white;margin-left:9px;filter:drop-shadow(0 1px 4px #012)}
+#ntList .clipCover:before{content:'';position:absolute;z-index:1;inset:0;border:1px solid #edf4d929;background:#02272025}
+#ntList .clipText{min-width:0;text-align:left;display:grid;gap:4px;line-height:1.26}
+#ntList .clipText strong{font:760 14px/1.25 var(--f);color:#fffdf6}
+#ntList .clipText small{font:600 11px/1.3 var(--f);color:#c1ded5;letter-spacing:.01em}
+#ntList .clipText small:first-child{color:#ffdf78}
+#ntList p{padding:12px 6px;line-height:1.55}
+@media(max-width:460px){
+ #ntScreen{padding:16px}
+ #ntScreen #ntList button{gap:9px}
+ #ntList .clipCover{width:58px;aspect-ratio:1.05}
+ #ntList .clipText strong{font-size:13px}
+}
+#ntScreen #filmStatus{color:#ffe398}
+#ntScreen #keepFilm,#notePanel #keepNote{border-color:#ffda6570;color:#ffdf85}
+#daySheet #keepDaily{width:100%;grid-column:1/-1;margin:0 0 9px;padding:11px;background:#184339;color:#ffe094;font:800 14px var(--f);border:1px solid #ffe09455}
+#card #keepFinish{grid-column:1/-1;min-height:42px}
 #ntList button{width:100%;padding:11px 14px;text-align:left;margin:6px 0}
 .ntPair{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
 #ntRecap,#ntAwards:not(:empty){margin:13px 17px}#ntAwards{font:600 13px var(--f);color:#dbefe5}#ntAwards b{display:block;margin:12px 0 4px}#ntAwards strong{text-align:right;color:#fff}
@@ -1965,7 +2028,7 @@ body:has(#ntOwn:not([hidden])) #ntMood{display:none}
  width:80px;height:44px;min-height:0;padding:0;border-radius:13px;
 }
 .phoneUI #book:not(.open,.flying) :is(#chart,.chartTop,#mapCarry,.mapKey){display:none}
-.phoneUI #book:not(.open,.flying) #chartLabel{font-size:11px;line-height:1;letter-spacing:.035em;padding:0}
+.phoneUI #book:not(.open,.flying) #chartLabel{white-space:nowrap;font-size:10px;line-height:1;letter-spacing:.035em;padding:0}
 .phoneUI #book:not(.open,.flying) .phoneMap{display:block;width:19px;height:19px;fill:none;stroke:#ffdb85;stroke-width:1.8;stroke-linejoin:round}
 .phoneUI #hud .club .sb{display:none}
 .phoneUI #hud #club{height:44px;width:clamp(62px,18vw,80px);background:#ffffff0d;border:1px solid var(--line);border-radius:12px}
@@ -2435,7 +2498,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
 <dialog id="ntLounge" class="ntDialog" aria-label="Clubhouse"><small>CLUBHOUSE &nbsp; / &nbsp; PRACTICE GREEN</small><h2>Before the round</h2>
 <canvas id="ntLawn" width="880" height="530"></canvas><p>Tap to walk or use WASD. Drag back from your ball and release to putt. Your friends can join from the group menu.</p>
 <div class="ntPair"><button id="ntReset">Reset ball</button><button class="ntClose">Back to group</button></div></dialog>
-<dialog id="ntScreen" class="ntDialog" aria-label="Highlight reel"><small id="ntOnAir">HIGHLIGHTS &nbsp; / &nbsp; THIS DEVICE</small><h2 id="ntTitle">Film room</h2><canvas id="ntTheatre" width="940" height="530" hidden></canvas><div id="ntAngles" class="ntPair" hidden><button id="ntAngle">Lens · Chase</button><button id="ntShare">Watch together</button></div><div id="ntList"></div><button class="ntClose">Back to play</button></dialog>
+<dialog id="ntScreen" class="ntDialog" aria-label="Clip library"><small id="ntOnAir">HIGHLIGHTS &nbsp; / &nbsp; THIS DEVICE</small><h2 id="ntTitle">Film room</h2><canvas id="ntTheatre" width="940" height="530" hidden></canvas><div id="ntAngles" class="ntPair" hidden><button id="ntAngle">Lens · Chase</button><button id="keepFilm" type="button">Save replay</button><button id="ntShare">Watch together</button></div><button type="button" id="filmVideo" hidden>Download video</button><p id="filmStatus" role="status" hidden></p><div id="clipTabs" role="group" aria-label="Clip library" hidden><button type="button" id="mineTab">My clips</button><button type="button" id="autoTab">Highlights</button></div><div id="ntList"></div><button class="ntClose">Back to play</button></dialog>
 
 <dialog id="match" aria-labelledby="matchTitle">
  <div class="matchTop">
@@ -2556,6 +2619,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <div id="pinCourse"></div><strong id="pinScore"></strong><p id="pinDesc"></p>
  <div class="pinStats"><span>FIRST SHOT<b id="pinFirst"></b></span><span>BEST PRACTICE<b id="pinBest"></b></span></div>
  <details id="pinHistory"><summary>RECENT FIRST SHOTS</summary><ul id="pinList"></ul></details>
+ <button id="keepPin" class="mbtn" hidden>Save replay</button>
  <button class="mbtn pri" id="pinAction"></button><button class="mbtn" id="pinLeave"></button>
  <footer>THIS DEVICE · NEW PIN AT MIDNIGHT ET</footer>
 </dialog>
@@ -2579,6 +2643,10 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
   <small id="greenKey" hidden></small>
  </div>
  <div id="tr">
+  <button id="shotView" class="tb gp" type="button" aria-pressed="false" aria-keyshortcuts="C" title="Move camera (C) or right-drag" aria-label="Move camera without aiming">
+   <svg class="hudIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+   <span>VIEW</span>
+  </button>
   <button id="fly" class="tb gp"><span class="targetGlyph"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></span><span class="backGlyph"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h12c4 0 6 2 6 6"/></svg></span><span class="flyGlyph"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 1 15l10-3L8 3l3-1 5 8 5-2q2-1 2 2l-6 5-1 6-2 1-2-6-6 1-2 4z"/></svg></span><span id="viewLabel">TARGET</span></button>
   <button id="rangeMap" class="tb gp" aria-controls="book" aria-expanded="false" aria-label="Range map"><svg aria-hidden="true" class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>MAP</button>
   <button id="exitBtn" class="tb gp hidden"><svg class="hudIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h12c4 0 6 2 6 6"/></svg>EXIT</button>
@@ -2591,6 +2659,10 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <b id="tvScore"></b>
 </aside>
 <div id="tvBug" aria-hidden="true"><svg class="tvMark" viewBox="0 0 54 38" fill="currentColor" aria-hidden="true"><path d="M13 32 20 3h4l-7 29zM26 3Q37 1 41 6t12 2l-7 11q-7 1-11-3t-12-1z"/><path opacity=".7" d="M5 24h8l-1 4H1zm16 0h12l-4 4h-9zM7 31h22l-4 4H3z"/></svg><b>DLG</b><span>GOLF</span></div>
+<button id="clipShot" type="button" hidden aria-label="Clip shot" title="Save this shot to My clips">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></svg>
+ <span aria-live="polite">Clip shot</span>
+</button>
 <div id="fb"></div><div id="lbl"></div><div id="dl"></div>
 <div id="toast" class="glass"><b>WATER HAZARD — DROP</b><small>+1 PENALTY · REPLAY FROM LAST SPOT</small></div>
 <div id="utoast" class="glass"><b></b><small></small></div>
@@ -2682,6 +2754,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
   <section id="cardGroup"><div id="cardResult"></div><div id="qmAward" hidden role="status"></div><div id="cardPin" class="poBox" hidden></div><div id="cardStand"></div></section>
   <div class="cbtns">
    <div id="cardSocial" class="socialRow" hidden></div>
+   <button type="button" id="keepFinish" hidden>Save replay</button>
    <button id="cardScore">SCORECARD</button><button id="cardWatch" hidden>WATCH LIVE</button>
    <button id="next" class="primary" aria-live="polite">Next Hole<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
    <button id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10a8.6 8.6 0 1 1 1.8 7M3.5 4v6h6"/></svg>Replay Hole</button>
@@ -2921,6 +2994,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <small id="dayStamp">Daily Hole</small><h2 id="dayHeading">Leaderboard</h2>
  <div id="dayCourse"></div><div id="dailySetup"></div>
  <div id="dayScore" hidden></div>
+ <button type="button" hidden id="keepDaily">Save replay</button>
  <button type="button" hidden id="dayStory" aria-haspopup="dialog"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.8" y="2.8" width="18.4" height="18.4" rx="5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.5" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>Share to Instagram</button>
  <div class="socialRow" id="dailySocial" hidden></div>
  <div id="dayBoard"><div class="dayBar">DAILY LEADERS</div><span class="tvBoard" id="dayTiles" aria-hidden="true"></span></div>
@@ -3062,6 +3136,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <button id="closeNote" aria-label="Close shot history">×</button><small id="notePlace"></small><h2 id="noteTitle"></h2><p id="noteWind"></p>
  <svg id="notePlot" viewBox="0 0 360 100" role="img" aria-label="Shot height over distance, scaled to this shot"><path d="M12 16H348M12 51H348M12 86H348" stroke="#d6edda31" stroke-dasharray="4 5"/><polyline id="noteFigure" stroke="#ffdc84" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle id="noteBall" r="5" fill="#fff"/></svg>
  <div id="noteStats"></div>
+ <div id="noteFilm" class="ntPair" hidden><button id="watchNote">Watch shot</button><button id="keepNote">Save replay</button></div>
  <footer><button id="notePast">← Older</button><b id="noteCount"></b><button id="noteNext">Newer →</button></footer></dialog>
 <div id="openingScreen" role="status" aria-live="polite">
  <svg aria-hidden="true" viewBox="0 0 624 438"><use href="#dlgScript" width="100%" height="100%"/></svg>
@@ -3078,7 +3153,7 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
  <button id="homeCups" aria-label="Cup history" title="Cup history"><svg viewBox="0 0 24 24"><path d="M6 3h12v6c0 4-2.6 7-6 7S6 13 6 9V3Z" fill="#ffe28d"/><path d="M6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 16v4m-4 1h8"/></svg></button>
  <a href="https://www.youtube.com/@dumbluckgolf" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" style="stroke:none"><rect x="0" y="4" width="24" height="16" rx="5" fill="#ff2323"/><path d="M10 8.4 16 12l-6 3.6z" fill="white"/></svg></a>
  <a href="https://www.instagram.com/dumbluckgolfing/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24"><defs><linearGradient id="instaTone" x1="0" x2=".7" y1="1" y2="0"><stop stop-color="#ffbc35"/><stop offset=".55" stop-color="#f83366"/><stop offset="1" stop-color="#8e45df"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#instaTone)" stroke="none"/><rect x="4.5" y="4.5" width="15" height="15" rx="4.5"/><circle cx="12" cy="12" r="3.8"/><circle cx="16.8" cy="7.5" r=".5"/></svg></a>
- <button id="homeFilms" aria-label="Your highlights" title="Your highlights" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></button>
+ <button id="homeFilms" aria-label="My clips" title="My clips"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></button>
  <button id="homeShare" aria-label="Share Dumb Luck Golf" title="Share Dumb Luck Golf"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="5" cy="12" r="3"/><path d="m7.7 10.6 7.6-4.2m-7.6 7 7.6 4.2"/></svg></button>
  <button id="homeSettings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="m10 2-.6 2.3-2 .9-2.1-1.1-2.5 3.6 1.6 1.8v2L2 13l1.5 4.1 2.6-.2 1.7 1.5.2 2.5 4.4 1.1 1.3-2.3 2-.7 2.3 1.1 3.1-3.5-1.2-2.3.5-2.1 2.1-1.4-1.3-4-2.6-.2-1.3-1.5-.1-2.5L14 2l-1.5 1.6Z" transform="translate(.5 .5) scale(.96)"/><circle cx="12" cy="12" r="3.5"/></svg></button>
  <button id="homeScreen" aria-label="Enter fullscreen" title="Enter fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
@@ -3191,13 +3266,15 @@ body.inLesson #cartUI:has(.cdock .cdGlow) :is(#cDrift,#cAssist){translate:0 -34p
 <div class="panel sheet hidden" id="mPauseP"><div class="shd"><span class="stitle"><svg class="ccrest" aria-hidden="true"><use href="#dlgCrest" width="100%" height="100%"/></svg>Menu</span><div class="sact"><button class="pbtn" id="pFly">Flyover</button><button class="pbtn pri" id="pResume">Resume</button></div></div>
  <button class="srow" id="pauseLearn"><span>Learn to play</span><b>TUTORIAL</b></button>
  <button class="srow" id="pHome"><span>Main menu</span><b>HOME ↗</b></button>
+ <button class="srow" id="keepShot" hidden><span>Save replay</span><b>LAST SHOT</b></button>
+ <button class="srow" id="ntSaved"><span>My clips</span><b id="clipCount">0 / 32</b></button>
  <button class="srow" id="shotLog" hidden><span>Shot history</span><b></b></button>
  <button class="srow" id="pauseLevel"><span>Difficulty</span><b></b></button>
  <button class="srow" id="quality"><span>Graphics</span><b id="qualityName">Balanced</b></button>
  <button class="srow" id="pauseScore"><span>Live scorecard</span><b>STROKE PLAY</b></button><button class="srow" id="pFriends"><span>Friends</span><b>PROXIMITY CHAT</b></button>
  <button class="srow" id="pauseLeave"><span>Leave match</span><b>MAIN MENU</b></button>
  <button class="srow" id="mute"><span>Sound</span><b id="muteV">ON</b></button>
- <button class="srow" id="ntSky"><span>Weather</span><b id="ntWeather">AUTO</b></button><button class="srow" id="ntSaved"><span>Highlights</span><b>REPLAY</b></button><button class="srow" id="lite"><span>Lighting</span><b id="liteV">DAY</b></button>
+ <button class="srow" id="ntSky"><span>Weather</span><b id="ntWeather">AUTO</b></button><button class="srow" id="lite"><span>Lighting</span><b id="liteV">DAY</b></button>
  <button class="srow" id="reset"><span>Restart hole</span><b>&#8634;&#xFE0E;</b></button>
  <button class="srow" id="pinQuit">Leave challenge</button><button class="srow" id="pPin"><span>Closest to the pin</span><b>DAILY</b></button><button class="srow" id="pCart"><span>Auto-skip cart</span><b id="cartV">OFF</b></button>
  <button class="srow" id="pLefty"><span>Lefty mode</span><b id="leftyV">OFF</b></button>
@@ -3865,12 +3942,20 @@ function compileRoute(course,h,rules=golfLevels[levelIndex()],dailyKey=dayRun?.d
   base.bunkers=base.bunkers.map(b=>({...b,height:4}));
   base.deco=[];
  }
+ // Cliff Hanger keeps the elevated green. Spread the climb over the
+ // approach without moving the rough, pin, or today's competitive layout.
+ base.cliffApproach=course.id==='coralcliffs'&&base.number===3&&!dailyKey&&!daily;
  const profile=new Float32Array(base.len+1),lies=[];
  let j=0;
  for(let i=0;i<=base.len;i++){
   while(j<base.pts.length-2&&i>=base.pts[j+1][0])j++;
   const [a,t,y]=base.pts[j],[b,,end]=base.pts[j+1],u=(i-a)/(b-a);
   profile[i]=t==='water'?Math.min(y,end)-7:y+(end-y)*u*u*(3-2*u)-(t==='sand'?4*Math.sin(u*Math.PI):0);
+  if(base.cliffApproach&&i>=120&&i<=262){
+   const v=THREE.MathUtils.smoothstep(i,120,258);
+   const baseY=i<160?profile[i]:14;
+   profile[i]=baseY+(42-baseY)*v;
+  }
   lies[i]=t;
  }
  const seed=base.number*3+course.id.length;
@@ -6947,7 +7032,7 @@ function initPractice(){
  initRangeGames();
  const meter=new ResizeObserver(()=>{
   const h=$('hud').offsetHeight;
-  if(h>0)$('tele').style.setProperty('--meterHeight',h+'px');
+  if(h>0)for(const id of ['tele','clipShot'])$(id).style.setProperty('--meterHeight',h+'px');
  });
  meter.observe($('hud'));
  for(const [i,t] of stations.entries()){
@@ -9711,6 +9796,7 @@ function openPinChallenge(){
  pinPanel(row,false);
 }
 function pinPanel(row,done){
+ showSaveButton('keepPin',done?lastFilm?.clip:null);
  const modal=$('pinPanel');
  $('pinFirst').textContent=row?pinText(row.inches):'OPEN';
  $('pinBest').textContent=pinText(row?.practice);
@@ -10336,6 +10422,10 @@ function autoClub(x,z){
  const lie=surf(x,z);
  if(lie==='green'||lie==='fringe')return PUTTER;
  if(lie==='bunker')return 6;
+ if(route?.base.cliffApproach&&12-z>=130&&12-z<=242){
+  const d=distTo(x,z);
+  return d>155?2:d>139?3:d>119?4:d>83?5:6;
+ }
  if(route?.base.elbow&&lie!=='tee'){
   const e=route.base.elbow,d=e.approach(x,z)?Math.hypot(e.X-x,e.D+z):distTo(x,z);
   return d>192?1:d>170?2:d>148?3:d>128?4:d>102?5:d>55?6:7;
@@ -10352,6 +10442,46 @@ function autoClub(x,z){
 // ---------- state ----------
 const S={state:'aim',shape:0,strokes:0,club:2,yaw:0,power:0,pdir:1,lockP:0,needle:0,acc:0,prev:{x:0,z:0},sim:null,playT:0,swingT:-1,back:0,timer:0,pending:null,flyU:0,flyCurve:null,camMode:'aim',paused:false,timeScale:1,override:null,putVmax:4,t:0,spin:false,spinX:0,spinB:0,gearYaw:0,hitStop:0,punch:0,hbK:1,hbOn:false,zoomK:0,pure:false,baseFov:50,dt:0.016,hd:null,aimP:null,aimYd:0};
 const camPos=new THREE.Vector3(),camTgt=new THREE.Vector3();
+// The local player's camera never writes shot direction, power or network state.
+const shotView={active:false,yaw:0,pitch:0,range:0,touches:new Map()};
+function canMoveView(){
+ return S.state==='aim'&&!S.inspect&&!menuView&&!spectator&&!RANGE.on&&!SP.open&&
+  !caddie?.active&&!grab&&!book.classList.contains('open')&&!document.querySelector('dialog[open]');
+}
+function setShotView(on){
+ const o=shotView;
+ if(on===o.active||on&&!canMoveView())return;
+ if(on){
+  const p=new THREE.Vector3(),t=new THREE.Vector3(),b=ball.position;
+  desiredCam0(p,t);
+  o.yaw=Math.atan2(b.x-p.x,p.z-b.z);
+  o.pitch=Math.atan2(p.y-b.y,Math.hypot(p.x-b.x,p.z-b.z));
+  o.range=b.distanceTo(p);
+  endKeyHold();drag=null;
+  flashLbl(matchMedia('(pointer:coarse)').matches?'DRAG TO LOOK · PINCH TO ZOOM':'DRAG TO LOOK · SCROLL TO ZOOM');
+ }else{
+  o.touches.clear();
+  // Never interpolate straight through the player after looking back.
+  if(S.state==='aim'&&Math.cos(o.yaw-S.yaw)<.15){
+   o.active=false;desiredCam(camPos,camTgt);
+  }
+ }
+ o.active=on;
+ document.body.classList.toggle('adjustView',on);
+ const btn=$('shotView');
+ btn.setAttribute('aria-pressed',String(on));
+ btn.setAttribute('aria-label',on?'Reset camera behind the ball':'Move camera without aiming');
+ btn.title=on?'Reset camera (C)':'Move camera (C) or right-drag';
+ btn.lastElementChild.textContent=on?'RESET':'VIEW';
+}
+function addressOrbit(p,t){
+ const b=ball.position,o=shotView,[fx,fz]=dirOf(o.yaw);
+ const back=o.range*Math.cos(o.pitch);
+ p.set(b.x-fx*back,b.y+o.range*Math.sin(o.pitch),b.z-fz*back);
+ // Aim just above the ball, leaving the lower part of the frame for the HUD.
+ const angle=o.pitch-.17;
+ t.set(p.x+fx*back,p.y-Math.tan(angle)*back,p.z+fz*back);
+}
 // Stable level-putt scales. Cup position and local grade never enter this calibration.
 const PUTT_RANGES=[12,40,90];
 function levelRun(v){
@@ -10383,6 +10513,7 @@ function placeGolfer(){
  if(S.state==='aim')ball.rotation.set(-.86,-S.yaw,ball.material.userData.skin==='split_lime'?0:Math.PI/2,'YXZ');
  const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const gx=ball.position.x-rx*.85,gz=ball.position.z-rz*.85;golfer.position.set(gx,standY(gx,gz,ball.position.x,ball.position.z),gz);golfer.rotation.y=-S.yaw;}
 function setupLie(x,z,cut){
+ setShotView(false);
  // Recover a stale invalid lie too, without charging another stroke.
  if(!cut&&route?.surface.bridges.length&&surf(x,z)==='water'){
   const safe=S.prev&&surf(S.prev.x,S.prev.z)!=='water'?S.prev:TEE;
@@ -10444,6 +10575,7 @@ $('lensOut').onclick=()=>setLandingLens(landingLens-1);
 $('lensIn').onclick=()=>setLandingLens(landingLens+1);
 
 function desiredCam(p,t){
+ if(shotView.active&&S.state==='aim'){addressOrbit(p,t);fitFrame(p,t);return;}
  if(S.inspect&&S.state==='aim'&&S.club!==PUTTER){
   landingFrame(p,t);return;
  }
@@ -10474,6 +10606,15 @@ function desiredCam0(p,t){
   const [fx,fz]=dirOf(S.yaw),pt=innerWidth/innerHeight<.8,back=pt?7.7:8.4,side=pt?.15:.92;
   p.set(b.x-fx*back-fz*side,b.y+(pt?2:1.58),b.z-fz*back+fx*side);
   t.set(b.x+fx*60,b.y+(pt?-2.7:1.35),b.z+fz*60);
+ }
+ else if(S.camMode==='aim'&&route?.base.cliffApproach){
+  const [fx,fz]=dirOf(S.yaw),pt=camera.aspect<.8;
+  // Lower the eye on the uphill lie and tilt with the fairway. Keep the
+  // normal camera on the tee, on the plateau and when playing back down.
+  const climb=THREE.MathUtils.smoothstep(H(b.x+fx*24,b.z+fz*24)-b.y,2,9);
+  const back=pt?7.4:7,side=pt?.15:.9;
+  p.set(b.x-fx*back-fz*side,b.y+(pt?2.9:2.52)-climb*(pt?2.1:2),b.z-fz*back+fx*side);
+  t.set(b.x+fx*60,b.y-(pt?11:6.2)+climb*(pt?16:15),b.z+fz*60);
  }
  else if(S.camMode==='aim'){const [fx,fz]=dirOf(S.yaw);const rx=-fz,rz=fx;const pt=innerWidth/innerHeight<0.8;p.set(b.x-fx*(pt?7.4:7.0)+rx*(pt?0.15:0.9),b.y+(pt?2.9:2.52),b.z-fz*(pt?7.4:7.0)+rz*(pt?0.15:0.9));t.set(b.x+fx*60,b.y-(pt?11:6.2),b.z+fz*60);}
  else if(S.camMode==='putt'&&['flight','settle'].includes(S.state)){
@@ -10644,6 +10785,8 @@ function updateHUD(){
  ui.dist.innerHTML=(feet?Math.max(1,Math.round(d*3)):yards)+' <small>'+(feet?'FT':'YD')+'</small>';
  const dock=$('hud');
  dock.dataset.phase=S.state;
+ $('shotView').hidden=S.state!=='aim'||S.inspect||RANGE.on;
+ if(S.inspect||S.state!=='aim'||RANGE.on)setShotView(false);
  if(!$('tvTitle').hidden&&!['aim','settle','cart'].includes(S.state))clearTitle();
  dock.classList.toggle('putting',pt);
  $('pill').classList.toggle('putting',pt);
@@ -10791,7 +10934,7 @@ function swingAction(){
   // Don't turn a tap on a stale Watch button into a swing.
   if(ui.swing.classList.contains('watchTurn')){showTurn(null);return;}
  }
- if(S.state==='aim'){S.state='power';S.coachRetry=false;S.power=0;S.powerPhase=0;S.maxTime=0;dots.visible=false;teleHide();}
+ if(S.state==='aim'){$('clipShot').hidden=true;setShotView(false);S.state='power';S.coachRetry=false;S.power=0;S.powerPhase=0;S.maxTime=0;dots.visible=false;teleHide();}
  else if(S.state==='power'){S.lockP=S.override?S.override.power:S.power;S.state='accuracy';startAccuracy();}
  else if(S.state==='accuracy'){strike(S.needle);}
  updateHUD();if(crew)sendPlay();
@@ -10929,6 +11072,7 @@ function updateMeter(){
 }
 function showToast(on){$('toast').style.display=on?'block':'none';}
 function resetHole(randomWind){
+ $('clipShot').hidden=true;setShotView(false);
  crowd.quiet();
  if(route?.gallery)route.gallery.cheer=-10;
  // A replay replaces the score for this slot, even if this was a course finale.
@@ -13271,6 +13415,7 @@ let menuView=null,menuReturn='aim',menuParent='main';
 const MENUP={main:'mMain',courses:'mCoursesP',gear:'mGearP',pause:'mPauseP'};
 function setPlayUI(on){for(const id of ['hud','pill','tr'])$(id).classList.toggle('hidden',!on);if(!on)$('cartUI').classList.add('hidden');}
 function showMenu(view){
+ setShotView(false);
  crowd.quiet();
  clearTitle();
  if(caddie?.active){caddie.pause();return}
@@ -13353,7 +13498,7 @@ function paintHomeParty(r){
 
 function homeLabels(){
  paintHomeParty(crew);
- $('homeFilms').hidden=!ntReel.length;
+ updateClipCount();
  $('quickLabel').textContent=S.inRound?'Resume':'Play free';
  $('courseTag').textContent=RUN.quick?roundTitle()+' · '+(RUN.quick.index+1)+'/'+RUN.quick.holes.length+' · '+RUN.quick.holes[RUN.quick.index].name:RANGE.on?'Driving range':displayName(COURSE.name.replace(/^DUMB LUCK /,''))+' · Hole '+(holeIdx+1)+' · '+playRules().name;
  offerLabel();updateVenue();
@@ -13784,10 +13929,8 @@ function dragSetting(g){
 function validGrab(g){return canGrab()&&S.inspect===g.view&&S.club===g.club&&S.shape===g.shape;}
 function clampAimYaw(yaw){
  if(RANGE.on)return Math.max(-.72,Math.min(.72,yaw));
- const {x,z}=ball.position,pin=yawTo(x,z);
- // A dogleg's initial street heading can be outside the flag's aiming arc.
- const street=route?.base?.elbow?addressYaw(x,z):pin;
- return Math.max(Math.min(pin,street)-.6,Math.min(Math.max(pin,street)+.6,yaw));
+ // Keep a continuous full circle through the +/- pi seam.
+ return Math.atan2(Math.sin(yaw),Math.cos(yaw));
 }
 function flushGrab(dt=0){
  const g=grab;if(!g)return;
@@ -14070,7 +14213,11 @@ function stepControl(dt){
  if(age<=.165)return;
  const u=Math.min(1,(age-.165)/.92),ramp=u*u*(3-2*u);
  const elapsed=Math.min(dt,age-.165)*(a.precise?.28:1);
- if(a.turn)aim(a.dir*elapsed*(S.club===PUTTER?.018+.098*ramp:.042+.247*ramp));
+ if(a.turn){
+  // Keep taps and Shift precise. A sustained hold can turn all the way back.
+  const sweep=a.precise||RANGE.on?0:THREE.MathUtils.smoothstep(age,1.1,1.95);
+  aim(a.dir*elapsed*((S.club===PUTTER?.018+.098*ramp:.042+.247*ramp)+1.12*sweep));
+ }
  else{
   a.yd=Math.max(1,a.yd+a.dir*elapsed*(9+40*ramp));
   if(Math.abs(a.yd-S.aimYd)>=.065)selectCarry(a.yd,true);
@@ -14258,7 +14405,43 @@ menuTap($('exitBtn'),()=>{snd.click();exitRange();});
 window.addEventListener('pointerdown',audioUnlock,{capture:true});
 window.addEventListener('keydown',audioUnlock,{capture:true});
 let drag=null;
+$('shotView').onclick=()=>{setShotView(!shotView.active);$('shotView').blur()};
+for(const target of [canvas,carryPin]){
+ target.addEventListener('contextmenu',e=>{if(shotView.active||canMoveView())e.preventDefault()});
+}
+carryPin.addEventListener('pointerdown',e=>{if(e.button===2)startViewDrag(e)});
+canvas.addEventListener('wheel',e=>{
+ if(!shotView.active||!canMoveView())return;
+ e.preventDefault();
+ const step=THREE.MathUtils.clamp(e.deltaY*(e.deltaMode?.04:.0016),-.3,.3);
+ shotView.range=THREE.MathUtils.clamp(shotView.range*Math.exp(step),4.5,26);
+},{passive:false});
+canvas.addEventListener('pointermove',e=>{
+ const o=shotView,a=o.touches.get(e.pointerId);
+ if(!a||!o.active||S.state!=='aim')return;
+ const x=e.clientX,y=e.clientY;
+ if(o.touches.size===2){
+  const b=[...o.touches.values()].find(p=>p!==a);
+  const span=(x,y)=>Math.max(12,Math.hypot(x-b.x,y-b.y));
+  o.range=THREE.MathUtils.clamp(o.range*span(a.x,a.y)/span(x,y),4.5,26);
+ }else{
+  o.yaw-=(x-a.x)*4.6/Math.min(880,innerWidth);
+  o.pitch=THREE.MathUtils.clamp(o.pitch+(y-a.y)*2.45/Math.min(850,innerHeight),.05,1.32);
+ }
+ a.x=x;a.y=y;
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+ canvas.addEventListener(type,e=>shotView.touches.delete(e.pointerId));
+window.addEventListener('blur',()=>shotView.touches.clear());
+function startViewDrag(e){
+ if(e.button===2)setShotView(true);
+ if(!shotView.active||!canMoveView()||shotView.touches.size>=2)return;
+ e.preventDefault();canvas.setPointerCapture(e.pointerId);
+ shotView.touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+}
 canvas.addEventListener('pointerdown',e=>{
+ if(shotView.active||e.button===2){startViewDrag(e);return;}
+ if(e.button!==0)return;
  if(!e.isPrimary||grab)return;
  if(S.state==='flyover'){endFly();return;}
  if(S.inspect&&book.classList.contains('open'))expandChart(false);
@@ -14335,6 +14518,7 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();endKeyHold();
   if(SP.open)openSpin(false);
   else if(book.classList.contains('open'))expandChart(false);
+  else if(shotView.active)setShotView(false);
   else if(S.inspect)targetToggle();
   else if(S.state==='flyover')endFly();
   else if(S.state==='aim')showMenu('pause');
@@ -14362,7 +14546,8 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(e.repeat)return;
- if(k==='KeyB'){e.preventDefault();openBag();}
+ if(k==='KeyC'){e.preventDefault();setShotView(!shotView.active);}
+ else if(k==='KeyB'){e.preventDefault();openBag();}
  else if(k==='KeyT'){e.preventDefault();cycleShape();}
  else if(k==='BracketRight'||k==='KeyE')changeClub(1);
  else if(k==='BracketLeft'||k==='KeyQ')changeClub(-1);
@@ -14845,6 +15030,7 @@ function labelScorecard(){
  $('cardHole').textContent=(RUN.quick?(scoreIndex()+1)+' of '+scoreHoles().length:'Hole '+(holeIdx+1))+(HOLE.name?'  ·  '+HOLE.name:'');
 }
 function showCard(){
+ showSaveButton('keepFinish',lastFilm?.round===RUN&&lastFilm.source===S.sim?lastFilm.clip:null);
  hideHonor();
  const n=S.strokes,d=n-HOLE.par,hs=scoreHoles(),last=lastTee(),slot=scoreIndex();
  RUN.h[slot]={s:n,sh:RUN.cur};roundScores[slot]=n;
@@ -14961,7 +15147,7 @@ function clearAddress(p,t){
  const surface=route?.surface;
  if(!surface)return;
  const b=ball.position,g=golfer.position;
- if(lastAddress?.surface===surface&&lastAddress.x===p.x&&lastAddress.z===p.z&&lastAddress.y===p.y&&lastAddress.yaw===S.yaw&&lastAddress.height===b.y){
+ if(lastAddress?.surface===surface&&lastAddress.x===p.x&&lastAddress.z===p.z&&lastAddress.y===p.y&&lastAddress.yaw===S.yaw&&lastAddress.height===b.y&&lastAddress.orbit===shotView.active){
   p.y=lastAddress.py;t.y=lastAddress.ty;return;
  }
  const oldY=p.y;
@@ -14971,8 +15157,10 @@ function clearAddress(p,t){
    const q=i/22,x=anchor.x+(p.x-anchor.x)*q,z=anchor.z+(p.z-anchor.z)*q;
    const lo=b.y+q*rise;
    const obj=surface.solid(x,z,lo-.17,lo+.29,.26);
-   const top=Math.max(H(x,z)+.12,obj?obj.top+.34:-Infinity);
-   rise=Math.max(rise,Math.min(7.65,(top-b.y)/q));
+   // A steep bank can be higher than the old fixed camera ceiling.
+   const ground=H(x,z)+Math.max(.12,q);
+   rise=Math.max(rise,(ground-b.y)/q);
+   if(obj)rise=Math.max(rise,Math.min(7.65,(obj.top+.34-b.y)/q));
   }
  }
  if(rise>oldY-b.y+.01){
@@ -14980,14 +15168,14 @@ function clearAddress(p,t){
   const angle=Math.atan2(p.y-t.y,l)+Math.atan2(rise,d)-Math.atan2(p.y-b.y,d);
   p.y=b.y+rise;t.y=p.y-l*Math.tan(angle);
  }
- lastAddress={surface,x:p.x,z:p.z,y:oldY,yaw:S.yaw,height:b.y,py:p.y,ty:t.y};
+ lastAddress={surface,orbit:shotView.active,x:p.x,z:p.z,y:oldY,yaw:S.yaw,height:b.y,py:p.y,ty:t.y};
 }
 
 function fitFrame(p,t){
  clearAddress(p,t);
  const Hh=innerHeight,lim=Math.max(Hh*0.3,hudTopPx()-50),want=1-2*lim/Hh;
  fitCam.fov=S.baseFov;fitCam.aspect=camera.aspect;fitCam.updateProjectionMatrix();
- const g=golfer.position,b=ball.position,f=dirOf(S.yaw);
+ const g=golfer.position,b=ball.position,f=dirOf(shotView.active?shotView.yaw:S.yaw);
  let px=p.x,py=p.y,pz=p.z,tx=t.x,ty=t.y,tz=t.z,tilt=0;
  for(let it=0;it<14;it++){
   fitCam.position.set(px,py,pz);fitCam.lookAt(tx,ty,tz);fitCam.updateMatrixWorld(true);
@@ -15461,7 +15649,7 @@ function crossing(c){
   // Take the planned bridge on approach. Once on a deck, trust the
   // axles even if a manual driver chose the other fork.
   if(n===gap&&best&&b.alternate){
-   const committed=n<=2||c.manual;
+   const committed=n<=2||c.manual||n<=8&&Math.abs(c.x-deckX(b,d))<3.6;
    if(committed?Math.abs(c.x-deckX(b,d))<Math.abs(c.x-deckX(best,d)):c.fork===b)best=b;
   }
   if(n<gap){best=b;gap=n;}
@@ -15541,7 +15729,7 @@ function cartContact(c,x,z,face){
    if(d>=b.a-.2&&d<=b.b+.2&&Math.abs(Math.abs(u-deckX(b,d))-2.5)<radius+.18){
     if(face){
      const h=deckHeading(b,d),delta=u-deckX(b,d),dir=Math.sign(delta)*(Math.abs(delta)>2.5?1:-1);
-     face.nx=dir*Math.cos(h);face.nz=dir*Math.sin(h);face.shift=shift;
+     face.nx=dir*Math.cos(h);face.nz=dir*Math.sin(h);face.shift=shift;face.bridge=b;
     }
     return 'rail';
    }
@@ -15734,6 +15922,31 @@ function collideCart(c,face,kind,speed,glancing){
 }
 // Keep a glancing cart moving along the face, progressively aligning the
 // wheels. Recheck the whole chassis at the new pose, including the far end.
+// After a low-speed stop, let the tires follow the inside of the rail.
+// At the posts, ease toward the opening only while still on the bank.
+// The normal contact, damage and overboard checks run before this.
+function easeOffRail(c,b,sg,dt){
+ const d=12-c.z,mid=deckX(b,d),offset=mid-c.x;
+ const bank=d<b.a-.2||d>b.b+.2;
+ if(Math.abs(offset)>(bank?3.55:2.42))return;
+ const facing=Math.cos(c.h-deckHeading(b,d))<0?-1:1;
+ c.railExit={b,sg,facing,until:c.t+1.1};
+ const target=Math.atan2((deckX(b,d+sg*facing*3)-c.x)*sg,3*facing);
+ const a=target-c.h;
+ const h=c.h+THREE.MathUtils.clamp(Math.atan2(Math.sin(a),Math.cos(a)),-3*dt,3*dt);
+ let x=c.x+THREE.MathUtils.clamp(offset,-2.5*dt,2.5*dt);
+ const probe={x:c.x,z:c.z,h,y:c.y,v:0,air:false};
+ // A previous turn can leave a corner inside a curved rail. Separate
+ // only the existing overlap, never pass through a post or another cart.
+ if(!bank&&cartContact(c,c.x,c.z)==='rail'){
+  for(let i=0;i<14&&cartContact(probe,x,c.z)==='rail';i++){
+   x+=THREE.MathUtils.clamp(mid-x,-.05,.05);
+  }
+ }
+ if(!cartBlocked(x,c.z)&&!cartContact(probe,x,c.z)&&!peerCart(probe,x,c.z)){
+  c.h=h;c.x=x;
+ }
+}
 function slideCart(c,face,travel,sg,dt,first){
  const ux=Math.sin(travel)*sg,uz=-Math.cos(travel)*sg;
  const normal=-(ux*face.nx+uz*face.nz);
@@ -15951,7 +16164,7 @@ function cartStart(ox,oz){CART.edgeGrace=0;CART.tookOver=false;CART.bumpTime=CAR
   if(!ok){CARTM.root.visible=false;setupLie(b.x,b.z,false);return;}
  }
  C.bite=null;C.leanRate=C.pitchRate=0;C.recoil=C.knock=C.strike=null;C.hitAt=-1;C.riderScars=0;
- C.skidPos=0;C.nextFork=null;C.fork=null;C.steerTime=0;C.x=sx;C.z=sz;C.slip=0;C.v=0;C.steer=0;C.throttle=0;C.assist=1;C.lens=null;C.stepDebt=0;C.revDelay=0;C.track=0;C.braking=false;C.contact='';C.lean=0;C.squat=0;C.bump=0;C.t=0;C.blockT=0;C.pitch=0;C.roll=0;cartClearIn();
+ C.railExit=null;C.skidPos=0;C.nextFork=null;C.fork=null;C.steerTime=0;C.x=sx;C.z=sz;C.slip=0;C.v=0;C.steer=0;C.throttle=0;C.assist=1;C.lens=null;C.stepDebt=0;C.revDelay=0;C.track=0;C.braking=false;C.contact='';C.lean=0;C.squat=0;C.bump=0;C.t=0;C.blockT=0;C.pitch=0;C.roll=0;cartClearIn();
  paintRack(CARTM.rack,GP.finish);seatPose(true);CARTM.seat.add(golfer);golfer.position.set(0,0,0);golfer.rotation.set(0,0,0);golfer.visible=true;
  C.on=true;chaos.start(C);C.keep=false;CARTM.root.visible=true;cartPlace(0,true);
  beacon.position.set(b.x,H(b.x,b.z),b.z);
@@ -16429,7 +16642,7 @@ function cartStep(dt){
  if(C.v>0&&toward>.3){
   // A ball just off the end of a bridge can be inside the pickup radius
   // while the rear wheels still need to clear the deck. Keep a walking pace.
-  const onSpan=guide&&nav&&nav.gap>nav.b.a-nav.b.b+3.15;
+  const onSpan=nav&&nav.gap>nav.b.a-nav.b.b+3.15;
   const cap=Math.max(onSpan?2:0,Math.sqrt(2*28*Math.max(0,dist-arriveR+.35)));
   if(C.v>cap)C.v=Math.max(cap,Math.min(C.v,v0)-37*dt);
  }else if(gas&&!st&&dist<18)C.v=Math.min(C.v,Math.max(2,dist*.88));
@@ -16460,6 +16673,17 @@ function cartStep(dt){
  const slipGain=slide*.97+(1-slide)*load;
  C.slip=C.v<=0?0:Math.max(-.72,Math.min(.72,((C.slip||0)+yawStep*slipGain)*Math.exp(-dt*catchRate)));
  if(Math.abs(C.slip)<.0001)C.slip=0;
+ // Unwind the wheel once the bumper clears the post. Give control
+ // back immediately on steering, braking or a change of direction.
+ if(C.railExit){
+  const {b,sg,facing,until}=C.railExit;
+  if(guide||st||handbrake||C.t>until||sg!==(gas?1:rev?-1:0))C.railExit=null;
+  else{
+   const x=deckX(b,12-C.z+sg*facing*3.5);
+   const delta=Math.atan2((x-C.x)*sg,3.5*facing)-C.h;
+   C.h+=THREE.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-3*dt,3*dt);
+  }
+ }
  if(guide)assistCrossing(C,nav,gas,st,dt*C.assist);
  if(!nav&&guide&&C.v>0){
   const direct=Math.atan2(dx,-dz)-C.h;
@@ -16481,6 +16705,19 @@ function cartStep(dt){
    if(pivot&&C.t<pivot.until){
     if(C.v<1.8)d=pivot.side*.21;
     else C.hunt.pivot=null;
+   }
+  }
+  // Follow the fringe when the destination lies beyond the protected
+  // green. Steer away from the edge until the direct line opens again.
+  if(route&&!C.green&&dist>14&&(hunting&&!C.hunt.found||route.surface.greenEdge(C.tx,12-C.tz)>5)){
+   const edge=route.surface.greenEdge,x=C.x,at=12-C.z,gap=edge(x,at);
+   if(gap<4&&(C.contact==='green'||edge(x+2*Math.sin(C.h+d),at+2*Math.cos(C.h+d))<gap)){
+    const nx=edge(x+.3,at)-edge(x-.3,at),nz=edge(x,at-.3)-edge(x,at+.3);
+    // On a dogleg approach the inside sidewalk can pinch down to a
+    // cart's width. Take the open street side as we enter the green.
+    const side=route.base.elbow&&at<route.base.cup-12?route.base.elbow.side:Math.sign(dx*nz-dz*nx)||1;
+    const a=Math.atan2(nx,-nz)-side*(.94+.18*gap)-C.h;
+    d=Math.atan2(Math.sin(a),Math.cos(a));
    }
   }
   C.h+=Math.max(-2.8,Math.min(2.8,d*7.6))*C.assist*dt;
@@ -16511,6 +16748,14 @@ function cartStep(dt){
   const under=cartBlocked(nx,nz);
   if((under==='water'||under==='cliff')&&leaveBank(C,under,fn[0]*sg,fn[1]*sg))return;
   if(bl==='water'||bl==='cliff')bl=under;
+ }
+ // A green has many valid parking spots. The chosen point is just the
+ // guide's destination. Require a dry approach and a completed crossing.
+ if(!hit&&bl==='green'&&!C.air&&!C.repair&&!C.passenger&&
+    (C.green||dist<15||route?.surface.greenEdge(C.tx,12-C.tz)<=5&&
+     (!C.hunt||C.hunt.found)&&cartReach(C.x,C.z,C.tx,C.tz))&&!bridgeAt(C.x,C.z)&&!cartBlocked(C.x,C.z)&&
+    (!nav||nav.gap<=nav.b.a-nav.b.b+2.55)){
+  cartArrive();return;
  }
  if(hit||bl&&(nav||chaos.protectedCart(C))){
   const face=other||probeFace;
@@ -16553,7 +16798,10 @@ function cartStep(dt){
     cartPlace(dt,false);return;
    }
    if(!other&&!C.repair&&dist<6.25&&(!nav||nav.gap<=nav.b.a-nav.b.b+2.55)){cartArrive();return;}
-   if(st)C.h+=st*dt*1.75*(gas?1:-1);
+   if(fixed==='rail'&&!C.repair&&!C.passenger&&!handbrake&&(gas||rev)&&av<3&&!st){
+    easeOffRail(C,probeFace.bridge,rev?-1:1,dt);
+   }
+   else if(st)C.h+=st*dt*1.75*(gas?1:-1);
    else if(guide&&C.hunt&&!nav&&!C.repair&&!other){
     const h=C.hunt;
     if(!h.pivot||C.t>h.pivot.until){
@@ -16580,7 +16828,7 @@ function cartStep(dt){
     C.h+=Math.atan2(Math.sin(a-C.h),Math.cos(a-C.h))*(1-Math.exp(-9*dt));
    }
   }
- }else if(bl){if(!C.air&&bl==='green'&&dist<(C.green?9:15)){cartArrive();return;}if(!C.contact)C.bump=Math.min(1,av*.08);
+ }else if(bl){if(!C.contact)C.bump=Math.min(1,av*.08);
   C.contact=bl;C.slip=0;C.v=0;C.throttle=0;C.blockT+=dt;
   if(st&&!C.air)C.h+=st*dt*1.45*(gas?1:-1);}
  else if(Number.isFinite(nx)&&Number.isFinite(nz)){C.x=nx;C.z=nz;C.track=(C.track||0)+step;if(step)C.contact='';C.blockT=Math.max(0,C.blockT-dt);}
@@ -17275,6 +17523,7 @@ function gapLabels(b){
 
 
 function expandChart(open){
+ if(open)setShotView(false);
  $('rangeMap').setAttribute('aria-expanded',String(open&&RANGE.on));
  document.body.classList.toggle('showChart',open);book.classList.toggle('open',open);targetReadout();book.setAttribute('aria-expanded',String(open));
  book.setAttribute('aria-label',open?'Tap or drag map to aim or close below':RANGE.on?'Open range map':'Open hole map');
@@ -22270,6 +22519,99 @@ const ntFilmBall=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.Mesh
 ntFilmBall.visible=false;scene.add(ntFilmBall);
 function ntValid(f){return f&&typeof f.who==='string'&&f.who.length<20&&typeof f.title==='string'&&f.title.length<48&&Array.isArray(f.path)&&f.path.length>=6&&f.path.length<=700&&f.path.length%3===0&&f.path.every(n=>Number.isFinite(n)&&Math.abs(n)<1500000)&&Number.isInteger(f.hole)&&Number.isFinite(f.step)&&f.step>0&&f.step<1&&typeof f.course==='string'&&byTee.has(f.course+'-'+(f.hole+1))}
 try{ntReel=JSON.parse(localStorage.getItem('dlg3d-reel-v1')||'[]').filter(ntValid).slice(0,16)}catch{}
+// Keep explicit saves separate from the automatically rotating reel. Store
+// positions rather than recording the player's screen, microphone or voice chat.
+let lastFilm=null,filmHome=null,confirmRemove=null;
+const filmKey='dlg3d-saved-replays-v1',maxFilms=32;
+function readFilms(){
+ try{return JSON.parse(localStorage.getItem(filmKey)||'[]').filter(ntValid).slice(0,maxFilms)}catch{return []}
+}
+let savedFilms=readFilms();
+function sameFilm(a,b){
+ return a.course===b.course&&a.hole===b.hole&&a.at===b.at&&a.path.length===b.path.length&&a.path.every((v,i)=>v===b.path[i]);
+}
+function hasFilm(f){return savedFilms.some(row=>sameFilm(row,f))}
+function filmStatus(message=''){
+ const e=$('filmStatus');e.hidden=!message;e.textContent=message;
+}
+function updateClipCount(){
+ $('clipCount').textContent=savedFilms.length+' / '+maxFilms;
+}
+function offerClip(f){
+ const btn=$('clipShot'),label=btn.querySelector('span');
+ clearTimeout(offerClip.timer);
+ btn.hidden=false;btn.classList.remove('saved');label.textContent='Clip shot';
+ btn.onclick=()=>{
+  if(btn.classList.contains('saved'))return;
+  const error=hasFilm(f)?'':changeSaved(f);
+  if(error){uToast('COULD NOT CLIP',error);return}
+  btn.classList.add('saved');label.textContent='✓ Saved';btn.blur();
+  offerClip.timer=setTimeout(()=>{btn.hidden=true},1850);
+ };
+}
+function syncSaves(){
+ for(const id of ['keepShot','keepFinish','keepDaily','keepPin','keepNote']){
+  const el=$(id),f=el.replay;
+  if(f)showSaveButton(id,f);
+ }
+ updateClipCount();
+ if(ntPlay)$('keepFilm').textContent=hasFilm(ntPlay.f)?'Remove saved replay':'Save replay';
+}
+function changeSaved(f,remove=false){
+ if(!ntValid(f))return 'Replay unavailable';
+ const items=readFilms().filter(row=>!sameFilm(row,f));
+ if(!remove){
+  if(items.length>=maxFilms)return 'My clips is full · Remove a saved replay first';
+  items.unshift(f);
+ }
+ try{localStorage.setItem(filmKey,JSON.stringify(items))}
+ catch{return 'Storage unavailable · Could not save changes'}
+ savedFilms=items;syncSaves();return '';
+}
+window.addEventListener('storage',e=>{
+ if(e.key===filmKey||e.key===null){savedFilms=readFilms();syncSaves()}
+});
+function showSaveButton(id,f){
+ const btn=$(id);btn.hidden=!f;btn.replay=f;
+ if(!f){btn.onclick=null;return}
+ const label=id==='keepShot'?btn.querySelector('span'):btn;
+ label.textContent=hasFilm(f)?'View saved replay':id==='keepShot'?'Save last replay':id==='keepNote'?'Save replay':'Clip shot';
+ btn.onclick=()=>{
+  if(hasFilm(f)){ntShowClip(f);return}
+  const error=changeSaved(f);
+  if(error){ntShowClip(f);filmStatus(error)}
+ };
+}
+// Only borrow the course at the idle home screen. A live round keeps
+// its world, ball and score even when viewing a different hole's trace.
+function filmCourse(f){
+ if(menuView!=='main'||S.inRound||crew||daily||dayRun||RANGE.on||guide||CART.on)return;
+ const course=byTee.get(f.course+'-'+(f.hole+1))?.course;
+ if(!course?.holes[f.hole])return;
+ filmHome??={course:COURSE,hole:holeIdx,cup:[CUP.x,CUP.z]};
+ if(course!==COURSE||holeIdx!==f.hole){COURSE=course;setHole(f.hole)}
+ filmPin(f.cup);
+}
+function filmPin(cup){
+ if(!Array.isArray(cup)||cup.length!==2||!cup.every(Number.isFinite)||surf(...cup)!=='green')return;
+ [CUP.x,CUP.z]=cup;CUPH=H(...cup);flagG.position.set(CUP.x,CUPH,CUP.z);seatCup();
+}
+function restoreFilmCourse(){
+ if(!filmHome)return;
+ const home=filmHome;filmHome=null;
+ if(COURSE!==home.course||holeIdx!==home.hole){COURSE=home.course;setHole(home.hole)}
+ filmPin(home.cup);
+}
+$('keepFilm').onclick=()=>{
+ const f=ntPlay?.f;if(!f)return;
+ const removing=hasFilm(f);
+ if(removing&&confirmRemove!==f){
+  confirmRemove=f;$('keepFilm').textContent='Confirm removal';return;
+ }
+ confirmRemove=null;
+ const error=changeSaved(f,removing);
+ filmStatus(error||(removing?'Removed from saved replays':'Saved to My clips on this device'));
+};
 function ntSave(f,title,who='You',cart=false,rank=0){
  if(caddie?.active)return;
  const clip={path:f.path.slice(),hole:f.hole,step:f.step,title,who,course:COURSE.id,cart,at:Date.now()};
@@ -22323,30 +22665,116 @@ function nightWreck(){
  if(!RANGE.on&&!daily&&!caddie?.active)roundStats().wreck++;
  ntBump={end:performance.now()+1020,title:(chaos.label(CART.fall?.kind)||(CART.fall?'Off the edge':'Wreck'))+' · +1'}
 }
+// Render a single loop only on request. The theatre canvas contains
+// just the selected replay, never a desktop, a HUD or a microphone.
+let filmExport=null;
+const filmType=typeof window.MediaRecorder?.isTypeSupported==='function'&&ntViewer.captureStream&&
+ ['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+function stopFilmExport(cancel=true){
+ const job=filmExport;if(!job)return;
+ filmExport=null;job.cancel=cancel;
+ clearTimeout(job.timeout);
+ $('ntAngle').disabled=false;$('filmVideo').textContent='Download video';
+ if(job.recorder.state!=='inactive')job.recorder.stop();
+ job.stream.getTracks().forEach(track=>track.stop());
+}
+$('filmVideo').onclick=()=>{
+ if(!ntPlay||!filmType)return;
+ if(filmExport){stopFilmExport();filmStatus('Download cancelled');return}
+ let stream;
+ try{
+  stream=ntViewer.captureStream(30);
+  const recorder=new MediaRecorder(stream,{mimeType:filmType,videoBitsPerSecond:4800000});
+  const job={recorder,stream,f:ntPlay.f},chunks=[];
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onerror=()=>{
+   job.cancel=true;
+   if(filmExport===job){stopFilmExport();filmStatus('Video unavailable on this device')}
+  };
+  recorder.onstop=()=>{
+   if(job.cancel)return;
+   if(!chunks.length){filmStatus('No video captured. Try again.');return}
+   const mp4=filmType.startsWith('video/mp4'),a=document.createElement('a');
+   const url=URL.createObjectURL(new Blob(chunks,{type:mp4?'video/mp4':'video/webm'}));
+   a.href=url;a.download='Dumb-Luck-'+job.f.course+'-'+(job.f.hole+1)+'-'+Date.now()+(mp4?'.mp4':'.webm');
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   filmStatus('Video ready · '+(mp4?'MP4':'WebM')+' · No audio');
+  };
+  filmExport=job;recorder.start();
+  job.timeout=setTimeout(()=>{if(filmExport===job){stopFilmExport();filmStatus('Video timed out. Try again.')}},24000);
+  ntPlay.start=performance.now();ntTickAt=0;
+  $('ntAngle').disabled=true;$('filmVideo').textContent='Cancel download';
+  filmStatus('Making a silent video · Keep this replay open');
+ }catch{
+  stopFilmExport();stream?.getTracks().forEach(t=>t.stop());filmStatus('Video unavailable on this device');
+ }
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&filmExport){stopFilmExport();filmStatus('Download cancelled')}});
 function ntShowClip(f,start=performance.now(),idx=0){
  if(!ntValid(f))return;
+ stopFilmExport();
+ if(f!==ntPlay?.f){
+  filmCourse(f);
+  $('ntOnAir').textContent='REPLAY   /   THIS DEVICE';
+ }
+ confirmRemove=null;
+ filmStatus(COURSE.id!==f.course||holeIdx!==f.hole?'Flight trace · Watch in 3D from My clips on the home screen after your round.':'');
+ $('keepFilm').textContent=hasFilm(f)?'Remove saved replay':'Save replay';
  ntPlay={f,start};ntAngle=idx;ntTickAt=0;
+ $('ntScreen').querySelector('.ntClose').textContent=$('honors').open?'Back to awards':
+  $('notePanel').open?'Back to shot history':$('daySheet').open?'Back to Daily':
+  $('pinPanel').open?'Back to results':'Back to library';
+ $('ntScreen').scrollTop=0;
  $('ntTitle').textContent=f.title+' · '+f.who;
- $('ntList').hidden=true;ntViewer.hidden=$('ntAngles').hidden=false;
+ $('filmVideo').hidden=!filmType;
+ $('clipTabs').hidden=$('ntList').hidden=true;ntViewer.hidden=$('ntAngles').hidden=false;
  $('ntShare').hidden=!crew?.nt||!nightHost(crew)||!crew.online;
  $('ntAngle').textContent='Lens · '+['Chase','Tower','Top down'][idx];
  if(!$('ntScreen').open)$('ntScreen').showModal()
 }
-function ntLibrary(){
+function ntLibrary(auto=false){
+ stopFilmExport();$('filmVideo').hidden=true;
+ restoreFilmCourse();filmStatus();confirmRemove=null;
  $('ntScreen').querySelector('.ntClose').textContent=menuView?'Back to menu':'Back to play';
- ntPlay=null;ntViewer.hidden=$('ntAngles').hidden=true;$('ntList').hidden=false;
- $('ntTitle').textContent='Film room';$('ntList').replaceChildren();
- $('ntOnAir').textContent='HIGHLIGHTS   /   THIS DEVICE';
- if(!ntReel.length)$('ntList').textContent='Aces, close calls, long drives and cart wrecks will appear here.';
- for(const f of ntReel){
-  const b=ntButton(f.title+' · '+f.who,()=>ntShowClip(f));
-  const label=document.createElement('small');label.textContent=byTee.get(f.course+'-'+(f.hole+1)).name;b.append(label);$('ntList').append(b)
+ ntPlay=null;ntViewer.hidden=$('ntAngles').hidden=true;
+ const list=$('ntList');list.hidden=$('clipTabs').hidden=false;list.replaceChildren();
+ $('ntTitle').textContent='Clip library';
+ $('ntOnAir').textContent='REPLAYS   /   THIS DEVICE';
+ $('mineTab').textContent='My clips · '+savedFilms.length+'/'+maxFilms;
+ $('mineTab').setAttribute('aria-pressed',String(!auto));
+ $('autoTab').setAttribute('aria-pressed',String(auto));
+ const highlight=ntReel.filter(f=>!hasFilm(f));
+ const last=lastFilm?.clip;
+ if(auto&&last&&!hasFilm(last))highlight.unshift(last);
+ const rows=auto?highlight:savedFilms;
+ if(!rows.length){
+  const help=document.createElement('p');
+  help.textContent=auto?'Standout shots and cart moments appear here automatically.':'Tap Clip shot after a stroke to keep it here. You can also save a recent shot from Shot history.';
+  list.append(help);
  }
- if(!$('ntScreen').open)$('ntScreen').showModal()
+ for(const f of rows){
+  const b=ntButton('',()=>ntShowClip(f));
+  if(!auto)b.classList.add('savedFilm');
+  const cover=document.createElement('span');cover.className='clipCover';
+  const info=document.createElement('span');info.className='clipText';
+  const place=document.createElement('small'),title=document.createElement('strong'),date=document.createElement('small');
+  const hole=byTee.get(f.course+'-'+(f.hole+1));
+  cover.style.background=hole.art;
+  place.textContent='Hole '+(f.hole+1)+' · '+hole.name;
+  title.textContent=f===last&&auto?'Last shot · '+f.title:f.title;
+  const when=new Date(f.at);
+  date.textContent=[f.who,Number.isFinite(when.valueOf())?when.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''].filter(Boolean).join(' · ');
+  info.append(place,title,date);b.append(cover,info);list.append(b);
+ }
+ if(!$('ntScreen').open)$('ntScreen').showModal();
+ $('ntScreen').scrollTop=list.scrollTop=0;
 }
-$('homeFilms').onclick=$('ntFilms').onclick=$('ntSaved').onclick=ntLibrary;
-$('ntScreen').onclose=()=>{ntPlay=null;$('ntScreen').querySelector('.ntClose').textContent='Back to play'};
-$('ntScreen').querySelector('.ntClose').onclick=()=>ntPlay&&!$('honors').open?ntLibrary():$('ntScreen').close();
+$('mineTab').onclick=()=>ntLibrary(false);
+$('autoTab').onclick=()=>ntLibrary(true);
+$('homeFilms').onclick=$('ntSaved').onclick=()=>ntLibrary();
+$('ntFilms').onclick=()=>ntLibrary(true);
+$('ntScreen').onclose=()=>{stopFilmExport();restoreFilmCourse();ntPlay=null;$('ntScreen').querySelector('.ntClose').textContent='Back to play'};
+$('ntScreen').querySelector('.ntClose').onclick=()=>ntPlay&&!$('honors').open&&!$('notePanel').open&&!$('daySheet').open&&!$('pinPanel').open?ntLibrary(!hasFilm(ntPlay.f)):$('ntScreen').close();
 $('ntAngle').onclick=()=>{if(ntPlay)ntShowClip(ntPlay.f,ntPlay.start,(ntAngle+1)%3)};
 $('ntShare').onclick=()=>{
  if(!ntPlay||!crew?.nt||!nightHost(crew))return;
@@ -22381,7 +22809,8 @@ function ntFilmTick(dt){
  }
  if(!ntPlay||!$('ntScreen').open||now-ntTickAt<32)return;ntTickAt=now;
  const {f,start}=ntPlay,p=f.path,n=p.length/3,span=Math.min(12,Math.max(3,n*f.step*(f.cart?1.24:1.05)));
- const u=Math.min(1,(Math.max(0,(now-start)/1000)%(span+.95))/span);
+ const elapsed=Math.max(0,(now-start)/1000);
+ const u=Math.min(1,(filmExport?elapsed:elapsed%(span+.95))/span);
  const pt=i=>new THREE.Vector3(...p.slice(i*3,i*3+3)).multiplyScalar(.001);
  const k=u*(n-1),idx=Math.min(n-2,Math.floor(k)),b=pt(idx).lerp(pt(idx+1),k-idx);
  const vec=pt(n-1).sub(pt(0));vec.y=0;const length=vec.length();vec.normalize();
@@ -22417,7 +22846,11 @@ function ntFilmTick(dt){
   for(let j=0;j<=idx+1;j++){xx=80+(x[j]-X)*sx;yy=428-(y[j]-Y)*sy;c.lineTo(xx,yy)}
   c.stroke();c.fillStyle='white';c.beginPath();c.arc(xx,yy,10,0,Math.PI*2);c.fill();c.font='700 20px system-ui';c.fillText('ARCHIVED  /  FLIGHT TRACE',35,60)
  }
- c.fillStyle='#ffe38b';c.fillRect(0,522,940*u,8)
+ if(filmExport){
+  c.fillStyle='#08271ee6';c.fillRect(16,16,234,40);
+  c.fillStyle='#ffdf77';c.font='900 20px system-ui';c.fillText('DUMB LUCK GOLF',32,43);
+  if(elapsed>=span+.52)stopFilmExport(false);
+ }else{c.fillStyle='#ffe38b';c.fillRect(0,522,940*u,8)}
 }
 
 function buildRooftops(r,block,glow,rand){
@@ -22620,7 +23053,7 @@ function frame(now){
   last=now;requestAnimationFrame(frame);return
  }
  // No lost game ticks during a swing, spectator session or online round.
- if(!crew&&menuView==='main'&&($('quickPicker').open||$('clubPanel').open||$('tipsPanel').open||$('golferPanel').open||$('installPanel').open||$('optionsBox').open||$('daySheet').open||now-last<1000/60)){requestAnimationFrame(frame);return}
+ if(!ntPlay&&!crew&&menuView==='main'&&($('quickPicker').open||$('clubPanel').open||$('tipsPanel').open||$('golferPanel').open||$('installPanel').open||$('optionsBox').open||$('daySheet').open||now-last<1000/60)){requestAnimationFrame(frame);return}
  const elapsed=(now-last)/1000;last=now;
  const driving=CART.on&&S.state==='cart'&&!S.paused&&!menuView&&!spectator&&!guide&&!$('friends').open&&!$('match').open&&!$('leavePrompt').open;
  const dt=(driving?driveDelta(elapsed):Math.min(.05,elapsed))*S.timeScale;
@@ -22828,6 +23261,15 @@ function recordStroke(result){
   const lie=name==='Rough'?displayName(roughName(roughDepth(p[end],p[end+2]))):name;
   showTitle('Shot '+S.strokes+'  ·  '+CLUBS[S.club].name,lie,recap,roundToPar(),'result');
  }
+ if(!caddie?.active){
+  const hit=flightSample(sm,sm.n-1,holeIdx,S.strokes,S.club,result);
+  const clip={path:hit.path,hole:holeIdx,step:hit.step,course:COURSE.id,at:Date.now(),
+   title:n.club+' · '+fmt(total)+' · '+name,who:'You',cup:[CUP.x,CUP.z]};
+  if(ntValid(clip)){
+   n.clip=clip;lastFilm={round:RUN,source:sm,clip};
+   showSaveButton('keepShot',clip);offerClip(clip);
+  }
+ }
  shotNotes.unshift(n);shotNotes.length=Math.min(shotNotes.length,12);
  $('shotLog').hidden=false;$('shotLog').lastElementChild.textContent=n.club+' · '+fmt(total);
 }
@@ -22843,6 +23285,9 @@ function initNotes(){
     const p=document.createElement('div'),small=document.createElement('small'),b=document.createElement('b');
     small.textContent=txt;b.textContent=value;p.append(small,b);return p;
   }));
+  $('noteFilm').hidden=!n.clip;
+  showSaveButton('keepNote',n.clip);
+  $('watchNote').onclick=()=>ntShowClip(n.clip);
   $('noteCount').textContent=(page+1)+' of '+shotNotes.length;
   $('notePast').disabled=page>=shotNotes.length-1;$('noteNext').disabled=page===0;
  }
@@ -22983,6 +23428,7 @@ function initDailyHole(conf,session,identity,sync){
   $('dayCourse').textContent=displayName(r.course.name)+' · Hole '+(r.i+1)+' · Par '+r.h.par+' · '+r.h.len+' yd';
   $('dailySetup').textContent='Pro  ·  '+r.pinNote+' pin  ·  '+r.wind+' mph';
   storyCards.updateDaily(result);
+  showSaveButton('keepDaily',result?.clip);
   $('dailySocial').hidden=!result;
   if(result)resultActions($('dailySocial'),challengeFor(result));
   const s=$('dayScore');
@@ -23058,7 +23504,7 @@ function initDailyHole(conf,session,identity,sync){
   const n=S.strokes;
   hideHonor();setPlayUI(false);showToast(false);S.state='done';
   saveBest(round,n);
-  const card=result={...round,n,message:'Saving your score…',saving:true};
+  const card=result={...round,n,clip:lastFilm?.clip,message:'Saving your score…',saving:true};
   open();
   let message='Saved on this device. Sign in before your next attempt to compete.';
   if(round.day!==easternDate())message='Finished after the reset. This score stays on this device.';
@@ -24277,7 +24723,9 @@ function makeCaddie(){
   const links=drawer.querySelector('.phoneLinks'),tools=drawer.querySelector('.phoneTools');
   const account=drawer.querySelector('.phoneAccount');
   for(const id of ['identity','office','homeParty'])move($(id),account);
-  for(const id of ['mFriends','mCareer','mCourses','mGear','mRange','mPin','myStats','classic','how','install'])move($(id),links);
+  for(const id of ['mFriends','mCareer','mCourses','mGear','mRange','mPin','myStats','homeFilms','classic','how','install'])move($(id),links);
+  const filmsLabel=document.createTextNode('My clips');
+  $('homeFilms').append(filmsLabel);
   // The Daily tile opens the full standings and the Play Daily action.
   const daily=$('todayScores'),dailyLabel=document.querySelector('#todayBox .todayHead > div');
   move(dailyLabel,daily);
@@ -24313,7 +24761,7 @@ function makeCaddie(){
    if(!on)pause.scrollTop=0;
   }
   more.onclick=()=>expand(!pause.classList.contains('phoneExpanded'));
-  $('ntSaved').before(prefs,more);expand(false);
+  $('lite').before(prefs,more);expand(false);
   const observer=new MutationObserver(()=>{
    if(pause.classList.contains('phoneExpanded')&&pause.closest('.hidden'))expand(false);
   });
@@ -24328,7 +24776,7 @@ function makeCaddie(){
    for(const [slot,node] of slots)slot.replaceWith(node);
    daily.removeAttribute('aria-labelledby');
    head.textContent=oldTitle;
-   for(const node of [label,drawer,menu,learn,prefs,more,mapIcon,arrow])node.remove();
+   for(const node of [label,filmsLabel,drawer,menu,learn,prefs,more,mapIcon,arrow])node.remove();
   };
  }
  function sync(){
