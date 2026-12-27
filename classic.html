@@ -15890,7 +15890,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); a2hsEv
 window.addEventListener('appinstalled', () => { try { trackEvent('a2hs_installed', {}); } catch (e) {}  a2hsEvt = null; a2hsHide(); try { const d = a2hsData(); d.done = 1; localStorage.setItem(A2HS_KEY, JSON.stringify(d)); } catch (e) {} });
 function a2hsInstalled() { try { return navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; } }
 function a2hsIOS() { const u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
-function a2hsData() { try { return JSON.parse(localStorage.getItem(A2HS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function a2hsData() { try { const d = JSON.parse(localStorage.getItem(A2HS_KEY) || '{}'); return (d && typeof d === 'object' && !Array.isArray(d)) ? Object.assign({}, d) : {}; } catch (e) { return {}; } }   // always a fresh, writable plain object (the old splash hint can store '1' under this key)
 function a2hsKind() { return a2hsInstalled() ? null : a2hsEvt ? 'install' : a2hsIOS() ? 'ios' : null; }
 function a2hsAfterRound() {
   const d = a2hsData(); d.rounds = (d.rounds | 0) + 1; try { localStorage.setItem(A2HS_KEY, JSON.stringify(d)); } catch (e) {}
