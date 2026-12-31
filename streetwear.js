@@ -1,5 +1,14 @@
 // IDs are stable across game, test page, local locker and crew packets.
 export const items=[
+ ['script_onyx','DLG Onyx','head','exclusive','#202126','#ff7627'],
+ ['script_pine','DLG Pine','head','exclusive','#103f33','#fff1d3'],
+ ['script_bone','DLG Bone','head','exclusive','#efe5cf','#174639'],
+ ['script_wine','DLG Merlot','head','exclusive','#702439','#ffdfad'],
+ ['script_ice','DLG Ice','head','exclusive','#b8d7ea','#152d4d'],
+ ['script_navy','DLG Midnight','head','exclusive','#172640','#ff8336'],
+ ['saddle_86','Saddle 86','feet','exclusive','#fff8e7','#271f21'],
+ ['range_run','Range Runner','feet','exclusive','#d2d9dd','#152742'],
+ ['moss_moc','Moss Moc','feet','exclusive','#586147','#cc955e'],
  // Preserve the existing torso key in lockers and network packets.
  ['field_zip','LUCKY BREAK','torso','exclusive','#701d32','#fff1d3'],
  ['bird_polo','BIRDIE POLO','torso','exclusive','#efe1b5','#1f5a41'],
@@ -392,7 +401,7 @@ export function seatHat(node,id,profile,hair,frames){
   node.position.set(-.012,y+.003*full,0);
   node.scale.set(xScale+room*.7,height,width+room);
  };
- if(id==='camo_hat')fit(.059+lift,.956,.899,.889);
+ if(id==='camo_hat'||scripts[id])fit(.059+lift,.956,.899,.889);
  else if(profile.visor)fit(.071+lift,.953,1,.888);
  else if(profile.cap)fit(.052+lift,.968,.931,.89);
  else if(id.endsWith('_bucket'))fit(.062+lift,.952,1,.887);
@@ -473,8 +482,8 @@ export function cap(node,visor,reverse,map,pipe,brim,lip,rope,{THREE,mesh,egg}){
 }
 
 export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
- const camo=id==='camo_hat',band=camo?'#24211f':d.a,thread=camo?'#625441':d.b;
- const map=camo?camoPrint(art):art(1024,256,(x,path,spot)=>{
+ const solid=scripts[id],camo=id==='camo_hat'||!!solid,band=camo?'#24211f':d.a,thread=camo?'#625441':d.b;
+ const map=solid?scriptPrint(art,d,solid):camo?camoPrint(art):art(1024,256,(x,path,spot)=>{
   x.fillStyle=d.a;x.fillRect(0,0,1024,256);
   for(let i=0;i<256;i+=3){x.fillStyle='#0000000b';x.fillRect(0,i,1024,1)}
   for(let i=0;i<1024;i+=256){
@@ -501,7 +510,7 @@ export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
   const obj=mesh(node,color,geo);obj.material.side=THREE.DoubleSide;
   obj.material.flatShading=false;if(tex)obj.material.map=tex;
   if(camo&&tex){
-   obj.material.color.setRGB(.86,.81,.75);
+   if(!solid)obj.material.color.setRGB(.86,.81,.75);
    obj.material.userData.playerFill='fabric';
   }
  }
@@ -530,15 +539,15 @@ export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
   },0xffffff,map);
  }
  if(camo){
-  egg(node,0x37372a,-.009,.146,0,.014,.006,.014);
+  egg(node,solid?solid:0x37372a,-.009,.146,0,.014,.006,.014);
   // A turned edge follows the brow before dipping behind both ears.
   cloth(2,52,(i,t)=>{
    const a=(t-.5)*5.30;
    return [.154*Math.cos(a),-.014+.015*Math.cos(a)+.003*i,.148*Math.sin(a),0,0];
-  },0x251d17);
+  },solid?solid:0x251d17);
   for(const side of [-1,1]){
    const hole=side*.141;
-   egg(node,0x735d43,.01,.085,hole,.009,.009,.002);
+   egg(node,solid?d.a:0x735d43,.01,.085,hole,.009,.009,.002);
    egg(node,0x14120f,.01,.085,hole+side*.002,.005,.005,.002);
   }
   // Snap strip follows the back curve. Leave the opening clear for hair.
@@ -559,8 +568,8 @@ export function hat(id,node,d,{THREE,mesh,loft,box,egg,art,crest}){
    return [x,y,z,u/1656,v/864];
   };
   cloth(8,36,(i,t)=>bill(i/7,t,0),0xffffff,map);
-  cloth(4,36,(i,t)=>bill([1,1,.84,0][i],t,i?-.0065:0),0x241e19);
-  cloth(2,36,(i,t)=>bill(.977+.022*i,t,.00045),0x574538);
+  cloth(4,36,(i,t)=>bill([1,1,.84,0][i],t,i?-.0065:0),solid?new THREE.Color(solid).multiplyScalar(.53):0x241e19);
+  cloth(2,36,(i,t)=>bill(.977+.022*i,t,.00045),solid?solid:0x574538);
  }else{
   const brim=(r,t,h)=>{
    const a=t*Math.PI*2,edge=Math.cos(a)*.009+Math.sin(3*a+.3)*.005;
@@ -776,5 +785,178 @@ export function courtLow({THREE,loft,mesh,art},foot,side,leather,remote){
   const nodes=[[-skew,-.009,-.033],[0,.001,-.017],[0,.002,.015],[skew,-.009,.033]];
   const curve=new THREE.CatmullRomCurve3(nodes.map(([dx,dy,z])=>new THREE.Vector3(x+dx,y+dy-.5*dx,z)));
   mesh(foot,lace,new THREE.TubeGeometry(curve,8,.0028,5,false));
+ }
+}
+
+// The crown and bill use the same UVs as the photographed snapback.
+export const scripts=Object.freeze(Object.assign(Object.create(null),{
+ script_onyx:'#202126',script_pine:'#103f33',script_bone:'#174639',
+ script_wine:'#702439',script_ice:'#152d4d',script_navy:'#172640'
+}));
+export const pairs=Object.freeze(Object.assign(Object.create(null),{
+ saddle_86:'saddle',range_run:'runner',moss_moc:'moc'
+}));
+
+let product;
+const stitches=new Map();
+function scriptPrint(art,d,bill){
+ const map=art(1656,864,x=>{
+  x.fillStyle=d.a;x.fillRect(0,0,1656,864);
+  x.lineCap='round';
+  function sew(d){
+   const line=new Path2D(d);
+   x.save();x.strokeStyle='#00000040';x.lineWidth=3;x.stroke(line);
+   x.setLineDash([4,3]);x.strokeStyle='#fff6e478';x.lineWidth=1.2;x.stroke(line);x.restore();
+  }
+  for(const k of [-1,1]){
+   sew('M'+(357+k*4)+' 13 l'+(k*2)+' 68');
+   sew('M'+(357+k*155)+' 20 q'+(k*75)+' 55 '+(k*75)+' 299');
+   for(const u of [225,822,1413])sew('M'+(u+k*3)+' 547v'+(u===822?65:199));
+  }
+  sew('M116 316 Q357 349 598 316 M114 762 Q224 773 342 747 M1297 742 Q1402 766 1531 750');
+  x.fillStyle=bill;x.fill(new Path2D('M0 306 Q357 391 714 306 V524 H0Z'));
+  for(let i=0;i<6;i++){
+   const h=446-i*10;
+   sew('M63 '+h+' Q357 '+(h+104)+' 651 '+h);
+  }
+  x.fillStyle='#0000000c';
+  for(let y=0;y<864;y+=3)x.fillRect(0,y,1656,1);
+ });
+ product??=new Image();
+ function apply(){
+  // Isolate the two lines of embroidery from the woodland cloth once per
+  // thread color. Retain the photographed stitch grain and the chrome iron.
+  if(!stitches.has(d.b)){
+   const swatch=document.createElement('canvas');
+   swatch.width=332;swatch.height=250;
+   const ctx=swatch.getContext('2d');
+   ctx.drawImage(product,192,54,332,250,0,0,332,250);
+   const patch=ctx.getImageData(0,0,332,250),p=patch.data;
+   const rgb=d.b.slice(1).match(/../g).map(c=>parseInt(c,16));
+   for(let i=0;i<p.length;i+=4){
+    const red=p[i],green=p[i+1];
+    const coverage=Math.min(red-green-44,red-p[i+2]-56,red-95);
+    const value=.52+green*.0046;
+    for(let j=0;j<3;j++)p[i+j]=rgb[j]*value+Math.max(0,green-103)*.43;
+    p[i+3]=coverage*5;
+   }
+   ctx.putImageData(patch,0,0);ctx.translate(-192,-54);
+   ctx.clip(new Path2D('M218 232 Q218 208 245 216 Q262 219 284 236 Q345 203 451 181 L451 192 Q340 216 286 248 Q277 279 242 268 Q219 262 218 232Z'));
+   ctx.drawImage(product,0,0);stitches.set(d.b,swatch);
+  }
+  const x=map.image.getContext('2d');
+  x.save();x.shadowColor='#00000094';x.shadowBlur=3;x.shadowOffsetY=2;
+  x.drawImage(stitches.get(d.b),192,54);x.restore();map.needsUpdate=true;
+ }
+ if(!product.src)product.src='./shop/camo-snapback-ig-720.webp?v=8102';
+ if(product.naturalWidth)apply();else product.addEventListener('load',apply,{once:true});
+ return map;
+}
+
+export function lockerIcon(id,{a,b}){
+ const hat=scripts[id],shoe=pairs[id];
+ const shape=hat?
+  '<path fill="'+a+'" d="M5 30V21C5 5 34 2 38 19L40 30Z"/><path fill="'+hat+'" d="M5 29Q21 25 39 28L47 35Q41 38 24 33Z"/><path fill="none" stroke="'+b+'" stroke-width="1.8" d="M19 17Q26 10 30 16Q34 22 22 23L25 14M20 26L33 22"/>':
+  '<path fill="'+a+'" d="M3 33L5 16Q13 22 19 14L30 23Q45 24 46 31L45 35H3Z"/>'+
+  (shoe==='runner'?'<path fill="'+b+'" d="M3 19L18 26L26 20L37 25L26 24L16 31L3 27Z"/><path fill="#ff772b" d="M4 28L21 31L4 34Z"/>':
+   shoe==='saddle'?'<path fill="'+b+'" d="M13 18L19 14L28 21L22 32H12Z"/>':
+   '<path d="M24 24Q37 27 44 28" stroke="#daca9d" stroke-width="2" fill="none"/>')+
+  '<path fill="'+(shoe==='moc'?b:shoe==='saddle'?'#aa683b':'#fff8e7')+'" d="M3 31Q27 34 46 30L45 35Q21 39 3 36Z"/>';
+ return '<svg aria-hidden="true" viewBox="0 0 48 48">'+shape+'</svg>';
+}
+
+// Keep the ground contact and pivot of the player's foot rig. The three
+// lasts have different toe profiles, heel stacks, welt and instep shapes.
+export function newShoe({THREE,loft,mesh,art},foot,side,id,d,remote){
+ const run=id==='range_run',moc=id==='moss_moc',classic=!run&&!moc;
+ const n=remote?20:36,power=run?.86:moc?.66:.79;
+ const rise=(x)=>(run?.022:moc?.009:.014)*THREE.MathUtils.smoothstep(x,.13,.2)
+    +(run?.009:.004)*(1-THREE.MathUtils.smoothstep(x,-.125,-.072))
+    +(moc?.002:run?.009:.006)*Math.exp(-((x+.015)**2)/.00165);
+ const last=(color,rings)=>{
+  const o=loft(foot,color,rings,power,n),v=o.geometry.attributes.position;
+  for(let i=0;i<v.count;i++){
+   const x=v.getX(i),z=v.getZ(i),toe=THREE.MathUtils.smoothstep(x,.078,.193);
+   const arch=Math.exp(-((x+.012)**2)/.0024),heel=1-THREE.MathUtils.smoothstep(x,-.114,-.04);
+   v.setY(i,v.getY(i)+rise(x));
+   v.setZ(i,z*(1-(moc?.04:.104)*arch-.095*heel+.041*toe)-side*.005*toe);
+  }
+  o.geometry.computeVertexNormals();
+  return o;
+ };
+ if(run){
+  last('#152742',[[-.04,.153,.069,.037,.62],[-.037,.164,.075,.037],[-.032,.166,.075,.037],[-.029,.166,.074,.037]]);
+  last('#fdf8e8',[[-.03,.166,.074,.037,.72],[-.021,.169,.078,.036],[-.014,.167,.076,.036],[-.006,.16,.071,.035,.91],[.003,.157,.07,.034]]);
+  last('#ff742c',[[-.017,.06,.0775,-.061],[-.011,.056,.077,-.064],[-.006,.048,.074,-.069],[.003,.036,.065,-.074]]);
+ }else if(moc){
+  last('#603a24',[[-.04,.143,.066,.036],[-.036,.154,.071,.036],[-.031,.156,.073,.036]]);
+  last(d.b,[[-.032,.156,.073,.036,.76],[-.024,.157,.073,.036],[-.012,.157,.073,.036],[-.008,.156,.072,.036,.84]]);
+  last('#98633c',[[-.009,.157,.073,.036],[-.004,.156,.071,.036]]);
+ }else{
+  last('#251d20',[[-.04,.15,.065,.04],[-.036,.159,.071,.04],[-.027,.16,.072,.04]]);
+  last('#97532f',[[-.028,.16,.072,.04,.77],[-.02,.16,.072,.04]]);
+  last('#ebcb94',[[-.021,.16,.072,.04],[-.017,.16,.072,.04]]);
+  last(d.b,[[-.018,.16,.072,.04],[-.014,.159,.071,.04]]);
+ }
+ const rows=run?[[.001,.157,.071,.034,.72],[.013,.153,.071,.034],[.026,.141,.069,.025],
+  [.037,.122,.065,.009],[.05,.111,.061,0],[.071,.095,.057,-.012],[.096,.077,.053,-.029],[.111,.061,.044,-.039,.7]]:
+ moc?[[-.006,.154,.071,.036,.75],[.012,.154,.071,.036],[.031,.151,.069,.035],
+  [.04,.144,.065,.031],[.044,.126,.059,.021],[.053,.104,.057,-.001],[.078,.081,.054,-.024],[.094,.068,.045,-.033,.73]]:
+ [[-.016,.157,.07,.04,.69],[.001,.155,.069,.039],[.018,.146,.067,.032],[.026,.132,.064,.02],
+  [.033,.115,.062,.007],[.046,.101,.059,-.008],[.071,.084,.054,-.024],[.088,.072,.047,-.033,.62]];
+ const upper=last(0xffffff,rows),geo=upper.geometry,v=geo.attributes.position,uv=[];
+ for(let i=0;i<v.count;i++){
+  const x=v.getX(i);uv.push((x+.13)/.34,(v.getY(i)-rise(x)+.018)/.136);
+ }
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ upper.material.map=art(remote?320:640,remote?128:256,(x,path,spot)=>{
+  if(remote)x.scale(.5,.5);
+  x.fillStyle=d.a;x.fillRect(0,0,640,256);
+  if(classic){
+   const saddle='M153 18Q247 119 187 268H391Q343 160 507 99L410 20Z';
+   path(d.b,saddle);path(d.b,'M0 77Q121 96 104 256H0Z');
+   x.setLineDash([5,4]);path(null,saddle,'#dbb889',2.4);x.setLineDash([]);
+   path(null,'M499 145Q485 181 516 252','#9c806e',2);
+   for(let j=0;j<8;j++)spot(512+Math.pow(j-3,2)*1.3,152+j*12,3,'#5d463b');
+  }else if(run){
+   for(let k=0;k<256;k+=9)for(let j=0;j<640;j+=10)spot(j+k%2*5,k,2.3,'#53647680');
+   path(d.b,'M0 53L131 93L207 192L320 157L415 73L469 89L352 202L557 172L641 127V256H0Z');
+   path('#fff7e7','M0 98L178 181L338 105L280 165L184 203L0 163Z');
+   path('#ff7328','M66 143L173 196L277 159L189 211Z');
+   path('#87979d','M310 226Q403 195 546 183L581 211Z');
+  }else{
+   for(let i=0;i<7200;i++)spot((i*73)%641,(i*97)%257,1.75,i%2?'#fffddd19':'#22282420');
+   path('#354333','M0 0H76Q127 154 84 256H0Z');
+   x.setLineDash([6,4]);path(null,'M92 30Q131 164 90 256 M224 40Q316 96 372 139L329 256','#d3ba89',3);x.setLineDash([]);
+  }
+ });
+ if(remote)return;
+ // Follow the shaped surface for the toe piping and instep lacing.
+ const point=(row,j,dy=0)=>{
+  const i=row*n+(j+n)%n;
+  return new THREE.Vector3(v.getX(i),v.getY(i)+dy,v.getZ(i));
+ };
+ function cord(color,points,width,steps=10){
+  mesh(foot,color,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),steps,width,5),0,0,0);
+ }
+ if(moc){
+  const edge=Array.from({length:16},(_,j)=>point(3,j-8,.001));
+  cord('#303c2b',edge,.0038,30);
+  cord('#d9bc89',edge.map(p=>p.clone().add(new THREE.Vector3(0,.003,0))),.0016,30);
+ }
+ const color=classic?'#f5e7cb':run?'#ffffff':'#e8d3ab';
+ // Lace between successive eyelets, following the top curve even on the
+ // round runner. The darker thread underneath defines the lace on white.
+ for(const row of (moc?[4.3,5.05]:[3.5,4.05,4.6,5.15])){
+  const base=Math.floor(row),fraction=row-base;
+  const loop=[];
+  for(let i=-3;i<=2;i++){
+   const q=point(base,i).lerp(point(base+1,i),fraction);
+   q.y+=.0015;
+   q.x+=.002;
+   loop.push(q);
+  }
+  cord(run?'#53667e':classic?'#5d463b':'#423525',loop,.0035);
+  cord(color,loop.map(p=>p.clone().add(new THREE.Vector3(.0008,.0015,0))),.003);
  }
 }
