@@ -15,7 +15,7 @@
 <script>
 if(/(?:^|[?&#])(?:access_token|refresh_token|error_description|daily|ctp|cup|hole|halloween|classic|preview|test|recovery|spooky|lbi|invite|challenge)(?:=|&|$)/i.test(location.search+location.hash))location.replace('classic.html'+location.search+location.hash);
 </script>
-<link rel="modulepreload" href="./streetwear.js?v=tour328"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=tour328"></script><script defer src="shop/catalog.js?v=1"></script>
+<link rel="modulepreload" href="./streetwear.js?v=swing329"><link rel="modulepreload" href="./three.r160.min.js"><script defer src="install.js?v=swing329"></script><script defer src="shop/catalog.js?v=1"></script>
 <style>
 :root{--g:#14462D;--au:#D4AF37;--au2:#f0d572;--gl:rgba(10,18,14,.84);--hl:rgba(212,175,55,.28);--tx:#f6f4ee;--mu:rgba(246,244,238,.62);--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -3582,7 +3582,7 @@ import * as MatchQueue from './quick3/queue.js?v=tour319b';
 import * as PO from './quick3/playoff.js?v=duel6df5';
 import {challengeCode,readChallenge,victory,prizeList} from './quick3/social.js?v=affd2db87';
 import {quickPicker,quickCard} from './quick3/quick.js?v=tour319b';
-import * as Street from './streetwear.js?v=tour328';
+import * as Street from './streetwear.js?v=swing329';
 import {golfAudio} from './golf-audio.js?v=311';
 import {galleryAudio} from './gallery-audio.js?v=313';
 async function loadThree(){
@@ -11090,6 +11090,7 @@ function strike(needle){
  const rideT=route?.course?.id==='unfairgrounds'?midwayClock()+S.motion.hit:undefined;
  S.sim=simulate(ball.position.x,ball.position.z,S.club,S.yaw,S.lockP,contact.acc,{spin:spinVec(),obst:true,contact,time:rideT??S.t+S.motion.hit});
  if(rideT!==undefined)S.sim.rideT=rideT;
+ S.sim.replayStroke=captureStroke(needle);
  // Commit the computed final distance when the shot is struck, so leaving
  // during flight cannot erase a first try. Reveal it only after rollout.
  if(daily)daily.result=pinRecord(daily,S.sim,CUP);
@@ -20194,7 +20195,7 @@ function flightSample(sim,until,hole,no,club,end=''){
  const through=end?last:last-last%stride;
  const lipAt=sim.lipAt!=null&&sim.lipAt<=through*SIMDT?sim.lipAt:undefined;
  const sink=sim.drop&&sim.cupStart<=through?{t:sim.cupStart*SIMDT,...sim.drop}:undefined;
- return {path,hole,no,club,end,step:stride*SIMDT,pin,cue,sink,lipAt,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
+ return {path,hole,no,club,end,stroke:end?sim.replayStroke:undefined,step:stride*SIMDT,pin,cue,sink,lipAt,rideT:sim.rideT,pure:sim.pure||undefined,missSound:sim.missSound};
 }
 function validFlight(f,idx,now){
  return f&&f.hole===idx&&Number.isInteger(f.no)&&f.no>0&&f.no===now-(['water','out'].includes(f.end)?1:0)
@@ -20277,6 +20278,7 @@ function takeFlight(p,f){
  if(a&&a.hole===f.hole&&a.no===f.no){
   if(a.end||f.path.length<a.path.length)return;
   a.path=f.path;a.end=f.end;a.pin=f.pin;a.cue=f.cue;a.sink=f.sink;a.pure=f.pure===true;a.missSound=f.missSound;a.lipAt=f.lipAt;
+  if(f.end)a.stroke=readStroke(f.stroke);
   if(crew.practice)a.toy=f.toy;
  }else{
   p.trace??=createTrace(p.pcColor);
@@ -22729,6 +22731,7 @@ function ntSave(f,title,who='You',cart=false,rank=0){
  if(caddie?.active)return;
  const clip={path:f.path.slice(),hole:f.hole,step:f.step,title,who,course:COURSE.id,cart,at:Date.now()};
  if(!cart && f.tour && f.tour===localTourDetails)Object.assign(clip,f.tour);
+ if(!cart&&f.stroke)clip.stroke=readStroke(f.stroke);
  if(!ntValid(clip))return;
  clip.rank=rank;
  const clips=RUN.clips??=[];
@@ -22799,6 +22802,8 @@ $('filmVideo').onclick=()=>{
  if(filmExport){stopFilmExport();filmStatus('Download cancelled');return}
  let stream;
  try{
+  // Prime the recording with address, even when exporting from a paused finish.
+  seekTo(0,true);ntFilmTick(0);
   stream=ntViewer.captureStream(30);
   const recorder=new MediaRecorder(stream,{mimeType:filmType,videoBitsPerSecond:4800000});
   const job={recorder,stream,f:ntPlay.f},chunks=[];
@@ -22929,8 +22934,9 @@ function ntFilmTick(dt){
  }
  if(!ntPlay||!$('ntScreen').open||now-ntTickAt<32)return;ntTickAt=now;
  const {f,span,contact}=ntPlay,p=f.path,n=p.length/3;
- const elapsed=filmTime(now),u=Math.min(1,elapsed/span);
- $('seekFilm').value=String(Math.round(u*1000));
+ const elapsed=filmTime(now),since=elapsed-ntPlay.intro;
+ const u=THREE.MathUtils.clamp(since/ntPlay.flightSpan,0,1);
+ $('seekFilm').value=String(Math.round(Math.min(1,elapsed/span)*1000));
  const pt=i=>new THREE.Vector3(...p.slice(i*3,i*3+3)).multiplyScalar(.001);
  const duration=Number.isFinite(f.duration)&&f.duration>0?f.duration:0;
  const sec=duration*u;
@@ -22957,6 +22963,9 @@ function ntFilmTick(dt){
  else if(isHere)target=director(cam,b,vec,side,scale,u,contact,f,startPt,endPt);
  c.save();
  if(isHere){
+  const actor=ntPlay.stroke?.actor;
+  const swinging=actor&&since<.84;
+  if(swinging)target=strokeCamera(ntPlay,elapsed,cam,target,w<h);
   cam.position.y=Math.max(cam.position.y,H(cam.position.x,cam.position.z)+1.08);cam.lookAt(target);
   const hidden=[ball,golfer,land,shadow,dots,grid,gridLines,beads,trail,tracerGlow,ntRope,ghostG,CARTM.root,cartShade,flagG,ntMark,driveArrows,skids,cutRails,...(crew?[...crew.peers.values()].flatMap(o=>o.proxy?[o.proxy.g,o.proxy.shade]:[]):[])];
   const state=hidden.map(o=>o.visible),root=CARTM.root,prev=root.position.clone(),rot=root.rotation.clone(),skyWas=sky.position.clone();
@@ -22965,10 +22974,14 @@ function ntFilmTick(dt){
   if(f.cart){root.visible=true;root.position.copy(b);const d=pt(idx+1).sub(pt(idx));root.rotation.set(0,Math.PI/2-Math.atan2(d.x,-d.z),0)}
   else{ntFilmBall.position.copy(b);ntFilmBall.scale.setScalar(Math.max(.039,cam.position.distanceTo(b)*.007));ntFilmBall.visible=true}
   try{
+   if(swinging)scene.add(actor.body,actor.shade);
    renderer.render(scene,cam);
    c.drawImage(el,rect.x,rect.y,sw,sh,0,0,w,h);
-   if(!f.cart && !RM && u<.995)filmTrail(c,cam,pt,idx,b,el.width,el.height,w,h,rect);
-  }finally{ntFilmBall.visible=false;root.position.copy(prev);root.rotation.copy(rot);sky.position.copy(skyWas);hidden.forEach((o,i)=>o.visible=state[i])}
+   if(!f.cart && !RM && u>0 && u<.995)filmTrail(c,cam,pt,idx,b,el.width,el.height,w,h,rect);
+   strokeGauge(c,ntPlay,elapsed,w,h);
+  }finally{
+   if(swinging)scene.remove(actor.body,actor.shade);
+   ntFilmBall.visible=false;root.position.copy(prev);root.rotation.copy(rot);sky.position.copy(skyWas);hidden.forEach((o,i)=>o.visible=state[i])}
  }else{
   c.fillStyle='#0c302a';c.fillRect(0,0,w,h);
   const project=o=>[o.dot(vec),ntAngle===2?o.dot(side):o.y+.25*o.dot(side)];
@@ -23280,11 +23293,121 @@ function ridgePace(c,limit,assist,nav,lie){
 }
 
 
+// Capture the result of both taps at the strike, before the next lie can
+// change the club, clothing or aim. No screen, mic or raw events are saved.
+function captureStroke(needle){
+ const power=S.lockP,zone=accuracyBand(S.club,power);
+ return {club:S.club,power,yaw:S.yaw,style:GP.style,
+  meter:S.fb?[needle,zone.good,zone.perfect,S.fb,S.powerPhase]:null};
+}
+function readStroke(raw){
+ if(!raw||!Number.isInteger(raw.club)||raw.club<0||raw.club>PUTTER||
+    !Number.isFinite(raw.power)||raw.power<0||raw.power>1.1||
+    !Number.isFinite(raw.yaw)||Math.abs(raw.yaw)>1e4||!readAppearance(raw))return null;
+ const m=raw.meter;
+ const ok=Array.isArray(m)&&m.length===5&&m.every((x,i)=>i===3?
+    ['PURE!','GOOD','HOOK','SLICE','FAST','SLOW','SHANK'].includes(x):Number.isFinite(x)&&x>=0&&x<=1)
+    &&m[1]<=.15&&m[2]<=m[1];
+ return {club:raw.club,power:raw.power,yaw:raw.yaw,style:raw.style,meter:ok?m.slice():null};
+}
+let replayActor;
+function stageStroke(play){
+ const f=play.f;
+ play.intro=0;play.flightSpan=play.span;
+ if(f.cart||COURSE.id!==f.course||holeIdx!==f.hole||!route||guide)return;
+ const p=f.path,stroke=readStroke(f.stroke);
+ // Early personal clips kept a club ID or a label and a path only. Rebuild
+ // the motion from the launch, but never invent a strike score or a meter.
+ const ci=stroke?.club??f.club??CLUBS.findIndex(c=>f.title.startsWith(c.id+' ·'));
+ if(!Number.isInteger(ci)||ci<0||ci>PUTTER||(!stroke&&f.who!=='You'))return;
+ const style=stroke?.style??GP.style,kit=readAppearance({style});
+ if(!kit)return;
+ const dx=p[3]-p[0],dz=p[5]-p[2];
+ const range=Math.hypot(p.at(-3)-p[0],p.at(-1)-p[2])*.001;
+ const power=stroke?.power??THREE.MathUtils.clamp(range/(ci===PUTTER?28:CLUBS[ci].carry),.08,1);
+ const yaw=stroke?.yaw??Math.atan2(dx,-dz);
+ // Keep one isolated skeleton. Never rotate, dress or advance the live player.
+ if(!replayActor){
+  const body=new THREE.Group(),rig={};
+  buildGolfer(rig,body);
+  const shade=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({
+   color:0x12231a,opacity:.29,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  shade.rotation.x=-Math.PI/2;shade.scale.set(.4,.32,1);
+  replayActor={body,rig,shade};
+ }
+ const actor=replayActor,{rig,body,shade}=actor;
+ if(actor.style!==style){
+  dressGolfer(rig,kit.look,kit.worn,false);
+  actor.style=style;
+ }
+ rig.clubMesh.geometry=clubModel(ci,rig.finish);rig.clubMesh.visible=true;
+ const aim=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(-aim.z,0,aim.x);
+ const origin=new THREE.Vector3(p[0],p[1],p[2]).multiplyScalar(.001);
+ body.position.copy(origin).addScaledVector(right,-.85);
+ const {x,z}=body.position;
+ body.position.y=standY(x,z,origin.x,origin.z);body.rotation.y=-yaw;
+ shade.position.set(x,H(x,z)+.009,z);shade.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),
+  new THREE.Vector3(H(x-.1,z)-H(x+.1,z),.2,H(x,z-.1)-H(x,z+.1)).normalize());
+ const plan=swingPlan(power,ci===PUTTER,ci);
+ const address=stroke?.meter ? .54+.42*Math.min(1,power):.35;
+ play.intro=address+plan.hit;play.span+=play.intro;
+ play.stroke={actor,aim,right,origin,plan,address,power,meter:stroke?.meter,
+  state:{club:ci,motion:plan,state:'swing',swingT:0,swingArc:0}};
+}
+function strokeCamera(play,at,cam,target,portrait){
+ const {actor,aim,right,origin,plan,address,state}=play.stroke;
+ const since=at-play.intro;
+ state.swingT=Math.max(0,at-address);state.swingArc=swingValue(plan,state.swingT);
+ state.showroomTime=at;state.state=since<0?'swing':'flight';
+ actor.rig.pose(state,false,false,0);
+ // Frame the club at the top and both feet over the meter. Leave a clear
+ // channel up the fairway. Cut to fixed lenses after contact.
+ const dist=(portrait?3.27:4.38)*(plan.putt?.84:1);
+ const eye=origin.clone().addScaledVector(aim,-dist).addScaledVector(right,dist*(plan.putt?.35:.175));
+ eye.y+=plan.putt?1.16:1.53;
+ const look=origin.clone().addScaledVector(right,-.42).addScaledVector(aim,.12);
+ look.y+=plan.putt?.64:.87;
+ if(since<=.21){cam.position.copy(eye);return look}
+ if(ntAngle===1||ntAngle===2||plan.putt||RM)return target;
+ const w=THREE.MathUtils.smoothstep(since,.21,.78);
+ cam.position.lerp(eye,1-w);return look.lerp(target,w);
+}
+function strokeGauge(c,play,at,w,h){
+ const shot=play.stroke,m=shot?.meter;
+ if(!m||at>=play.intro+.48)return;
+ const [lock,good,perfect,feedback,phase]=m;
+ const setting=at<shot.address,hit=at>=play.intro;
+ const r=THREE.MathUtils.clamp((at-shot.address)/shot.plan.hit,0,1);
+ const power=setting?swingPowerAt(phase*at/shot.address):shot.power;
+ const needle=setting?power:1-(1-lock)*r;
+ const width=Math.min(w*.84,700),x=(w-width)/2,y=h-(h>w?155:113),pad=24;
+ const track=width-pad*2,left=x+pad,ty=y+56;
+ c.save();c.globalAlpha=1-THREE.MathUtils.smoothstep(at,play.intro+.28,play.intro+.48);
+ function box(x,y,w,h,r,col){
+  if(w<=0)return;
+  c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill();
+ }
+ box(x,y,width,93,18,'rgba(4,37,32,.94)');
+ c.font='800 30px system-ui';c.textAlign='left';c.fillStyle='#fffdf2';
+ c.fillText(CLUBS[shot.state.club].id+'   '+Math.round(power*100)+'%',left,y+37);
+ c.textAlign='right';c.fillStyle=hit?fbCol(feedback):'#ffdf66';
+ c.fillText(hit?feedback:setting?'POWER':'STRIKE',left+track,y+37);
+ box(left,ty,track,16,8,'#496b60');
+ box(left,ty,track*Math.min(1,power),16,8,setting?'#ffdc54':'#819889');
+ if(!setting){
+  box(left+(SWEET-good)*track,ty-3,good*2*track,22,3,'#99d9a7');
+  box(left+(SWEET-perfect)*track,ty-3,perfect*2*track,22,2,'#ffcf32');
+ }
+ const px=left+Math.min(1,needle)*track;
+ box(px-7,ty-9,14,34,6,'#123730');box(px-4,ty-7,8,30,4,'#ffffff');
+ c.restore();
+}
+
 // A clip retains its measured path. Its clock is independent of the live round.
 let localTourDetails;
 function shotDetails(sim,out){
  const idx=sim.land;
- const data={club:S.club,cup:[CUP.x,CUP.z],land:idx>0&&idx<sim.n?idx*SIMDT:null,
+ const data={stroke:readStroke(sim.replayStroke),club:S.club,cup:[CUP.x,CUP.z],land:idx>0&&idx<sim.n?idx*SIMDT:null,
   duration:(sim.n-1)*SIMDT,out,lie:S.strikeLie};
  if(idx>0&&idx<sim.n)data.pitch=sim.pts.slice(idx*3,idx*3+3);
  if(!daily&&!dayRun&&!route?.dailyKey&&route&&S.prev&&
@@ -23305,6 +23428,7 @@ function prepareFilm(f,idx){
  play.span=Number.isFinite(f.duration)&&f.duration>0?Math.min(16,Math.max(1.35,f.duration)):
   Math.min(12,Math.max(2.4,(f.path.length/3-1)*f.step*(f.cart?1.24:1)));
  play.contact=Number.isFinite(f.land)&&f.land>0&&f.land<f.duration?f.land/f.duration:null;
+ stageStroke(play);
  play.speed=1;play.pause=null;
  const tall=innerWidth<innerHeight&&innerWidth<=840;
  ntViewer.width=tall?864:1152;ntViewer.height=tall?1080:648;
@@ -23334,7 +23458,7 @@ $('speedFilm').onclick=()=>{
  const at=filmTime();ntPlay.speed=ntPlay.speed===1?.5:1;seekTo(at,ntPlay.pause!=null);
 };
 $('landFilm').onclick=()=>{
- if(ntPlay)seekTo(Math.max(0,ntPlay.contact?ntPlay.span*ntPlay.contact-.52:ntPlay.span-1.8),false);
+ if(ntPlay)seekTo(Math.max(0,ntPlay.contact?ntPlay.intro+ntPlay.flightSpan*ntPlay.contact-.52:Math.max(ntPlay.intro,ntPlay.span-1.8)),false);
 };
 function director(cam,b,vec,side,scale,progress,contact,f,start,end){
  const smooth=THREE.MathUtils.smoothstep;
