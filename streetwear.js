@@ -1,5 +1,7 @@
 // IDs are stable across game, test page, local locker and crew packets.
 export const items=[
+ ['script_rally','DLG Rally','head','exclusive','#9c331f','#fff3c5'],
+ ['script_laurel','DLG Laurel','head','exclusive','#073f34','#ffcf4e'],
  ['script_onyx','DLG Onyx','head','exclusive','#202126','#ff7627'],
  ['script_pine','DLG Pine','head','exclusive','#103f33','#fff1d3'],
  ['script_bone','DLG Bone','head','exclusive','#efe5cf','#174639'],
@@ -790,7 +792,7 @@ export function courtLow({THREE,loft,mesh,art},foot,side,leather,remote){
 
 // The crown and bill use the same UVs as the photographed snapback.
 export const scripts=Object.freeze(Object.assign(Object.create(null),{
- script_onyx:'#202126',script_pine:'#103f33',script_bone:'#174639',
+ script_rally:'#291e21',script_laurel:'#deb550',script_onyx:'#202126',script_pine:'#103f33',script_bone:'#174639',
  script_wine:'#702439',script_ice:'#152d4d',script_navy:'#172640'
 }));
 export const pairs=Object.freeze(Object.assign(Object.create(null),{
