@@ -782,7 +782,36 @@
 }
 </style>
 <link rel="stylesheet" href="sunday.css?v=1">
-</head>
+<style>
+/* Keep one consistent escape control available during loads and while scrolling reports. */
+#acct #acctBox.adminScreen{padding-top:max(6px,env(safe-area-inset-top));padding-inline:max(clamp(12px,3vw,32px),env(safe-area-inset-left),env(safe-area-inset-right))}
+#acct #acctBox.adminScreen>.top,#acct #activityPanel>header{
+ position:sticky;top:0;z-index:12;display:flex;align-items:center;gap:9px;
+ padding:max(7px,env(safe-area-inset-top)) 0 8px;margin:0 0 10px;
+ background:#09251f;border-bottom:1px solid #ffffff21;isolation:isolate
+}
+#acct #acctBox.adminScreen>.top{background:#0b2822}
+#acct #activityPanel{display:contents}
+#acct #activityPanel .axTitle{flex:1}
+#acct #activityPanel .axActions{gap:8px;flex-shrink:0}
+#acct #activityPanel .axActions button{width:48px;height:50px;flex:none;touch-action:manipulation;border-radius:10px}
+#acct #activityPanel>header button.back,#acct #acctBox.adminScreen>.top button.back{
+ box-sizing:border-box;min-width:98px;min-height:50px;width:auto;flex:none;
+ padding:0 14px;margin:0;letter-spacing:0;border:1px solid #efcf7d;border-radius:10px;
+ font:750 15px/1.15 system-ui,sans-serif;white-space:nowrap;text-align:center;
+ background:#ffdb86;color:#0b2822;touch-action:manipulation;transform:none;cursor:pointer
+}
+#acct #acctBox.adminScreen>.top h2{flex:auto;min-width:0;overflow-wrap:anywhere;line-height:1.15}
+#acct #acctBox.adminScreen>.top span:last-child{width:98px!important;flex-shrink:10}
+#acct #acctBox.adminScreen button.back:active,#acct #activityPanel .axActions button:active{filter:brightness(.85)}
+@media(max-width:500px){
+ #acct #activityPanel .axTitle svg,#acct #acctBox.adminScreen>.top span:last-child{display:none}
+ #acct #activityPanel .axTitle small{font-size:9px;letter-spacing:.3px}
+ #acct #activityPanel .axTitle h2{font-size:clamp(18px,5vw,24px);letter-spacing:-.5px}
+ #acct #acctBox.adminScreen>.top h2{text-align:right;font-size:18px}
+}
+
+</style></head>
 <body data-tv="classic">
 <div id="gtop" aria-hidden="true"></div><div id="gbot" aria-hidden="true"></div>
 <div id="groundFill" aria-hidden="true"></div>
@@ -14819,8 +14848,8 @@ function activityPanel(){
  const flag='<svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><ellipse cx="17" cy="28" rx="12" ry="4" stroke="currentColor" stroke-width="1.6"/><path d="M15 27V5l14 5-14 6" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="20" r="2.2" fill="currentColor"/></svg>';
  const content=f.tab==='live'?liveGolf(courses):f.tab==='rounds'?roundReport(days,{num,esc,bar,kpi,kpis,grid,row,note,stamp,card,empty,courses}):f.tab==='players'?players():f.tab==='courses'?coursePanel():f.tab==='reach'?reach():overview();
  return `<section id="activityPanel" aria-label="Club analytics">
-   <header><div class="axTitle">${flag}<div><small>DUMB LUCK GOLF · ADMIN ${samples}</small><h2>Club activity</h2></div></div>
-    <div class="axActions"><button type="button" data-a="go:admin" aria-label="Refresh analytics" title="Refresh analytics">↻</button><button type="button" data-a="close" aria-label="Close admin">×</button></div></header>
+   <header><button class="back" type="button" data-a="close" aria-label="Back to game">← Back</button><div class="axTitle">${flag}<div><small>DUMB LUCK GOLF · ADMIN ${samples}</small><h2>Club activity</h2></div></div>
+    <div class="axActions"><button type="button" data-a="go:admin" aria-label="Refresh analytics" title="Refresh analytics">↻</button></div></header>
    <nav aria-label="Admin analytics">${[['overview','Overview'],['live','Live'],['rounds','Rounds'],['players','Golfers'],['courses','Courses'],['reach','Reach']].map(([v,t])=>btn('tab-'+v,t,v===f.tab)).join('')}</nav>
    <div class="axToolbar">${f.tab==='live'?'<span id="lgStatus" role="status">Checking…</span>':fixed?'<strong>Last 30 days · '+period+'</strong>':'<div class="axPill">'+[1,7,30].map(n=>btn(String(n),n===1?'Today':n+' days',days===n)).join('')+'</div>'}
     <button type="button" data-a="hidemine" aria-pressed="${hidden}" class="axHide"><i></i> Hide my devices</button></div>
@@ -15937,8 +15966,9 @@ async function showAcct(view, opts) {
   if (!acctEl.classList.contains('on')) acctOpenAt = performance.now();   // v8.37: swallow the ghost click from the tap that opened us
   if (ADMIN_VIEWS[view] && !VIEWS[view]) Object.assign(VIEWS, ADMIN_VIEWS);
   acctView = view; acctOpts = opts || {};
+  acctBox.classList.toggle('adminScreen',!!ADMIN_VIEWS[view]);
   if (ADMIN_VIEWS[view]) {   // re-ask the server every time the panel opens; non-admins never see it
-    acctBox.innerHTML = '<p class="empty">CHECKING...</p>'; acctEl.classList.add('on'); acctEl.setAttribute('aria-hidden', 'false');
+    acctBox.innerHTML = head('ADMIN',view==='admin'?'close':'go:admin') + '<p class="empty">CHECKING...</p>'; acctEl.scrollTop=0; acctEl.classList.add('on'); acctEl.setAttribute('aria-hidden', 'false');
     await loadAdmin(); if (acctView !== view) return;
     if (!admin.is) { hideAcct(); careerMsg = { text: 'NOT AN ADMIN', t: 0 }; return; }
     if (view === 'admin') { admin.stats = null; acctBox.innerHTML = VIEWS.admin(); const r = await adminLoadStats(); if (acctView !== view) return; if (!r.ok) acctOpts.msg = r.msg; }
@@ -16932,7 +16962,7 @@ if (['login','admin','logout','cups','username'].includes(clubPanelView)) {
  try { trackVisitOnce(); } catch (e) {}
 }
 if ('serviceWorker' in navigator && !/^#(test|preview)/.test(location.hash)) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=d8e2042').catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=grind333').catch(() => {}); });
 }
 consumeAuthRedirect().then(() => {   // career v2
   if (!authReturn) return;
